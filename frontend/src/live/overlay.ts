@@ -1,4 +1,9 @@
 import type { Box, Detection } from '../api/types';
+import {
+  confidenceText,
+  labelColor,
+  PLATE_BACKGROUND,
+} from '../common/detectionDisplay';
 
 export interface Rect {
   x: number;
@@ -38,18 +43,6 @@ export function boxToCanvas(box: Box, image: Rect): Rect {
   };
 }
 
-/** The same label always gets the same colour, across cameras and reloads. */
-export function labelColor(label: string): string {
-  let hash = 0;
-  for (const char of label) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return `hsl(${hash % 360} 85% 60%)`;
-}
-
-export function confidenceText(confidence: number): string {
-  return `${Math.round(confidence * 100)}%`;
-}
-
-const PLATE_BACKGROUND = '#ffd600';
 const TAG_TEXT = '#000';
 
 export function drawDetections(
@@ -63,35 +56,23 @@ export function drawDetections(
   const fontSize = clamp(image.width / 45, 11 * pixelRatio, 18 * pixelRatio);
   context.lineWidth = Math.max(2, 2 * pixelRatio);
   context.textBaseline = 'top';
-  for (const detection of detections) {
-    context.strokeStyle = labelColor(detection.label);
-    strokeRect(context, boxToCanvas(detection.box, image));
-    if (detection.plate_box) {
-      context.strokeStyle = PLATE_BACKGROUND;
-      strokeRect(context, boxToCanvas(detection.plate_box, image));
-    }
-  }
+  for (const detection of detections) drawBoxes(context, detection, image);
   // Text goes on top of every box, so no box line runs through a label.
   for (const detection of detections) {
-    const color = labelColor(detection.label);
-    const rect = boxToCanvas(detection.box, image);
-    const tag = `${detection.label} ${confidenceText(detection.confidence)}`;
-    context.font = `500 ${fontSize}px Roboto, sans-serif`;
-    drawTag(context, tag, rect.x, rect.y, color, fontSize, image, 'above');
-    if (detection.plate) {
-      const plateSize = fontSize * 1.6;
-      context.font = `700 ${plateSize}px "Roboto Mono", monospace`;
-      drawTag(
-        context,
-        detection.plate,
-        rect.x,
-        rect.y + rect.height,
-        PLATE_BACKGROUND,
-        plateSize,
-        image,
-        'below',
-      );
-    }
+    drawTags(context, detection, image, fontSize);
+  }
+}
+
+function drawBoxes(
+  context: CanvasRenderingContext2D,
+  detection: Detection,
+  image: Rect,
+): void {
+  context.strokeStyle = labelColor(detection.label);
+  strokeRect(context, boxToCanvas(detection.box, image));
+  if (detection.plate_box) {
+    context.strokeStyle = PLATE_BACKGROUND;
+    strokeRect(context, boxToCanvas(detection.plate_box, image));
   }
 }
 
@@ -99,27 +80,65 @@ function strokeRect(context: CanvasRenderingContext2D, rect: Rect): void {
   context.strokeRect(rect.x, rect.y, rect.width, rect.height);
 }
 
+/** The label above the detection's box and the plate, if read, below it. */
+function drawTags(
+  context: CanvasRenderingContext2D,
+  detection: Detection,
+  image: Rect,
+  fontSize: number,
+): void {
+  const box = boxToCanvas(detection.box, image);
+  drawTag(context, image, {
+    text: `${detection.label} ${confidenceText(detection.confidence)}`,
+    font: `500 ${fontSize}px Roboto, sans-serif`,
+    fontSize,
+    background: labelColor(detection.label),
+    x: box.x,
+    edgeY: box.y,
+    side: 'above',
+  });
+  if (detection.plate) {
+    const plateSize = fontSize * 1.6;
+    drawTag(context, image, {
+      text: detection.plate,
+      font: `700 ${plateSize}px "Roboto Mono", monospace`,
+      fontSize: plateSize,
+      background: PLATE_BACKGROUND,
+      x: box.x,
+      edgeY: box.y + box.height,
+      side: 'below',
+    });
+  }
+}
+
+interface Tag {
+  text: string;
+  font: string;
+  fontSize: number;
+  background: string;
+  x: number;
+  /** The edge of the box that the tag touches, on the given side of it. */
+  edgeY: number;
+  side: 'above' | 'below';
+}
+
 /** Text on a filled background, kept inside the picture. */
 function drawTag(
   context: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  edgeY: number,
-  background: string,
-  fontSize: number,
   image: Rect,
-  side: 'above' | 'below',
+  tag: Tag,
 ): void {
-  const padding = fontSize * 0.25;
-  const width = context.measureText(text).width + padding * 2;
-  const height = fontSize + padding * 2;
-  const wantedY = side === 'above' ? edgeY - height : edgeY;
-  const left = clamp(x, image.x, image.x + image.width - width);
+  context.font = tag.font;
+  const padding = tag.fontSize * 0.25;
+  const width = context.measureText(tag.text).width + padding * 2;
+  const height = tag.fontSize + padding * 2;
+  const wantedY = tag.side === 'above' ? tag.edgeY - height : tag.edgeY;
+  const left = clamp(tag.x, image.x, image.x + image.width - width);
   const top = clamp(wantedY, image.y, image.y + image.height - height);
-  context.fillStyle = background;
+  context.fillStyle = tag.background;
   context.fillRect(left, top, width, height);
   context.fillStyle = TAG_TEXT;
-  context.fillText(text, left + padding, top + padding);
+  context.fillText(tag.text, left + padding, top + padding);
 }
 
 function clamp(value: number, min: number, max: number): number {

@@ -1,5 +1,5 @@
 // Mirrors backend/src/watchdog_app/domain.py and the HTTP and WebSocket
-// formats in the build contract. Times are ISO 8601 UTC strings.
+// formats of the back end. Times are ISO 8601 UTC strings.
 
 /** Label of a plate that was read without a surrounding vehicle. */
 export const PLATE_LABEL = 'license_plate';

@@ -3,7 +3,7 @@ import FormHelperText from '@mui/material/FormHelperText';
 import FormLabel from '@mui/material/FormLabel';
 import Slider from '@mui/material/Slider';
 import { useId } from 'react';
-import { confidenceText } from '../live/overlay';
+import { confidenceText } from './detectionDisplay';
 
 interface ConfidenceFieldProps {
   label: string;

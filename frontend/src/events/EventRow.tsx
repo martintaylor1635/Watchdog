@@ -7,9 +7,9 @@ import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { snapshotUrl } from '../api/client';
 import type { Event } from '../api/types';
+import { confidenceText } from '../common/detectionDisplay';
 import { exactTime, shortTime } from '../common/formatTime';
 import { LabelChip } from '../common/LabelChip';
-import { confidenceText } from '../live/overlay';
 import { PlateText } from './PlateText';
 
 interface EventRowProps {
@@ -59,19 +59,16 @@ export function EventRow({ event, showCamera, onOpen }: EventRowProps) {
 
 function Thumbnail({ eventId }: { eventId: string }) {
   const [missing, setMissing] = useState(false);
-  const size = { width: { xs: 88, sm: 128 }, aspectRatio: '16 / 9' };
+  const frame = {
+    width: { xs: 88, sm: 128 },
+    aspectRatio: '16 / 9',
+    flexShrink: 0,
+    borderRadius: 1,
+    bgcolor: 'action.hover',
+  };
   if (missing) {
     return (
-      <Box
-        sx={{
-          ...size,
-          display: 'grid',
-          placeItems: 'center',
-          bgcolor: 'action.hover',
-          borderRadius: 1,
-          flexShrink: 0,
-        }}
-      >
+      <Box sx={{ ...frame, display: 'grid', placeItems: 'center' }}>
         <ImageNotSupportedOutlinedIcon
           titleAccess="No snapshot"
           color="disabled"
@@ -88,13 +85,7 @@ function Thumbnail({ eventId }: { eventId: string }) {
       onError={() => {
         setMissing(true);
       }}
-      sx={{
-        ...size,
-        objectFit: 'cover',
-        borderRadius: 1,
-        flexShrink: 0,
-        bgcolor: 'action.hover',
-      }}
+      sx={{ ...frame, objectFit: 'cover' }}
     />
   );
 }

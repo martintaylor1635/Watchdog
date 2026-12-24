@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import { PLATE_BACKGROUND } from '../common/detectionDisplay';
 
 /** A number plate styled like one, so it stands out from other text. */
 export function PlateText({
@@ -20,7 +21,7 @@ export function PlateText({
         lineHeight: 1.3,
         px: 0.75,
         borderRadius: 0.5,
-        bgcolor: '#ffd600',
+        bgcolor: PLATE_BACKGROUND,
         color: '#000',
       }}
     >

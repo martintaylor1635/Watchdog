@@ -1,13 +1,10 @@
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import IconButton from '@mui/material/IconButton';
 import Link from '@mui/material/Link';
-import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router';
 import type { CameraView } from '../api/types';
 import { CameraStateChip } from '../common/CameraStateChip';
+import { EditableListItem } from '../common/EditableListItem';
 import { useCameraStatus } from '../updates/UpdatesProvider';
 
 interface CameraRowProps {
@@ -25,20 +22,7 @@ export function CameraRow({ camera, onEdit, onDelete }: CameraRowProps) {
     camera.anpr ? 'plates read' : null,
   ].filter(Boolean);
   return (
-    <ListItem
-      divider
-      secondaryAction={
-        <Stack direction="row">
-          <IconButton aria-label={`Edit ${camera.name}`} onClick={onEdit}>
-            <EditOutlinedIcon />
-          </IconButton>
-          <IconButton aria-label={`Delete ${camera.name}`} onClick={onDelete}>
-            <DeleteOutlineIcon />
-          </IconButton>
-        </Stack>
-      }
-      sx={{ pr: 13 }}
-    >
+    <EditableListItem name={camera.name} onEdit={onEdit} onDelete={onDelete}>
       <Stack spacing={0.5} sx={{ minWidth: 0 }}>
         <Stack
           direction="row"
@@ -76,6 +60,6 @@ export function CameraRow({ camera, onEdit, onDelete }: CameraRowProps) {
           {details.join(' · ')}
         </Typography>
       </Stack>
-    </ListItem>
+    </EditableListItem>
   );
 }

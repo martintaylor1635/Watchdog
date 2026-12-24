@@ -1,12 +1,9 @@
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
-import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import IconButton from '@mui/material/IconButton';
-import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import type { AlertRule } from '../api/types';
-import { confidenceText } from '../live/overlay';
+import { confidenceText } from '../common/detectionDisplay';
+import { EditableListItem } from '../common/EditableListItem';
 
 interface RuleRowProps {
   rule: AlertRule;
@@ -36,20 +33,7 @@ export function RuleRow({
     `${rule.cooldown_seconds} s cooldown`,
   ].filter(Boolean);
   return (
-    <ListItem
-      divider
-      secondaryAction={
-        <Stack direction="row">
-          <IconButton aria-label={`Edit ${rule.name}`} onClick={onEdit}>
-            <EditOutlinedIcon />
-          </IconButton>
-          <IconButton aria-label={`Delete ${rule.name}`} onClick={onDelete}>
-            <DeleteOutlineIcon />
-          </IconButton>
-        </Stack>
-      }
-      sx={{ pr: 13 }}
-    >
+    <EditableListItem name={rule.name} onEdit={onEdit} onDelete={onDelete}>
       <Switch
         edge="start"
         checked={rule.enabled}
@@ -75,6 +59,6 @@ export function RuleRow({
           {conditions.join(' · ')}
         </Typography>
       </Stack>
-    </ListItem>
+    </EditableListItem>
   );
 }

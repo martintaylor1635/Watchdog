@@ -3,27 +3,23 @@ import VideocamOffOutlinedIcon from '@mui/icons-material/VideocamOffOutlined';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
-import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
+import type { ReactNode } from 'react';
 import { Link as RouterLink, useParams } from 'react-router';
 import { api } from '../api/client';
-import type { CameraView } from '../api/types';
+import type { CameraState, CameraView } from '../api/types';
 import { CameraStateChip } from '../common/CameraStateChip';
 import { EmptyState } from '../common/EmptyState';
 import { LoadState } from '../common/LoadState';
 import { useResource } from '../common/useResource';
-import { EventList } from '../events/EventList';
-import { useEventFeed } from '../events/useEventFeed';
 import { useCameraStatus } from '../updates/UpdatesProvider';
 import { DetectionList } from './DetectionList';
 import { OverlaySwitch } from './OverlaySwitch';
+import { RecentEvents } from './RecentEvents';
 import { StreamPicture } from './StreamPicture';
-import { useFrameStream } from './useFrameStream';
+import { isLive, useFrameStream, type StreamView } from './useFrameStream';
 import { useShowOverlays } from './useShowOverlays';
-
-const RECENT_EVENTS = 10;
 
 export function CameraPage() {
   const { id } = useParams();
@@ -53,34 +49,17 @@ function SingleCamera({ camera }: { camera: CameraView }) {
   const status = useCameraStatus(camera);
   const [showOverlays, setShowOverlays] = useShowOverlays();
   const { canvasRef, view } = useFrameStream(camera.id, showOverlays);
-  const live = status.state === 'online' && view.stalledSeconds === null;
+  const liveView = isLive(status, view) ? view : null;
   return (
     <>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ alignItems: 'center', mb: 1.5, flexWrap: 'wrap', rowGap: 1 }}
-      >
-        <IconButton
-          component={RouterLink}
-          to="/"
-          aria-label="Back to all cameras"
-        >
-          <ArrowBackIcon />
-        </IconButton>
-        <Typography variant="h5" component="h1" sx={{ mr: 1 }}>
-          {camera.name}
-        </Typography>
-        <CameraStateChip state={status.state} />
-        {live && view.fps !== null && view.inferenceMs !== null && (
-          <Typography variant="body2" color="text.secondary">
-            {view.fps.toFixed(1)} fps · {Math.round(view.inferenceMs)} ms
-            detection
-          </Typography>
-        )}
-        <Box sx={{ flex: 1 }} />
-        <OverlaySwitch checked={showOverlays} onChange={setShowOverlays} />
-      </Stack>
+      <CameraHeader
+        name={camera.name}
+        state={status.state}
+        liveView={liveView}
+        actions={
+          <OverlaySwitch checked={showOverlays} onChange={setShowOverlays} />
+        }
+      />
       <Box
         sx={{
           display: 'grid',
@@ -102,7 +81,7 @@ function SingleCamera({ camera }: { camera: CameraView }) {
             <Typography id="in-view-heading" variant="overline" component="h2">
               In view now
             </Typography>
-            <DetectionList detections={live ? view.detections : []} />
+            <DetectionList detections={liveView?.detections ?? []} />
           </section>
           <RecentEvents camera={camera} />
         </Stack>
@@ -111,37 +90,40 @@ function SingleCamera({ camera }: { camera: CameraView }) {
   );
 }
 
-function RecentEvents({ camera }: { camera: CameraView }) {
-  const feed = useEventFeed(
-    { cameraId: camera.id, label: '', plate: '' },
-    RECENT_EVENTS,
-  );
-  const events = feed.events.slice(0, RECENT_EVENTS);
+interface CameraHeaderProps {
+  name: string;
+  state: CameraState;
+  /** Null while the picture is not live, which hides its figures. */
+  liveView: StreamView | null;
+  actions: ReactNode;
+}
+
+function CameraHeader({ name, state, liveView, actions }: CameraHeaderProps) {
   return (
-    <section aria-labelledby="recent-events-heading">
-      <Typography id="recent-events-heading" variant="overline" component="h2">
-        Recent events
+    <Stack
+      direction="row"
+      spacing={1}
+      sx={{ alignItems: 'center', mb: 1.5, flexWrap: 'wrap', rowGap: 1 }}
+    >
+      <IconButton
+        component={RouterLink}
+        to="/"
+        aria-label="Back to all cameras"
+      >
+        <ArrowBackIcon />
+      </IconButton>
+      <Typography variant="h5" component="h1" sx={{ mr: 1 }}>
+        {name}
       </Typography>
-      {!feed.loaded ? (
-        <LoadState error={feed.error} onRetry={feed.reload} />
-      ) : events.length === 0 ? (
-        <Typography color="text.secondary">
-          No events from this camera yet.
+      <CameraStateChip state={state} />
+      {liveView && liveView.fps !== null && liveView.inferenceMs !== null && (
+        <Typography variant="body2" color="text.secondary">
+          {liveView.fps.toFixed(1)} fps · {Math.round(liveView.inferenceMs)} ms
+          detection
         </Typography>
-      ) : (
-        <>
-          <Paper variant="outlined">
-            <EventList events={events} showCamera={false} />
-          </Paper>
-          <Link
-            component={RouterLink}
-            to={`/events?camera=${encodeURIComponent(camera.id)}`}
-            sx={{ display: 'inline-block', mt: 1 }}
-          >
-            All events from {camera.name}
-          </Link>
-        </>
       )}
-    </section>
+      <Box sx={{ flex: 1 }} />
+      {actions}
+    </Stack>
   );
 }

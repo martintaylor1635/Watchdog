@@ -54,33 +54,12 @@ export function EventsPage() {
       {!feed.loaded ? (
         <LoadState error={feed.error} onRetry={feed.reload} />
       ) : feed.events.length === 0 ? (
-        filtered ? (
-          <EmptyState
-            icon={<EventNoteOutlinedIcon />}
-            title="No events match"
-            description="New events that match appear here as they happen."
-            action={
-              <Button
-                onClick={() => {
-                  setFilter(noFilter);
-                }}
-              >
-                Clear filters
-              </Button>
-            }
-          />
-        ) : (
-          <EmptyState
-            icon={<EventNoteOutlinedIcon />}
-            title="No events yet"
-            description="An event is recorded when a detection matches an alert rule. They appear here as they happen."
-            action={
-              <Button component={RouterLink} to="/rules" variant="contained">
-                Set up alert rules
-              </Button>
-            }
-          />
-        )
+        <NoEvents
+          filtered={filtered}
+          onClearFilters={() => {
+            setFilter(noFilter);
+          }}
+        />
       ) : (
         <>
           <Paper variant="outlined">
@@ -100,5 +79,35 @@ export function EventsPage() {
         </>
       )}
     </>
+  );
+}
+
+interface NoEventsProps {
+  filtered: boolean;
+  onClearFilters: () => void;
+}
+
+function NoEvents({ filtered, onClearFilters }: NoEventsProps) {
+  if (filtered) {
+    return (
+      <EmptyState
+        icon={<EventNoteOutlinedIcon />}
+        title="No events match"
+        description="New events that match appear here as they happen."
+        action={<Button onClick={onClearFilters}>Clear filters</Button>}
+      />
+    );
+  }
+  return (
+    <EmptyState
+      icon={<EventNoteOutlinedIcon />}
+      title="No events yet"
+      description="An event is recorded when a detection matches an alert rule. They appear here as they happen."
+      action={
+        <Button component={RouterLink} to="/rules" variant="contained">
+          Set up alert rules
+        </Button>
+      }
+    />
   );
 }

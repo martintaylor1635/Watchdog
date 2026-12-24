@@ -3,9 +3,9 @@ import ListItem from '@mui/material/ListItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import type { Detection } from '../api/types';
+import { confidenceText } from '../common/detectionDisplay';
 import { LabelChip } from '../common/LabelChip';
 import { PlateText } from '../events/PlateText';
-import { confidenceText } from './overlay';
 
 /** Everything in the latest frame, most confident first. */
 export function DetectionList({

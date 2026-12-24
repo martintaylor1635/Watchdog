@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Detection, FrameHeader } from '../api/types';
+import type { CameraStatus, Detection, FrameHeader } from '../api/types';
 import { LatestFrameDecoder } from './LatestFrameDecoder';
 import { SceneRenderer } from './SceneRenderer';
 import { keepSocketOpen } from './socket';
@@ -14,6 +14,11 @@ export interface StreamView {
   detections: readonly Detection[];
   /** The server closed the stream because the camera no longer exists. */
   gone: boolean;
+}
+
+/** Whether the figures and detections in the view are current. */
+export function isLive(status: CameraStatus, view: StreamView): boolean {
+  return status.state === 'online' && view.stalledSeconds === null;
 }
 
 const REFRESH_MS = 500;

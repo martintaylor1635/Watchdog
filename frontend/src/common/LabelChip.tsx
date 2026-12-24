@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import Chip, { type ChipProps } from '@mui/material/Chip';
-import { labelColor } from '../live/overlay';
+import { labelColor } from './detectionDisplay';
 
 /** A label with the colour its boxes have in the video. */
 export function LabelChip({

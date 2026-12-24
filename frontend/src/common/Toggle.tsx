@@ -4,19 +4,19 @@ import Switch from '@mui/material/Switch';
 
 interface ToggleProps {
   label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
+  value: boolean;
+  onChange: (value: boolean) => void;
   error?: string | undefined;
 }
 
-export function Toggle({ label, checked, onChange, error }: ToggleProps) {
+export function Toggle({ label, value, onChange, error }: ToggleProps) {
   return (
     <div>
       <FormControlLabel
         label={label}
         control={
           <Switch
-            checked={checked}
+            checked={value}
             onChange={(event) => {
               onChange(event.target.checked);
             }}

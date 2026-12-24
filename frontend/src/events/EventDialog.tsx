@@ -10,9 +10,9 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { Link as RouterLink } from 'react-router';
 import type { Event } from '../api/types';
+import { confidenceText } from '../common/detectionDisplay';
 import { exactTime } from '../common/formatTime';
 import { LabelChip } from '../common/LabelChip';
-import { confidenceText } from '../live/overlay';
 import { PlateText } from './PlateText';
 import { SnapshotView } from './SnapshotView';
 

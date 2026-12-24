@@ -6,7 +6,7 @@ import type { CameraView } from '../api/types';
 import { CameraStateChip } from '../common/CameraStateChip';
 import { useCameraStatus } from '../updates/UpdatesProvider';
 import { StreamPicture } from './StreamPicture';
-import { useFrameStream } from './useFrameStream';
+import { isLive, useFrameStream } from './useFrameStream';
 
 interface CameraTileProps {
   camera: CameraView;
@@ -17,7 +17,6 @@ interface CameraTileProps {
 export function CameraTile({ camera, showOverlays }: CameraTileProps) {
   const status = useCameraStatus(camera);
   const { canvasRef, view } = useFrameStream(camera.id, showOverlays);
-  const live = status.state === 'online' && view.stalledSeconds === null;
   return (
     <CardActionArea
       component={RouterLink}
@@ -38,7 +37,7 @@ export function CameraTile({ camera, showOverlays }: CameraTileProps) {
         <Typography variant="subtitle2" noWrap sx={{ flex: 1 }}>
           {camera.name}
         </Typography>
-        {live && view.fps !== null && (
+        {isLive(status, view) && view.fps !== null && (
           <Typography variant="caption" color="text.secondary">
             {view.fps.toFixed(1)} fps
           </Typography>

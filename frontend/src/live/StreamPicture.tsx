@@ -104,34 +104,38 @@ export function StreamPicture({
           filter: notice ? 'grayscale(1) brightness(0.4)' : 'none',
         }}
       />
-      {notice && (
-        <Box
-          role="status"
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 1,
-            p: 2,
-            textAlign: 'center',
-            color: 'text.secondary',
-            '& > svg': { fontSize: 36 },
-          }}
+      {notice && <NoticeOverlay notice={notice} />}
+    </Box>
+  );
+}
+
+function NoticeOverlay({ notice }: { notice: Notice }) {
+  return (
+    <Box
+      role="status"
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 1,
+        p: 2,
+        textAlign: 'center',
+        color: 'text.secondary',
+        '& > svg': { fontSize: 36 },
+      }}
+    >
+      {notice.icon}
+      <Typography color="text.primary">{notice.text}</Typography>
+      {notice.detail && (
+        <Typography
+          variant="body2"
+          sx={{ maxWidth: 360, wordBreak: 'break-word' }}
         >
-          {notice.icon}
-          <Typography color="text.primary">{notice.text}</Typography>
-          {notice.detail && (
-            <Typography
-              variant="body2"
-              sx={{ maxWidth: 360, wordBreak: 'break-word' }}
-            >
-              {notice.detail}
-            </Typography>
-          )}
-        </Box>
+          {notice.detail}
+        </Typography>
       )}
     </Box>
   );

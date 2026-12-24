@@ -3,13 +3,13 @@ import { reportSessionLost } from '../session/sessionLost';
 /** Close code the server uses for people who are not signed in. */
 const SIGN_IN_REQUIRED = 4401;
 /** Close code the server uses when the camera does not exist (any more). */
-export const CAMERA_GONE = 4404;
+const CAMERA_GONE = 4404;
 
 const FIRST_DELAY_MS = 1_000;
 const MAX_DELAY_MS = 30_000;
 
 /** Exponential backoff with jitter, so many clients do not retry in step. */
-export function reconnectDelay(attempt: number): number {
+function reconnectDelay(attempt: number): number {
   const ceiling = Math.min(MAX_DELAY_MS, FIRST_DELAY_MS * 2 ** attempt);
   return ceiling / 2 + (Math.random() * ceiling) / 2;
 }
