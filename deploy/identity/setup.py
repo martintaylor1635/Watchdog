@@ -56,10 +56,15 @@ def call(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
         ) from error
 
 
+def registered_applications() -> list[dict[str, Any]]:
+    """Return the registrations with Watchdog's name."""
+    found = call("GET", f"{APPLICATIONS}?filter=name+eq+{APPLICATION_NAME}")
+    return found["applications"]
+
+
 def register_application() -> None:
     """Replace the registration, since the public URL may have changed."""
-    found = call("GET", f"{APPLICATIONS}?filter=name+eq+{APPLICATION_NAME}")
-    for application in found["applications"]:
+    for application in registered_applications():
         call("DELETE", f"{APPLICATIONS}/{application['id']}")
     public_url = os.environ["PUBLIC_URL"].rstrip("/")
     call(
@@ -79,8 +84,7 @@ def register_application() -> None:
             "token_type_extension": "JWT",
         },
     )
-    found = call("GET", f"{APPLICATIONS}?filter=name+eq+{APPLICATION_NAME}")
-    application_id = found["applications"][0]["id"]
+    application_id = registered_applications()[0]["id"]
     call("PATCH", f"{APPLICATIONS}/{application_id}", PROFILE)
 
 

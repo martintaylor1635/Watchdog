@@ -3,10 +3,10 @@
 import json
 import logging
 import secrets
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Self
 
 from tornado.httputil import HTTPServerRequest
 from tornado.web import RequestHandler
@@ -32,6 +32,28 @@ class BrowserSession(Session):
 
     id_token: str = ""
     """Tells the provider whom to sign out."""
+
+
+@dataclass(frozen=True)
+class LoginAttempt:
+    """What the browser keeps, in a signed cookie, while it signs in."""
+
+    state: str
+    nonce: str
+    verifier: str
+    next: str
+    """The path of Watchdog to open afterwards."""
+
+    @classmethod
+    def start(cls, after: str) -> Self:
+        """Return an attempt with new secrets."""
+        return cls(
+            state=secrets.token_urlsafe(32),
+            nonce=secrets.token_urlsafe(32),
+            verifier=secrets.token_urlsafe(48),
+            # Starting with a slash, it cannot name another host.
+            next=after if after.startswith("/") else "/",
+        )
 
 
 class OidcAuthenticator:
@@ -148,25 +170,21 @@ class LoginHandler(OidcHandler):
 
     async def get(self) -> None:
         """Remember this attempt in a cookie and redirect."""
-        after = self.get_query_argument("next", "/")
-        attempt = {
-            "state": secrets.token_urlsafe(32),
-            "nonce": secrets.token_urlsafe(32),
-            "verifier": secrets.token_urlsafe(48),
-        }
+        attempt = LoginAttempt.start(self.get_query_argument("next", "/"))
         try:
             url = await self.authenticator.provider.authorization_url(
-                self.authenticator.redirect_uri, **attempt
+                self.authenticator.redirect_uri,
+                attempt.state,
+                attempt.nonce,
+                attempt.verifier,
             )
         except OidcError as error:
             log.warning("Cannot start a login: %s", error)
             self.go(FAILED_PATH)
             return
-        # Starting with a slash, it cannot name another host.
-        attempt["next"] = after if after.startswith("/") else "/"
         self.set_signed_cookie(
             ATTEMPT_COOKIE,
-            json.dumps(attempt),
+            json.dumps(asdict(attempt)),
             expires_days=None,
             path=CALLBACK_PATH,
             **self.cookie_flags,
@@ -179,13 +197,14 @@ class CallbackHandler(OidcHandler):
 
     async def get(self) -> None:
         """Start a session if this browser asked for this login."""
-        cookie = self.get_signed_cookie(
-            ATTEMPT_COOKIE, max_age_days=ATTEMPT_LIFETIME / timedelta(days=1)
-        )
-        self.clear_cookie(ATTEMPT_COOKIE, path=CALLBACK_PATH)
-        attempt: dict[str, str] = json.loads(cookie) if cookie else {}
         try:
-            login = await self._login(attempt)
+            attempt = self._take_attempt()
+            login = await self.authenticator.provider.redeem(
+                self._code(),
+                self.authenticator.redirect_uri,
+                attempt.nonce,
+                attempt.verifier,
+            )
         except OidcError as error:
             log.warning("A login failed: %s", error)
             self.go(FAILED_PATH)
@@ -196,24 +215,28 @@ class CallbackHandler(OidcHandler):
             max_age=int(self.authenticator.session_lifetime.total_seconds()),
             **self.cookie_flags,
         )
-        self.go(attempt["next"])
+        self.go(attempt.next)
 
-    async def _login(self, attempt: dict[str, str]) -> Login:
+    def _take_attempt(self) -> LoginAttempt:
+        """Remove the attempt from the browser; return it if it matches."""
+        cookie = self.get_signed_cookie(
+            ATTEMPT_COOKIE, max_age_days=ATTEMPT_LIFETIME / timedelta(days=1)
+        )
+        self.clear_cookie(ATTEMPT_COOKIE, path=CALLBACK_PATH)
+        attempt = LoginAttempt(**json.loads(cookie)) if cookie else None
         state = self.get_query_argument("state", "")
-        if not attempt or not secrets.compare_digest(
-            attempt["state"].encode(), state.encode()
+        if attempt is None or not secrets.compare_digest(
+            attempt.state.encode(), state.encode()
         ):
             raise OidcError("The answer does not match a login in progress.")
+        return attempt
+
+    def _code(self) -> str:
         code = self.get_query_argument("code", None)
         if code is None:
             reason = self.get_query_argument("error", "no code")
             raise OidcError(f"The provider answered {reason!r}.")
-        return await self.authenticator.provider.redeem(
-            code,
-            self.authenticator.redirect_uri,
-            attempt["nonce"],
-            attempt["verifier"],
-        )
+        return code
 
 
 class LogoutHandler(OidcHandler):
@@ -225,15 +248,19 @@ class LogoutHandler(OidcHandler):
             self.get_cookie(SESSION_COOKIE, "")
         )
         self.clear_cookie(SESSION_COOKIE)
-        url = None
-        if session:
-            try:
-                url = await self.authenticator.provider.logout_url(
-                    session.id_token, self.authenticator.public_url + "/"
-                )
-            except OidcError as error:
-                log.warning("Cannot sign out at the provider: %s", error)
+        url = await self._provider_logout_url(session) if session else None
         if url:
             self.redirect(url, status=HTTPStatus.SEE_OTHER)
         else:
             self.go("/")
+
+    async def _provider_logout_url(
+        self, session: BrowserSession
+    ) -> str | None:
+        try:
+            return await self.authenticator.provider.logout_url(
+                session.id_token, self.authenticator.public_url + "/"
+            )
+        except OidcError as error:
+            log.warning("Cannot sign out at the provider: %s", error)
+            return None

@@ -6,6 +6,7 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import quote_plus, urlencode
@@ -61,9 +62,7 @@ class OidcProvider:
         self._client_secret = client_secret
         self._scopes = scopes
         self._metadata: dict[str, Any] | None = None
-        self._keys: list[dict[str, Any]] = []
-        self._keys_loaded_at: float | None = None
-        self._loading_keys = asyncio.Lock()
+        self._signing_keys = SigningKeys(self._download_keys)
 
     async def authorization_url(
         self, redirect_uri: str, state: str, nonce: str, verifier: str
@@ -101,11 +100,7 @@ class OidcProvider:
         id_token = tokens.get("id_token")
         if not isinstance(id_token, str):
             raise OidcError("The provider sent no ID token.")
-        claims = await self._claims(id_token, self._client_id)
-        if claims.get("nonce") != nonce:
-            raise OidcError("The ID token belongs to another login.")
-        if claims.get("azp", self._client_id) != self._client_id:
-            raise OidcError("The ID token was issued to another client.")
+        claims = await self._id_token_claims(id_token, nonce)
         profile = await self._profile(tokens.get("access_token"))
         if profile.get("sub", claims["sub"]) != claims["sub"]:
             raise OidcError("The profile belongs to another user.")
@@ -194,6 +189,17 @@ class OidcProvider:
             log.warning("Signing in without a profile: %s", error)
             return {}
 
+    async def _id_token_claims(
+        self, id_token: str, nonce: str
+    ) -> dict[str, Any]:
+        """Return the claims of an ID token that was issued for this login."""
+        claims = await self._claims(id_token, self._client_id)
+        if claims.get("nonce") != nonce:
+            raise OidcError("The ID token belongs to another login.")
+        if claims.get("azp", self._client_id) != self._client_id:
+            raise OidcError("The ID token was issued to another client.")
+        return claims
+
     async def _claims(self, token: str, audience: str) -> dict[str, Any]:
         """Return a token's claims after checking all that vouches for them."""
         try:
@@ -201,7 +207,8 @@ class OidcProvider:
             algorithm = header.get("alg")
             if algorithm not in ALGORITHMS:
                 raise OidcError(f"Tokens signed with {algorithm} are refused.")
-            key = jwt.PyJWK(await self._key(header.get("kid")), algorithm)
+            jwk = await self._signing_keys.find(header.get("kid"))
+            key = jwt.PyJWK(jwk, algorithm)
             claims: dict[str, Any] = jwt.decode(
                 token,
                 key,
@@ -215,35 +222,53 @@ class OidcProvider:
             raise OidcError(f"The token is not valid: {error}") from error
         return claims
 
-    async def _key(self, key_id: str | None) -> dict[str, Any]:
-        key = self._known_key(key_id)
+    async def _download_keys(self) -> list[dict[str, Any]]:
+        key_set = await _fetch_json(await self._endpoint("jwks_uri"))
+        keys: list[dict[str, Any]] = key_set.get("keys", [])
+        return keys
+
+
+class SigningKeys:
+    """The provider's public keys, downloaded when a token needs a new one."""
+
+    def __init__(
+        self, download: Callable[[], Awaitable[list[dict[str, Any]]]]
+    ) -> None:
+        self._download = download
+        self._keys: list[dict[str, Any]] = []
+        self._refreshed_at: float | None = None
+        self._refreshing = asyncio.Lock()
+
+    async def find(self, key_id: str | None) -> dict[str, Any]:
+        """Return the key with this ID, or any key if a token names none."""
+        key = self._known(key_id)
         if key is None:
             # Requests that need the same download wait for its result.
-            async with self._loading_keys:
-                key = self._known_key(key_id)
-                if key is None and self._may_refresh_keys():
-                    await self._load_keys()
-                    key = self._known_key(key_id)
+            async with self._refreshing:
+                key = self._known(key_id)
+                if key is None and self._may_refresh():
+                    await self._refresh()
+                    key = self._known(key_id)
         if key is None:
             raise OidcError("The token is signed with an unknown key.")
         return key
 
-    async def _load_keys(self) -> None:
-        self._keys_loaded_at = time.monotonic()
-        key_set = await _fetch_json(await self._endpoint("jwks_uri"))
-        self._keys = key_set.get("keys", [])
-
-    def _known_key(self, key_id: str | None) -> dict[str, Any] | None:
+    def _known(self, key_id: str | None) -> dict[str, Any] | None:
         for key in self._keys:
             if key.get("use") != "enc" and key_id in (None, key.get("kid")):
                 return key
         return None
 
-    def _may_refresh_keys(self) -> bool:
+    def _may_refresh(self) -> bool:
         return (
-            self._keys_loaded_at is None
-            or time.monotonic() - self._keys_loaded_at > KEY_REFRESH_SECONDS
+            self._refreshed_at is None
+            or time.monotonic() - self._refreshed_at > KEY_REFRESH_SECONDS
         )
+
+    async def _refresh(self) -> None:
+        # Noted before the download, so that a failed one counts as well.
+        self._refreshed_at = time.monotonic()
+        self._keys = await self._download()
 
 
 def _user(claims: dict[str, Any]) -> User:
