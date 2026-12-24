@@ -109,6 +109,8 @@ A few more variables matter only when you run Watchdog
 watch every camera and change every setting. That is why it listens only on its
 own machine.
 
+HTTPS also lets phones keep their screen on while somebody watches.
+
 To reach it from elsewhere, keep `WATCHDOG_BIND` as it is and run a reverse
 proxy with HTTPS on the same machine. For the login, either connect Watchdog to
 an [OpenID Connect provider](authentication.md) or let the proxy ask for a
@@ -120,7 +122,8 @@ password. The proxy must:
 - if it asks for the password, protect every path, including `/api/` and `/ws/`.
 
 This is a [Caddy](https://caddyserver.com/) example. Caddy meets the first two
-points by default. Leave out `basic_auth` if Watchdog itself has a login. Create the password hash with `caddy hash-password`.
+points by default. Leave out `basic_auth` if Watchdog itself has a login. Create
+the password hash with `caddy hash-password`.
 
 ```caddyfile
 watchdog.example.com {
@@ -212,7 +215,8 @@ To make room, in order of effect:
 3. Run one model per camera, and prefer a small one.
 
 Each open live picture used 1.3 to 7.3 Mbit/s in the same test. Every viewer
-gets a separate copy, so four browsers use four times as much.
+gets a separate copy, so four browsers use four times as much. Tiles that are
+scrolled out of view, and hidden browser tabs, use nothing.
 
 ## Security and privacy checklist
 

@@ -58,7 +58,7 @@ keeps the cost low.
 
 If no vehicle is in view, Watchdog searches the whole picture once a second. This
 covers cameras so close that only the plate is visible. Such a plate appears with
-the label `license_plate`.
+the label `license_plate`; the event list calls it **Number plate**.
 
 For good results:
 

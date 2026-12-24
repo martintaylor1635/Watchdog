@@ -60,8 +60,24 @@ the interfaces in `ports.py`. The tests therefore run without PyTorch, a GPU or 
 camera.
 
 In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
-`cameras` are the pages, `session` is the login, `api` holds the types and requests, `updates` the shared
-connection to `/ws/updates`, and `common` what several pages use.
+`cameras` are the pages, `session` is the login, `api` holds the types and
+requests, `updates` the shared connection to `/ws/updates`, and `common` what
+several pages use. `AppShell.tsx` is the navigation and `theme.ts` the look.
+
+### Live pictures in the browser
+
+| File in `live` | Task |
+| --- | --- |
+| `socket.ts` | Keeps a WebSocket open and reconnects |
+| `LatestFrameDecoder.ts` | Decodes the newest frame and skips those it has no time for |
+| `SceneRenderer.ts`, `overlay.ts` | Draw the picture and its detections on a canvas |
+| `useFrameStream.ts` | Connects these, and tells React a summary twice a second |
+| `wallLayout.ts` | Chooses the columns that show all cameras at once |
+| `camera/` | The single camera: zoom, gestures, full screen and controls |
+
+Frames never pass through React, so a page does not render again for each one. A
+tile out of view closes its socket and forgets its picture. When it returns it
+waits for a new one, so **an old picture never looks live**.
 
 ## Threads
 
