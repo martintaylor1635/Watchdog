@@ -86,9 +86,12 @@ def test_filters_by_camera_label_and_plate_substring(storage: Storage) -> None:
     assert ids(EventQuery(label="person")) == ["4"]
 
 
-def test_rejects_a_cursor_it_did_not_issue(storage: Storage) -> None:
+@pytest.mark.parametrize("cursor", ["yesterday", f"{2**63}.1", f"1.{2**63}"])
+def test_rejects_a_cursor_it_did_not_issue(
+    storage: Storage, cursor: str
+) -> None:
     with pytest.raises(InvalidCursorError):
-        storage.events(EventQuery(cursor="yesterday"))
+        storage.events(EventQuery(cursor=cursor))
 
 
 def test_outbox_keeps_unacknowledged_events_in_order_across_restarts(

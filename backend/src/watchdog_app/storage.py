@@ -46,6 +46,8 @@ ON CONFLICT (id) DO UPDATE SET body = excluded.body
 """
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+MAX_INTEGER = 2**63 - 1
+"""The largest number that SQLite can compare with a column."""
 
 
 class InvalidCursorError(ValueError):
@@ -216,8 +218,11 @@ class Storage:
 
 
 def _parse_cursor(cursor: str) -> tuple[int, int]:
-    occurred_us, _, seq = cursor.partition(".")
+    first, _, second = cursor.partition(".")
     try:
-        return int(occurred_us), int(seq)
+        occurred_us, seq = int(first), int(second)
     except ValueError:
         raise InvalidCursorError(cursor) from None
+    if max(abs(occurred_us), abs(seq)) > MAX_INTEGER:
+        raise InvalidCursorError(cursor)
+    return occurred_us, seq
