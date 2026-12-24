@@ -67,4 +67,54 @@ describe('useEventFeed', () => {
 
     expect(result.current.events.map((shown) => shown.id)).toEqual(['match']);
   });
+
+  it('drops older events that arrive after the filter changed', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    const page = (id: string, label: string, cursor: string) =>
+      Response.json({
+        events: [event(id, 'gate', label, null)],
+        next_cursor: cursor,
+      });
+    let answerOlder: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.includes('cursor=')) {
+          return new Promise<Response>((resolve) => {
+            answerOlder = resolve;
+          });
+        }
+        return Promise.resolve(
+          url.includes('label=car')
+            ? page('car', 'car', 'shared')
+            : page('any', 'person', 'shared'),
+        );
+      }),
+    );
+    const { result, rerender } = renderHook(
+      ({ label }) => useEventFeed({ cameraId: '', label, plate: '' }, 1),
+      { wrapper: UpdatesProvider, initialProps: { label: '' } },
+    );
+    const ids = () => result.current.events.map((shown) => shown.id);
+    await waitFor(() => {
+      expect(ids()).toEqual(['any']);
+    });
+
+    let older = Promise.resolve();
+    act(() => {
+      older = result.current.loadMore();
+    });
+    rerender({ label: 'car' });
+    await waitFor(() => {
+      expect(ids()).toEqual(['car']);
+    });
+    await act(async () => {
+      answerOlder(page('older', 'person', 'of the old filter'));
+      await older;
+    });
+
+    expect(ids()).toEqual(['car']);
+    expect(result.current.nextCursor).toBe('shared');
+    expect(result.current.loadingMore).toBe(false);
+  });
 });

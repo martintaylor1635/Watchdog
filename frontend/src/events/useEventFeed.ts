@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api/client';
 import type { Event } from '../api/types';
 import { useUpdates } from '../updates/UpdatesProvider';
@@ -29,8 +29,11 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   const [reloads, setReloads] = useState(0);
   const { cameraId, label } = filter;
   const plate = normalizePlate(filter.plate);
+  /** Counts first pages, to tell which list an older page belongs to. */
+  const generation = useRef(0);
 
   useEffect(() => {
+    generation.current += 1;
     let current = true;
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
       (page) => {
@@ -68,6 +71,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   const loadMore = useCallback(async () => {
     if (!nextCursor) return;
     setLoadingMore(true);
+    const startedIn = generation.current;
     try {
       const page = await api.listEvents({
         camera_id: cameraId,
@@ -76,7 +80,10 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         limit: pageSize,
         cursor: nextCursor,
       });
+      if (generation.current !== startedIn) return;
       setFeed((current) => {
+        // The first page of a new filter may have replaced the list.
+        if (current.nextCursor !== nextCursor) return current;
         const known = new Set(current.events.map((event) => event.id));
         return {
           events: [
@@ -89,7 +96,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
       });
       setError(null);
     } catch (failure) {
-      setError(errorMessage(failure));
+      if (generation.current === startedIn) setError(errorMessage(failure));
     } finally {
       setLoadingMore(false);
     }
