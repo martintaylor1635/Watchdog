@@ -34,7 +34,10 @@ class FakeProvider:
         self.key = new_key()
         self.key_id = "first"
         self.published = self.jwk()
-        self.profile: Claims = {"sub": SUBJECT, "name": "Ada Lovelace"}
+        self.profile: Claims | None = {
+            "sub": SUBJECT,
+            "name": "Ada Lovelace",
+        }
         self.change_claims: Callable[[Claims], object] = lambda _claims: None
         self.sign: Callable[[Claims], str] = self.signed
         self._logins: dict[str, dict[str, str]] = {}
@@ -106,7 +109,7 @@ class ProviderHandler(RequestHandler):
 
     def get(self, path: str) -> None:
         issuer = self.provider.issuer
-        documents: dict[str, Claims] = {
+        documents: dict[str, Claims | None] = {
             ".well-known/openid-configuration": {
                 "issuer": issuer,
                 "authorization_endpoint": f"{issuer}/authorize",

@@ -287,6 +287,17 @@ async def test_a_profile_of_another_user_is_refused(tmp_path: Path) -> None:
         await assert_refused(app, await sign_in(app, provider))
 
 
+@async_test
+async def test_a_login_works_without_a_profile(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.profile = None
+        provider.change_claims = lambda claims: claims.update(email="a@b.c")
+        cookies = cookies_of(await sign_in(app, provider))
+        user = await session_user(app, cookies)
+
+    assert user == {"id": SUBJECT, "name": "a@b.c"}
+
+
 async def assert_refused(app: Harness, landed: HTTPResponse) -> None:
     assert landed.headers["Location"] == f"{PUBLIC_URL}/?sign_in=failed"
     assert await session_user(app, cookies_of(landed)) is None
@@ -404,6 +415,18 @@ async def test_refused_tokens_cannot_forge_log_lines(
     refusals = [text for text in caplog.messages if "forged" in text]
     assert len(refusals) == len(headers)
     assert not any("\n" in text for text in refusals)
+
+
+@async_test
+async def test_people_can_sign_in_at_the_same_time(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        landed = await asyncio.gather(
+            *(sign_in(app, provider) for _ in range(5))
+        )
+
+    assert {response.headers["Location"] for response in landed} == {
+        f"{PUBLIC_URL}/"
+    }
 
 
 def test_new_signing_keys_are_picked_up(
