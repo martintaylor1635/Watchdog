@@ -5,9 +5,12 @@ import type {
   ApiErrorBody,
   CameraInput,
   CameraView,
+  CaptureDevice,
   EventPage,
   EventQuery,
+  FoundDevice,
   ModelInfo,
+  OnvifDevice,
   Session,
 } from './types';
 
@@ -82,6 +85,11 @@ export const api = {
     ),
   deleteCamera: (id: string) =>
     request<undefined>('DELETE', `/api/cameras/${encodeURIComponent(id)}`),
+  findOnvifDevices: () => request<FoundDevice[]>('GET', '/api/onvif/devices'),
+  describeOnvifDevice: (url: string) =>
+    request<OnvifDevice>('POST', '/api/onvif/streams', { url }),
+  listCaptureDevices: () =>
+    request<CaptureDevice[]>('GET', '/api/capture-devices'),
   listModels: () => request<ModelInfo[]>('GET', '/api/models'),
   listRules: () => request<AlertRule[]>('GET', '/api/rules'),
   createRule: (input: AlertRuleInput) =>
@@ -104,4 +112,9 @@ export function snapshotUrl(eventId: string): string {
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+/** What the server says about single fields; empty for other errors. */
+export function fieldMessages(error: unknown): string {
+  return error instanceof ApiError ? Object.values(error.fields).join(' ') : '';
 }

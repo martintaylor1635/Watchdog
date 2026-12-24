@@ -11,8 +11,9 @@ Mosquitto MQTT broker. Run every command here in the project folder.
 - For the GPU image: an NVIDIA card with a current driver. On Linux, also the
   [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
   Docker Desktop on Windows includes it.
-- A network connection from the Docker host to each camera's RTSP port, usually
-  554.
+- A network connection from the Docker host to each network camera: its RTSP port,
+  usually 554, and for ONVIF also its web port, usually 80.
+- For analogue cameras on a [capture card](cameras.md#capture-card): Linux.
 
 After the images are built, Watchdog needs no internet connection.
 
@@ -22,6 +23,8 @@ After the images are built, Watchdog needs no internet connection.
 | --- | --- |
 | Start on the CPU | `docker compose up --build -d` |
 | Start on the GPU | `docker compose -f compose.yaml -f compose.gpu.yaml up --build -d` |
+| Add a [capture card](cameras.md#capture-card) | Add `-f compose.capture.yaml` after the other files |
+| [Search for cameras](cameras.md#search-from-docker) | Add `-f compose.discovery.yaml` after the other files |
 | Follow the log | `docker compose logs -f app` |
 | Stop, keeping all data | `docker compose down` |
 | **Delete all data** | `docker compose down --volumes` |
@@ -67,6 +70,8 @@ Put these in `.env`, then run `docker compose up -d`.
 | `WATCHDOG_MQTT_USERNAME` | none | Broker user |
 | `WATCHDOG_MQTT_PASSWORD` | none | Broker password |
 | `WATCHDOG_EVENT_RETENTION_DAYS` | `30` | Days to keep events and pictures |
+| `WATCHDOG_CAPTURE_DEVICE` | `/dev/video0` | [Capture card](cameras.md#capture-card), with its Compose file |
+| `WATCHDOG_VIDEO_GROUP` | `44` | Number of the group that may use the card |
 
 [Authentication](authentication.md#settings) lists the variables for the login.
 

@@ -13,8 +13,13 @@ from tornado.web import HTTPError, RequestHandler
 from watchdog_app.alerts import normalize_plate
 from watchdog_app.auth.authenticator import Authenticator
 from watchdog_app.domain import Camera, CameraStatus
-from watchdog_app.inputs import REDACTED, InvalidInputError
-from watchdog_app.ports import ModelCatalog
+from watchdog_app.inputs import (
+    REDACTED,
+    InvalidInputError,
+    parse_onvif_address,
+)
+from watchdog_app.onvif.soap import OnvifError
+from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import NotFoundError, WatchdogService
 from watchdog_app.storage import EventQuery
 
@@ -207,6 +212,60 @@ class CameraHandler(ApiHandler):
         self.service.delete_camera(camera_id)
         self.set_status(HTTPStatus.NO_CONTENT)
         self.finish()
+
+
+class FinderHandler(ApiHandler):
+    """Base for handlers that look for cameras to add."""
+
+    def initialize(  # type: ignore[override]
+        self,
+        service: WatchdogService,
+        catalog: ModelCatalog,
+        authenticator: Authenticator,
+        finder: CameraFinder,
+    ) -> None:
+        """Receive the application's collaborators."""
+        super().initialize(service, catalog, authenticator)
+        self.finder = finder
+
+
+class OnvifDevicesHandler(FinderHandler):
+    """Lists the ONVIF devices on the network."""
+
+    async def get(self) -> None:
+        """Return every device that answers within a few seconds."""
+        self.send_json(
+            await IOLoop.current().run_in_executor(
+                None, self.finder.network_devices
+            )
+        )
+
+
+class OnvifStreamsHandler(FinderHandler):
+    """Lists the streams of one ONVIF device."""
+
+    async def post(self) -> None:
+        """Return the device; a POST keeps the password out of logs."""
+        address = parse_onvif_address(self.json_body())
+        try:
+            device = await IOLoop.current().run_in_executor(
+                None, self.finder.describe, address
+            )
+        except OnvifError as error:
+            raise InvalidInputError({"url": str(error)}) from None
+        self.send_json(device)
+
+
+class CaptureDevicesHandler(FinderHandler):
+    """Lists the capture cards of this machine."""
+
+    async def get(self) -> None:
+        """Return every card that Watchdog may use."""
+        self.send_json(
+            await IOLoop.current().run_in_executor(
+                None, self.finder.capture_devices
+            )
+        )
 
 
 class ModelsHandler(ApiHandler):

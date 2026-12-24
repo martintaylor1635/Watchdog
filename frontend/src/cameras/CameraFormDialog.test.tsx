@@ -15,6 +15,7 @@ const camera: CameraView = {
   confidence: 0.4,
   anpr: true,
   max_fps: 15,
+  analogue: false,
   status: { camera_id: 'gate', state: 'online', message: null },
 };
 
@@ -119,5 +120,128 @@ describe('CameraFormDialog when editing', () => {
     expect(
       screen.getByLabelText(/^Max frames per second/),
     ).toHaveAccessibleDescription('must be at most 60');
+  });
+});
+
+describe('CameraFormDialog when adding', () => {
+  function serveNewCamera(answers: Record<string, () => Response>) {
+    const posts: Record<string, unknown> = {};
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+      if (typeof init?.body === 'string') posts[path] = JSON.parse(init.body);
+      const answer = answers[path];
+      return Promise.resolve(answer ? answer() : Response.json([]));
+    });
+    const onSaved = vi.fn();
+    render(
+      <UpdatesProvider>
+        <CameraFormDialog onSaved={onSaved} onClose={vi.fn()} />
+      </UpdatesProvider>,
+    );
+    return { posts, onSaved };
+  }
+  const stream = {
+    profile: 'ch1',
+    name: 'Main',
+    source: 'a',
+    encoding: 'H264',
+    width: 704,
+    height: 576,
+  };
+
+  it('finds an ONVIF device and saves the chosen stream', async () => {
+    const { posts, onSaved } = serveNewCamera({
+      '/api/onvif/devices': () =>
+        Response.json([{ name: 'Recorder', url: 'onvif://10.0.0.5:8000' }]),
+      '/api/onvif/streams': () =>
+        Response.json({
+          manufacturer: 'Acme',
+          model: 'R1',
+          streams: [stream, { ...stream, profile: 'ch2', source: 'b' }],
+        }),
+      '/api/cameras': () => Response.json(camera, { status: 201 }),
+    });
+
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Yard');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Search the network' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /Recorder/ }),
+    );
+    await userEvent.type(screen.getByLabelText(/^User name/), 'admin');
+    await userEvent.type(screen.getByLabelText(/^Password/), 'a@b');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Connect and list streams' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('combobox', { name: 'Stream' }),
+    );
+    await userEvent.click(screen.getByRole('option', { name: /^Camera 2/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    const login = 'onvif://admin:a%40b@10.0.0.5:8000';
+    expect(posts['/api/onvif/streams']).toEqual({ url: login });
+    expect(posts['/api/cameras']).toMatchObject({
+      name: 'Yard',
+      url: `${login}?profile=ch2`,
+      analogue: false,
+    });
+  });
+
+  it('says why a device gives no streams', async () => {
+    serveNewCamera({
+      '/api/onvif/streams': () =>
+        Response.json(
+          {
+            error: {
+              message: 'Some fields are not valid.',
+              fields: { url: 'The device refused the password.' },
+            },
+          },
+          { status: 422 },
+        ),
+    });
+
+    await userEvent.type(screen.getByLabelText(/^Address/), '10.0.0.5');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Connect and list streams' }),
+    );
+
+    expect(
+      await screen.findByText('The device refused the password.'),
+    ).toBeVisible();
+  });
+
+  it('adds a capture card as an analogue picture', async () => {
+    const { posts, onSaved } = serveNewCamera({
+      '/api/capture-devices': () =>
+        Response.json([{ name: 'USB Video', url: 'v4l2:///dev/video0' }]),
+      '/api/cameras': () => Response.json(camera, { status: 201 }),
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Capture card' }));
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Capture card' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: /USB Video/ }),
+    );
+    await userEvent.click(
+      screen.getByRole('combobox', { name: 'Television standard' }),
+    );
+    await userEvent.click(screen.getByRole('option', { name: /^PAL/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onSaved).toHaveBeenCalled();
+    });
+    expect(posts['/api/cameras']).toMatchObject({
+      url: 'v4l2:///dev/video0?standard=pal',
+      analogue: true,
+    });
   });
 });

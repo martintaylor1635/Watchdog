@@ -1,0 +1,145 @@
+import socket
+import threading
+from collections.abc import Iterator
+from datetime import timedelta
+
+import pytest
+
+from fake_onvif import FakeOnvifDevice, onvif_device
+from watchdog_app.addresses import OnvifAddress
+from watchdog_app.onvif.device import describe_device, stream_url
+from watchdog_app.onvif.discovery import discover
+from watchdog_app.onvif.soap import OnvifError, RefusedError
+
+LOGIN = "viewer:p%40ss%2F%3C%26%3Eword"
+
+
+@pytest.fixture
+def device() -> Iterator[FakeOnvifDevice]:
+    with onvif_device() as running:
+        yield running
+
+
+def test_streams_of_every_camera_are_listed(device: FakeOnvifDevice) -> None:
+    found = describe_device(OnvifAddress.parse(device.url))
+
+    assert (found.manufacturer, found.model) == ("Acme", "Encoder 2")
+    assert [(s.profile, s.source, s.height) for s in found.streams] == [
+        ("ch1_main", "ch1", 576),
+        ("ch1_sub", "ch1", 288),
+        ("ch2_main", "ch2", 576),
+    ]
+
+
+@pytest.mark.parametrize("http_digest", [False, True], ids=["token", "http"])
+def test_stream_address_has_the_login_and_our_host(
+    device: FakeOnvifDevice, http_digest: bool
+) -> None:
+    device.http_digest = http_digest
+
+    chosen = stream_url(OnvifAddress.parse(f"{device.url}?profile=ch2_main"))
+    first = stream_url(OnvifAddress.parse(device.url))
+
+    server = f"rtsp://{LOGIN}@127.0.0.1:8554"
+    assert chosen == f"{server}/ch2_main?line=1&x=2"
+    assert first == f"{server}/ch1_main?line=1&x=2"
+
+
+def test_wrong_clock_of_the_device_does_not_matter(
+    device: FakeOnvifDevice,
+) -> None:
+    device.clock_ahead = timedelta(days=-4000)
+
+    assert stream_url(OnvifAddress.parse(device.url))
+
+
+@pytest.mark.parametrize("http_digest", [False, True], ids=["token", "http"])
+def test_wrong_password_is_named_as_the_problem(
+    device: FakeOnvifDevice, http_digest: bool
+) -> None:
+    device.http_digest = http_digest
+    address = OnvifAddress.parse(f"onvif://viewer:no@127.0.0.1:{device.port}")
+
+    with pytest.raises(RefusedError):
+        describe_device(address)
+
+
+@pytest.mark.parametrize(
+    "uri", ["file:///etc/passwd", "http://cam.local/video", "", "rtsp:///x"]
+)
+def test_only_rtsp_streams_are_opened(
+    device: FakeOnvifDevice, uri: str
+) -> None:
+    device.stream_uri = uri
+
+    with pytest.raises(OnvifError):
+        stream_url(OnvifAddress.parse(device.url))
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        b"<html><p>Welcome</html>",
+        b"",
+        b'<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>',
+        b"<a/>",
+    ],
+    ids=["web page", "nothing", "entities", "other XML"],
+)
+def test_other_devices_are_refused(
+    device: FakeOnvifDevice, answer: bytes
+) -> None:
+    device.answer = answer
+
+    with pytest.raises(OnvifError):
+        describe_device(OnvifAddress.parse(device.url))
+
+
+def test_unreachable_device_is_an_onvif_error() -> None:
+    with socket.socket() as unused:
+        unused.bind(("127.0.0.1", 0))
+        port = unused.getsockname()[1]
+        with pytest.raises(OnvifError, match="Cannot connect"):
+            describe_device(OnvifAddress.parse(f"onvif://127.0.0.1:{port}"))
+
+
+MATCH = """<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
+ xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"><e:Body>
+<d:ProbeMatches><d:ProbeMatch><d:Scopes>
+ onvif://www.onvif.org/type/video_encoder
+ onvif://www.onvif.org/name/Front%20Gate</d:Scopes>
+<d:XAddrs>{}</d:XAddrs></d:ProbeMatch></d:ProbeMatches>
+</e:Body></e:Envelope>"""
+
+
+def test_discovery_returns_each_device_once() -> None:
+    addresses = (
+        "http://169.254.1.1/onvif/device_service "
+        "http://127.0.0.1:8000/onvif/device_service"
+    )
+    answers = [
+        b"junk",
+        MATCH.format(addresses).encode(),
+        MATCH.format(addresses).encode(),
+        MATCH.format("https://127.0.0.1/onvif/device_service").encode(),
+    ]
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as responder:
+        responder.bind(("127.0.0.1", 0))
+        responder.settimeout(5)
+        probes = []
+
+        def respond() -> None:
+            probe, sender = responder.recvfrom(65_535)
+            probes.append(probe)
+            for answer in answers:
+                responder.sendto(answer, sender)
+
+        thread = threading.Thread(target=respond)
+        thread.start()
+        found = discover(responder.getsockname(), wait=0.5)
+        thread.join()
+
+    assert [(d.name, d.url) for d in found] == [
+        ("Front Gate", "onvif://127.0.0.1:8000")
+    ]
+    assert b"NetworkVideoTransmitter" in probes[0]

@@ -34,6 +34,38 @@ export interface CameraInput {
   confidence: number;
   anpr: boolean;
   max_fps: number;
+  /** Correct the interlacing and the shape of analogue video. */
+  analogue: boolean;
+}
+
+/** An ONVIF device that answered on the network. */
+export interface FoundDevice {
+  name: string;
+  /** Its `onvif://` address, without a login. */
+  url: string;
+}
+
+/** One picture size of one camera of an ONVIF device. */
+export interface OnvifStream {
+  profile: string;
+  name: string;
+  /** The camera behind it; recorders and encoders have several. */
+  source: string;
+  encoding: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+export interface OnvifDevice {
+  manufacturer: string;
+  model: string;
+  streams: OnvifStream[];
+}
+
+/** A video capture card of the machine that runs Watchdog. */
+export interface CaptureDevice {
+  name: string;
+  url: string;
 }
 
 export interface Camera extends CameraInput {

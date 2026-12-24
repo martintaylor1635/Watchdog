@@ -5,12 +5,13 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from watchdog_app.config import Settings
 from watchdog_app.domain import Camera, CameraState, CameraStatus
 from watchdog_app.ports import FrameListener, StatusListener
 from watchdog_app.vision import capture
+from watchdog_app.vision.analogue import correct_analogue
 from watchdog_app.vision.analyser import FrameAnalyser
 from watchdog_app.vision.capture import LatestFrame
 from watchdog_app.vision.detector import (
@@ -19,6 +20,7 @@ from watchdog_app.vision.detector import (
     TrackedDetector,
 )
 from watchdog_app.vision.plates import PlateEngine, PlateReader
+from watchdog_app.vision.sources import open_source
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +39,7 @@ class CameraManager:
         on_frame: FrameListener,
         on_status: StatusListener,
         *,
-        open_stream: capture.StreamOpener = capture.open_stream,
+        open_stream: capture.StreamOpener = open_source,
     ) -> None:
         self._shared = _Shared(
             settings=settings,
@@ -224,6 +226,8 @@ class _CameraRun:
                 continue
             last_number = frame.number
             next_due = time.monotonic() + interval
+            if self.camera.analogue:
+                frame = replace(frame, image=correct_analogue(frame.image))
             self._emit(self._shared.on_frame, analyser.analyse(frame))
 
     def _load_analyser(self) -> FrameAnalyser:

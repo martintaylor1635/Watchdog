@@ -15,6 +15,7 @@ from app_harness import (
     running_app,
     settle,
 )
+from fake_onvif import onvif_device
 from watchdog_app.domain import Camera
 from watchdog_app.storage import Storage
 
@@ -240,3 +241,45 @@ async def test_front_end_routes_fall_back_to_index(tmp_path: Path) -> None:
     assert missing_asset.code == 404
     assert api.code == 404
     assert "error" in body(api)
+
+
+@async_test
+async def test_cameras_to_add_are_found(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        network = await app.fetch("/api/onvif/devices")
+        cards = await app.fetch("/api/capture-devices")
+
+    assert body(network) == [{"name": "Gate", "url": "onvif://10.0.0.5"}]
+    assert body(cards) == [{"name": "Card", "url": "v4l2:///dev/video0"}]
+
+
+@async_test
+async def test_onvif_streams_are_listed_or_the_problem(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        with onvif_device() as device:
+            path = "/api/onvif/streams"
+            listed = await app.fetch(path, "POST", {"url": device.url})
+            refused = [
+                await app.fetch(path, "POST", {"url": url})
+                for url in (
+                    device.url.replace("viewer:", "viewer:hunter2"),
+                    device.url.replace("onvif:", "http:"),
+                    "onvif://viewer:***@10.0.0.5",
+                    None,
+                )
+            ]
+            created = await app.add_camera(url=device.url, analogue=True)
+
+    assert body(listed)["streams"][0] == {
+        "profile": "ch1_main",
+        "name": "Main 1",
+        "source": "ch1",
+        "encoding": "H264",
+        "width": 704,
+        "height": 576,
+    }
+    assert [r.code for r in refused] == [422] * 4
+    assert all(set(body(r)["error"]["fields"]) == {"url"} for r in refused)
+    assert not any(b"hunter2" in r.body for r in refused)
+    assert created["url"] == f"onvif://viewer:***@127.0.0.1:{device.port}"
+    assert created["analogue"] is True

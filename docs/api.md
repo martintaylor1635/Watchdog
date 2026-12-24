@@ -29,7 +29,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 {
   "error": {
     "message": "Some fields are not valid.",
-    "fields": { "url": "Must be an rtsp:// or rtsps:// URL with a host." }
+    "fields": { "confidence": "Input should be less than or equal to 1." }
   }
 }
 ```
@@ -55,6 +55,9 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | `POST /api/cameras` | Add a camera |
 | `PATCH /api/cameras/{id}` | Change a camera |
 | `DELETE /api/cameras/{id}` | Delete a camera |
+| `GET /api/onvif/devices` | Search the network for ONVIF devices |
+| `POST /api/onvif/streams` | List the streams of an ONVIF device |
+| `GET /api/capture-devices` | List capture cards |
 | `GET /api/models` | List detection models |
 | `GET /api/rules` | List alert rules |
 | `POST /api/rules` | Add a rule |
@@ -111,6 +114,7 @@ This returns 201 and the camera:
   "confidence": 0.4,
   "anpr": true,
   "max_fps": 15.0,
+  "analogue": false,
   "id": "8f727a9c09804bb7b51e9ca4d288c5a1",
   "status": {
     "camera_id": "8f727a9c09804bb7b51e9ca4d288c5a1",
@@ -123,13 +127,14 @@ This returns 201 and the camera:
 | Field | Type | Default | Rules |
 | --- | --- | --- | --- |
 | `name` | text | required | 1 to 80 characters |
-| `url` | text | required | `rtsp://` or `rtsps://` with a host |
+| `url` | text | required | See [Camera addresses](#camera-addresses) |
 | `enabled` | true or false | `true` | |
 | `models` | list of text | `["yolo26n.pt"]` | At least one; names from `/api/models` |
 | `labels` | list of text | `[]` | Empty keeps every label |
 | `confidence` | number | `0.4` | 0 to 1 |
 | `anpr` | true or false | `false` | Reads number plates |
 | `max_fps` | number | `15` | Above 0, up to 60 |
+| `analogue` | true or false | `false` | Corrects [analogue video](cameras.md#analogue-cameras) |
 
 `status.state` is `connecting`, `online`, `error` or `disabled`. `message`
 explains an error.
@@ -139,6 +144,54 @@ its password is refused. To keep the stored URL, leave `url` out of the `PATCH`.
 
 A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
 its live connections, and keeps its events.
+
+### Camera addresses
+
+| Form | Meaning |
+| --- | --- |
+| `rtsp://user:password@host:port/path` | A stream; also `rtsps://` |
+| `onvif://user:password@host:port?profile=token` | A stream of an ONVIF device; without `profile` its first one |
+| `v4l2:///dev/video0?input=0&standard=pal` | A capture card; `standard` is `pal` or `ntsc`, and both options may be left out |
+
+Write special characters in user names, passwords and profiles in percent-encoded
+form. An ONVIF address may have a path if the device service is not at
+`/onvif/device_service`.
+
+### Find cameras
+
+`GET /api/onvif/devices` takes three seconds and returns what answered. The list
+is usually empty [in Docker](cameras.md#search-from-docker).
+
+```json
+[{ "name": "Rear gate", "url": "onvif://192.168.1.31" }]
+```
+
+`POST /api/onvif/streams` with `{"url": "onvif://user:password@192.168.1.40"}`
+returns the device and its streams. If that fails, the status is 422 and
+`fields.url` says why.
+
+```json
+{
+  "manufacturer": "Example",
+  "model": "DVR-4",
+  "streams": [
+    {
+      "profile": "ch1",
+      "name": "Main stream",
+      "source": "s1",
+      "encoding": "H264",
+      "width": 704,
+      "height": 576
+    }
+  ]
+}
+```
+
+`source` tells the cameras of a recorder apart. `encoding`, `width` and `height`
+can be `null`.
+
+`GET /api/capture-devices` returns a list of `name` and `url`, like the first
+request.
 
 ## Models
 

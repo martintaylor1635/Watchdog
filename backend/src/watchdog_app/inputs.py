@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ValidationError
 
+from watchdog_app.addresses import OnvifAddress
 from watchdog_app.domain import AlertRuleInput, CameraInput
 from watchdog_app.ports import ModelCatalog
 
@@ -32,6 +33,20 @@ def parse_camera(data: object, catalog: ModelCatalog) -> CameraInput:
     if problems:
         raise InvalidInputError(problems)
     return camera_input
+
+
+def parse_onvif_address(data: object) -> OnvifAddress:
+    """Return the address of an ONVIF device whose streams are wanted."""
+    url = _json_object(data).get("url")
+    if not isinstance(url, str):
+        raise InvalidInputError({"url": "This field is required."})
+    try:
+        address = OnvifAddress.parse(url)
+    except ValueError as error:
+        raise InvalidInputError({"url": _sentence(str(error))}) from None
+    if address.password == REDACTED:
+        raise InvalidInputError({"url": "Give the real password."})
+    return address
 
 
 def parse_rule(data: object) -> AlertRuleInput:
@@ -71,5 +86,8 @@ def _readable(error_type: str, message: str) -> str:
         return "This field is required."
     if error_type == "extra_forbidden":
         return "Unknown field."
-    message = message.removeprefix("Value error, ")
+    return _sentence(message.removeprefix("Value error, "))
+
+
+def _sentence(message: str) -> str:
     return message[:1].upper() + message[1:] + "."

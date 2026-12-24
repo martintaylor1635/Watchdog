@@ -119,7 +119,7 @@ function NoCameras() {
     <EmptyState
       icon={<VideocamOutlinedIcon />}
       title="No cameras yet"
-      description="Add an RTSP camera and its live picture, with everything it detects, appears here."
+      description="Add a camera and its live picture, with everything it detects, appears here."
       action={
         <Button
           component={RouterLink}

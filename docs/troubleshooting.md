@@ -20,7 +20,7 @@ Watchdog could not open the stream. Try the same URL in
 
 - **It fails in VLC too:** check the address, path, user name and password, and
   that RTSP is switched on in the camera. Write special characters in the
-  password in [percent-encoded form](user-guide.md#start-with-one-camera-and-one-rule).
+  password in [percent-encoded form](cameras.md#rtsp).
 - **It works in VLC:** the container may not reach the camera. Do not use
   `localhost` in the URL; inside the container that is the container itself. Use
   the camera's IP address. Names ending in `.local` usually do not work in
@@ -29,6 +29,40 @@ Watchdog could not open the stream. Try the same URL in
   viewers.
 
 Watchdog uses RTSP over TCP. A camera that offers only UDP does not work.
+
+### "The device refused the user name and password"
+
+Many cameras do not accept their normal login for ONVIF. Create an ONVIF user on
+the camera's web page. After several wrong attempts some devices refuse every
+login for a while; switch the camera off in Watchdog until that is over.
+
+### "Cannot connect to …" with an ONVIF camera
+
+Switch ONVIF on in the device, and check whether it has a port of its own, such
+as 8000 or 8899. Enter it after the address, as in `192.168.1.20:8000`.
+
+If the message starts with "Cannot connect to **the camera at**", ONVIF works,
+but the stream does not open. The device's RTSP port, usually 554, may be
+blocked.
+
+### "Search the network" finds nothing
+
+The search [needs an extra file in Docker](cameras.md#search-from-docker) and
+reaches only the machine's own network. You can always enter the address.
+
+### A capture card is missing, or Watchdog may not use it
+
+Check that it is there with `ls -l /dev/video*`, that the app was started with
+`compose.capture.yaml`, and that `WATCHDOG_VIDEO_GROUP` is the number that
+`stat -c %g /dev/video0` prints. See [Capture card](cameras.md#capture-card).
+"Another camera or program may be using it" means that the card is busy.
+
+### An analogue picture is black, blue, rolling or without colour
+
+- **Black or blue:** the card gets no signal. Check the cable, the camera's power
+  and the **Input**.
+- **Rolling, torn or without colour:** change the **Television standard**.
+- **Comb-like edges, or people look too wide:** switch on **Analogue picture**.
 
 ### "Lost the stream from the camera at …"
 

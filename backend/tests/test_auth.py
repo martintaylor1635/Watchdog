@@ -102,6 +102,8 @@ async def test_only_the_session_and_health_are_public(tmp_path: Path) -> None:
             for path in (
                 "/api/cameras",
                 "/api/models",
+                "/api/onvif/devices",
+                "/api/capture-devices",
                 "/api/rules",
                 "/api/events",
                 "/api/events/any/snapshot",
@@ -123,7 +125,7 @@ async def test_only_the_session_and_health_are_public(tmp_path: Path) -> None:
         "login_url": f"{PUBLIC_URL}/auth/login",
         "logout_url": "/auth/logout",
     }
-    assert [response.code for response in refused] == [401] * 5
+    assert [response.code for response in refused] == [401] * 7
     assert added.code == 401
     assert cameras == []
     assert messages == [None, None]
