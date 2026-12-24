@@ -115,6 +115,22 @@ make tracking steadier.
 This is intended. See
 [Access from other devices](deployment.md#access-from-other-devices).
 
+### "Signing in did not work"
+
+`docker compose logs app` says why. Common reasons:
+
+- `The provider calls itself …`: copy that value to `WATCHDOG_OIDC_ISSUER`,
+  including any final slash.
+- `certificate verify failed`: the provider uses a private certificate. See
+  [Connect your provider](authentication.md#settings).
+- `invalid_client`: the client ID or secret is wrong.
+- `The answer does not match a login in progress`: the login took more than ten
+  minutes, was started in two tabs, or Watchdog restarted. Try again. If it
+  always happens, `WATCHDOG_PUBLIC_URL` is not the address in the browser.
+
+If the provider itself shows an error about the redirect or callback URL,
+register `<WATCHDOG_PUBLIC_URL>/auth/callback` there exactly.
+
 ### The page opens but shows "Offline" and no video
 
 The WebSockets fail. This usually happens behind a proxy that does not pass them

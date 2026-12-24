@@ -5,10 +5,12 @@ from asyncio import Future
 
 from tornado.websocket import WebSocketClosedError, WebSocketHandler
 
+from watchdog_app.auth.authenticator import Authenticator
 from watchdog_app.service import NotFoundError, WatchdogService
 
 log = logging.getLogger(__name__)
 
+SIGN_IN_REQUIRED = 4401
 CAMERA_GONE = 4404
 TOO_FAR_BEHIND = 1008
 MAX_UNSENT_UPDATES = 256
@@ -21,17 +23,45 @@ def _retrieve_error(future: "Future[None]") -> None:
         future.exception()
 
 
-class FrameSocket(WebSocketHandler):
+class SessionSocket(WebSocketHandler):
+    """Base for sockets that only serve people who are signed in."""
+
+    def initialize(
+        self, service: WatchdogService, authenticator: Authenticator
+    ) -> None:
+        """Receive the application's collaborators."""
+        self.service = service
+        self.authenticator = authenticator
+
+    async def prepare(self) -> None:
+        """Find the session, which may end while the socket is open."""
+        self.session = await self.authenticator.session(self.request)
+
+    def check_session(self) -> bool:
+        """Tell whether to go on; close the socket otherwise."""
+        if self.session and self.session.active:
+            return True
+        # Browsers hide why a handshake fails, so accept it and then close
+        # with a code that the front-end can recognise.
+        self.close(SIGN_IN_REQUIRED, "Sign in first")
+        return False
+
+
+class FrameSocket(SessionSocket):
     """Streams one camera's analysed frames, skipping what a client misses."""
 
-    def initialize(self, service: WatchdogService) -> None:
-        """Receive the service."""
-        self.service = service
+    def initialize(
+        self, service: WatchdogService, authenticator: Authenticator
+    ) -> None:
+        """Start without a camera."""
+        super().initialize(service, authenticator)
         self.camera_id = ""
         self._sending = False
 
     def open(self, *path_args: str, **_path_kwargs: str) -> None:
         """Start sending the camera's frames."""
+        if not self.check_session():
+            return
         self.camera_id = camera_id = path_args[0]
         try:
             self.service.add_viewer(camera_id, self)
@@ -52,6 +82,8 @@ class FrameSocket(WebSocketHandler):
 
     def send_frame(self, message: bytes) -> None:
         """Send a frame; the next waits until this one is out."""
+        if not self.check_session():
+            return
         try:
             future = self.write_message(message, binary=True)
         except WebSocketClosedError:
@@ -68,17 +100,20 @@ class FrameSocket(WebSocketHandler):
         _retrieve_error(future)
 
 
-class UpdatesSocket(WebSocketHandler):
+class UpdatesSocket(SessionSocket):
     """Sends events and status changes as JSON text."""
 
-    def initialize(self, service: WatchdogService) -> None:
-        """Receive the service."""
-        self.service = service
+    def initialize(
+        self, service: WatchdogService, authenticator: Authenticator
+    ) -> None:
+        """Start with nothing unsent."""
+        super().initialize(service, authenticator)
         self._unsent = 0
 
     def open(self, *_path_args: str, **_path_kwargs: str) -> None:
         """Start with the current state, then follow changes."""
-        self.service.add_listener(self)
+        if self.check_session():
+            self.service.add_listener(self)
 
     def on_message(self, message: str | bytes) -> None:
         """Ignore anything the client sends."""
@@ -89,6 +124,8 @@ class UpdatesSocket(WebSocketHandler):
 
     def send_update(self, message: str) -> None:
         """Send an update, or disconnect a client that cannot keep up."""
+        if not self.check_session():
+            return
         if self._unsent >= MAX_UNSENT_UPDATES:
             log.warning("Disconnecting an updates client that fell behind")
             self.service.remove_listener(self)

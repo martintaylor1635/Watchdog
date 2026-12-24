@@ -1,3 +1,7 @@
+import { reportSessionLost } from '../session/sessionLost';
+
+/** Close code the server uses for people who are not signed in. */
+const SIGN_IN_REQUIRED = 4401;
 /** Close code the server uses when the camera does not exist (any more). */
 export const CAMERA_GONE = 4404;
 
@@ -23,7 +27,7 @@ interface SocketOptions {
 
 /**
  * Keeps a same-origin WebSocket open, reconnecting after failures, until the
- * returned function is called or the server closes it with CAMERA_GONE.
+ * returned function is called or the server closes it for good.
  */
 export function keepSocketOpen(options: SocketOptions): () => void {
   let socket: WebSocket | null = null;
@@ -50,6 +54,9 @@ export function keepSocketOpen(options: SocketOptions): () => void {
       if (close.code === CAMERA_GONE) {
         stopped = true;
         options.onGone?.();
+      } else if (close.code === SIGN_IN_REQUIRED) {
+        stopped = true;
+        reportSessionLost();
       } else if (!stopped) {
         retryTimer = window.setTimeout(connect, reconnectDelay(attempt++));
       }

@@ -13,6 +13,7 @@ export default defineConfig({
     // header, which its same-origin WebSocket check compares with Origin.
     proxy: {
       '/api': { target: backend, changeOrigin: false },
+      '/auth': { target: backend, changeOrigin: false },
       '/ws': { target: backend, changeOrigin: false, ws: true },
     },
   },

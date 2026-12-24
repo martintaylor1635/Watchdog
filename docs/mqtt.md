@@ -68,7 +68,9 @@ docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 If two rules match the same detection, each publishes its own event.
 
 The message does not contain the picture. Get it from the web app at
-`/api/events/<id>/snapshot`.
+`/api/events/<id>/snapshot`. If Watchdog has a login, send an
+[access token](authentication.md#programs-that-use-the-api) with that request;
+the example below does not.
 
 ## Delivery
 

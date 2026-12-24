@@ -1,3 +1,4 @@
+import { reportSessionLost } from '../session/sessionLost';
 import type {
   AlertRule,
   AlertRuleInput,
@@ -7,6 +8,7 @@ import type {
   EventPage,
   EventQuery,
   ModelInfo,
+  Session,
 } from './types';
 
 export class ApiError extends Error {
@@ -40,6 +42,7 @@ async function request<T>(
   } catch {
     throw new ApiError('Cannot reach the Watchdog server.', 0);
   }
+  if (response.status === 401) reportSessionLost();
   if (!response.ok) throw await errorFrom(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -67,6 +70,7 @@ function queryString(query: EventQuery): string {
 }
 
 export const api = {
+  getSession: () => request<Session>('GET', '/api/session'),
   listCameras: () => request<CameraView[]>('GET', '/api/cameras'),
   createCamera: (input: CameraInput) =>
     request<CameraView>('POST', '/api/cameras', input),

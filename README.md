@@ -30,10 +30,11 @@ To watch the alerts arrive:
 docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 ```
 
-**There is no login.** The web app and the MQTT broker therefore listen only on
-this machine. Read
+**There is no login by default**, so the web app and the MQTT broker listen only
+on this machine. Watchdog can require one through any
+[OpenID Connect provider](docs/authentication.md). Read
 [Access from other devices](docs/deployment.md#access-from-other-devices) before
-you change that.
+you open it to others.
 
 ## Documentation
 
@@ -42,6 +43,7 @@ you change that.
 | [User guide](docs/user-guide.md) | Add cameras, watch them, and set up alerts |
 | [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune detection, plates and rules |
 | [Deployment](docs/deployment.md) | Install, configure, secure, back up and update |
+| [Authentication](docs/authentication.md) | Require a login, or try it with a local WSO2 server |
 | [Troubleshooting](docs/troubleshooting.md) | Find out why something does not work |
 | [MQTT events](docs/mqtt.md) | Receive alerts in other software |
 | [HTTP and WebSocket API](docs/api.md) | Control Watchdog from other software |

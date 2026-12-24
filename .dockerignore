@@ -4,6 +4,7 @@
 !backend/src
 !frontend
 !deploy/demo
+!deploy/identity
 **/node_modules
 **/dist
 **/__pycache__
