@@ -94,6 +94,8 @@ class CameraManager:
         with self._lock:
             # The camera may have been stopped or changed in the meantime.
             if self._runs.get(crashed.camera.id) is crashed:
+                # Its other thread may still be analysing a frame.
+                crashed.stop()
                 self._start_run(crashed.camera)
 
     def _stop_run(self, camera_id: str) -> None:

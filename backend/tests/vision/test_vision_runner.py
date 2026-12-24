@@ -1,6 +1,7 @@
 import threading
 import time
 from collections.abc import Callable, Iterator
+from contextlib import closing
 
 import cv2
 import numpy as np
@@ -15,7 +16,8 @@ from watchdog_app.domain import (
     CameraStatus,
 )
 from watchdog_app.vision import runner
-from watchdog_app.vision.capture import VideoSource
+from watchdog_app.vision.capture import Image, VideoSource
+from watchdog_app.vision.detector import Rows
 from watchdog_app.vision.runner import CameraManager
 
 URL = "rtsp://admin:s3cret@cam.local:554/stream"
@@ -255,5 +257,52 @@ def test_stopped_camera_is_not_restarted_after_a_crash(
     manager.stop("cam")
     recorder.stopped = True
     time.sleep(0.5)
+
+    assert recorder.calls_after_stop == 0
+
+
+class BusyModel(FakeModel):
+    """Takes until `release` is set to analyse its first frame."""
+
+    def __init__(self) -> None:
+        super().__init__("yolo26n.pt", rows())
+        self.busy = threading.Event()
+        self.release = threading.Event()
+
+    def predict(self, frame: Image, confidence: float) -> Rows:
+        if not self.busy.is_set():
+            self.busy.set()
+            self.release.wait(5)
+        return super().predict(frame, confidence)
+
+
+def test_a_replaced_run_calls_no_listener_after_stop(
+    recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(runner, "RESTART_DELAY_S", 0.05)
+    model = BusyModel()
+
+    class CrashingSource(Source):
+        def read(self) -> tuple[bool, np.typing.NDArray[np.uint8] | None]:
+            if model.busy.is_set():
+                raise ValueError("boom")
+            return super().read()
+
+    sources = iter([CrashingSource(), Source()])
+    manager = CameraManager(
+        Settings(),
+        FakeLoader(model),
+        recorder.on_frame,
+        recorder.on_status,
+        open_stream=lambda _url: next(sources),
+    )
+    with closing(manager):
+        manager.start(camera())
+        wait_until(lambda: recorder.states().count(CameraState.ONLINE) == 2)
+
+        manager.stop("cam")
+        recorder.stopped = True
+        model.release.set()
+        time.sleep(0.3)
 
     assert recorder.calls_after_stop == 0
