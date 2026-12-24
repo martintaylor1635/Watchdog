@@ -68,6 +68,8 @@ Put these in `.env`, then run `docker compose up -d`.
 | `WATCHDOG_MQTT_PASSWORD` | none | Broker password |
 | `WATCHDOG_EVENT_RETENTION_DAYS` | `30` | Days to keep events and pictures |
 
+[Authentication](authentication.md#settings) lists the variables for the login.
+
 Cameras and rules are not in `.env`. They are stored in the database and changed
 in the app or through the [API](api.md).
 
@@ -103,19 +105,22 @@ A few more variables matter only when you run Watchdog
 
 ## Access from other devices
 
-**Watchdog has no login.** Anyone who can open the app can watch every camera
-and change every setting. That is why it listens only on its own machine.
+**Watchdog has no login by default.** Anyone who can open the app can then
+watch every camera and change every setting. That is why it listens only on its
+own machine.
 
 To reach it from elsewhere, keep `WATCHDOG_BIND` as it is and run a reverse
-proxy with authentication and HTTPS on the same machine. The proxy must:
+proxy with HTTPS on the same machine. For the login, either connect Watchdog to
+an [OpenID Connect provider](authentication.md) or let the proxy ask for a
+password. The proxy must:
 
 - pass WebSocket connections through, for `/ws/`;
 - keep the original `Host` header, because Watchdog refuses WebSockets whose
   `Origin` does not match it;
-- protect every path, including `/api/` and `/ws/`.
+- if it asks for the password, protect every path, including `/api/` and `/ws/`.
 
 This is a [Caddy](https://caddyserver.com/) example. Caddy meets the first two
-points by default. Create the password hash with `caddy hash-password`.
+points by default. Leave out `basic_auth` if Watchdog itself has a login. Create the password hash with `caddy hash-password`.
 
 ```caddyfile
 watchdog.example.com {
@@ -211,7 +216,8 @@ gets a separate copy, so four browsers use four times as much.
 
 ## Security and privacy checklist
 
-- [ ] The app is reachable only through a proxy with a login, or only locally.
+- [ ] The app is reachable only locally, or it has a login and HTTPS.
+- [ ] The login provider lets in only people who may see every camera.
 - [ ] The broker needs a password if other machines can reach it.
 - [ ] Cameras have their own read-only account for Watchdog.
 - [ ] Every `.pt` file in `models` comes from a source you trust. Loading one can

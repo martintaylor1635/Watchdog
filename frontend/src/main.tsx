@@ -15,6 +15,7 @@ import { EventsPage } from './events/EventsPage';
 import { CameraPage } from './live/CameraPage';
 import { LivePage } from './live/LivePage';
 import { RulesPage } from './rules/RulesPage';
+import { SessionProvider } from './session/SessionProvider';
 import { theme } from './theme';
 import { UpdatesProvider } from './updates/UpdatesProvider';
 
@@ -26,20 +27,22 @@ createRoot(root).render(
     <ThemeProvider theme={theme}>
       <CssBaseline />
       <NotifierProvider>
-        <UpdatesProvider>
-          <BrowserRouter>
-            <Routes>
-              <Route element={<AppShell />}>
-                <Route index element={<LivePage />} />
-                <Route path="cameras" element={<CamerasPage />} />
-                <Route path="cameras/:id" element={<CameraPage />} />
-                <Route path="events" element={<EventsPage />} />
-                <Route path="rules" element={<RulesPage />} />
-                <Route path="*" element={<LivePage />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </UpdatesProvider>
+        <SessionProvider>
+          <UpdatesProvider>
+            <BrowserRouter>
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route index element={<LivePage />} />
+                  <Route path="cameras" element={<CamerasPage />} />
+                  <Route path="cameras/:id" element={<CameraPage />} />
+                  <Route path="events" element={<EventsPage />} />
+                  <Route path="rules" element={<RulesPage />} />
+                  <Route path="*" element={<LivePage />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </UpdatesProvider>
+        </SessionProvider>
       </NotifierProvider>
     </ThemeProvider>
   </StrictMode>,

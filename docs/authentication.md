@@ -1,0 +1,202 @@
+# Authentication
+
+Watchdog can require a login. **It is off by default**, and then anyone who can
+open the app can watch every camera and change every setting. `WATCHDOG_AUTH`
+chooses the mechanism:
+
+| Value | Who can use Watchdog |
+| --- | --- |
+| `none` | Everyone who can reach it |
+| `oidc` | People who sign in at your OpenID Connect provider |
+
+OpenID Connect (OIDC) is the login layer on top of OAuth 2.0. Keycloak, Microsoft
+Entra ID, Okta, Auth0, Google and WSO2 Identity Server all offer it. Watchdog
+never sees a password; the provider does the login, including any second factor.
+
+**Everyone who signs in can do everything.** Watchdog has no roles. Decide in the
+provider who may use the application. This matters most with a public provider
+such as Google, where otherwise anyone with an account gets in.
+
+## Connect your provider
+
+1. Decide on the address where browsers open Watchdog, such as
+   `https://watchdog.example.com`.
+2. Register an application at the provider: a confidential web application that
+   uses the authorisation code flow. Set:
+   - the redirect URI to `https://watchdog.example.com/auth/callback`;
+   - the post-logout redirect URI to `https://watchdog.example.com/`. WSO2 has no
+     separate field for it: add both addresses as redirect URLs.
+3. Put the result in `.env`:
+
+   ```dotenv
+   WATCHDOG_AUTH=oidc
+   WATCHDOG_PUBLIC_URL=https://watchdog.example.com
+   WATCHDOG_OIDC_ISSUER=https://login.example.com/realms/home
+   WATCHDOG_OIDC_CLIENT_ID=watchdog
+   WATCHDOG_OIDC_CLIENT_SECRET=the-secret-from-the-provider
+   ```
+
+4. Run `docker compose up -d` and open Watchdog.
+
+The issuer must match the provider's own spelling, including any final slash. It
+is the `issuer` value in the document at
+`<issuer>/.well-known/openid-configuration`.
+
+## Settings
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WATCHDOG_AUTH` | `none` | `none` or `oidc` |
+| `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | Where browsers open Watchdog; no path |
+| `WATCHDOG_SESSION_HOURS` | `12` | How long people stay signed in |
+| `WATCHDOG_OIDC_ISSUER` | required | The provider |
+| `WATCHDOG_OIDC_CLIENT_ID` | required | Watchdog's ID at the provider |
+| `WATCHDOG_OIDC_CLIENT_SECRET` | required | Watchdog's secret at the provider |
+| `WATCHDOG_OIDC_SCOPES` | `openid profile email` | What to ask the provider for; must contain `openid` |
+| `WATCHDOG_OIDC_API_AUDIENCE` | none | Allows [access tokens](#programs-that-use-the-api) with this audience |
+
+`required` applies only with `WATCHDOG_AUTH=oidc`. Watchdog does not start if one
+is missing.
+
+If your provider's certificate comes from a private authority, mount that
+authority's certificate into the container and point `SSL_CERT_FILE` at it, as
+[`compose.identity.yaml`](../compose.identity.yaml) does.
+
+## Sessions
+
+- A session ends after `WATCHDOG_SESSION_HOURS`, at sign-out, or when Watchdog
+  restarts. After a restart the provider usually lets people back in without a
+  password.
+- Signing out also ends the session at the provider, if the provider supports it.
+- Live video stops as soon as the session ends.
+- Removing someone at the provider does not end a session they already have.
+  Restart Watchdog to end all sessions at once.
+
+## What needs a login
+
+Everything except these:
+
+| Path | Why it is open |
+| --- | --- |
+| `/api/health` | Docker's health check uses it |
+| `/api/session` | Tells the web app whether to show the login |
+| `/auth/…` | The login itself |
+| The web app's own files | They contain no data |
+
+The MQTT broker has its own access control; see
+[Use your own broker](deployment.md#use-your-own-broker).
+
+## Programs that use the API
+
+A program cannot sign in with a browser. It sends an OAuth 2.0 access token
+instead, in the header `Authorization: Bearer <token>`. To allow this, set
+`WATCHDOG_OIDC_API_AUDIENCE` to the audience your provider puts in tokens for
+Watchdog.
+
+A token is accepted if it is a JWT that the provider signed, its `aud` contains
+that audience, and it has not expired. **Scopes are not checked**, so give the
+audience only to programs that may do everything. Opaque tokens are refused.
+
+This gets a token with the client credentials grant, here from the
+[local identity server](#local-development-with-wso2):
+
+```shell
+curl --insecure -u watchdog_local_client:watchdog_local_secret \
+  -d grant_type=client_credentials \
+  https://localhost:9443/oauth2/token
+```
+
+Then use the `access_token` from the answer:
+
+```shell
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/cameras
+```
+
+## Local development with WSO2
+
+`compose.identity.yaml` adds a WSO2 Identity Server that is ready to use:
+
+```shell
+docker compose -f compose.yaml -f compose.identity.yaml --profile demo up --build
+```
+
+It downloads about 650 MB once, uses about 1 GB of memory, and takes about a
+minute to start; Watchdog waits for it. With a GPU, put `-f compose.gpu.yaml`
+before `-f compose.identity.yaml`.
+
+1. Open <http://localhost:8080> and choose **Sign in**.
+2. The browser warns about the certificate, which was made on your machine. Accept
+   it for `identity.localhost`.
+3. Sign in as `demo`. Each `docker compose up` makes a new password; this shows
+   the current one:
+
+   ```shell
+   docker logs --tail 1 watchdog-identity-setup-1
+   ```
+
+The administration console is at <https://identity.localhost:9443/console>, with
+user `admin` and password `admin`. Users you add there are gone after
+`docker compose down`.
+
+**Use this only for development.** Its administrator password and Watchdog's client
+secret are in this repository, so it listens only on your machine.
+
+The name `identity.localhost` makes this work without changes to your system.
+Chrome, Edge and Firefox send every `*.localhost` name to your own machine, and
+Docker resolves the same name to the container. If another program cannot resolve
+it, add `127.0.0.1 identity.localhost` to your hosts file.
+
+To use it with the front-end's live reload, set
+`WATCHDOG_PUBLIC_URL=http://localhost:5173` in `.env`, start Compose again, and
+open that address.
+
+## How a login works
+
+```text
+Browser                     Watchdog                      Provider
+   │  GET /auth/login           │                            │
+   │───────────────────────────▶│                            │
+   │  redirect, attempt cookie  │                            │
+   │◀───────────────────────────│                            │
+   │  sign in                   │                            │
+   │────────────────────────────────────────────────────────▶│
+   │  redirect with a code      │                            │
+   │◀────────────────────────────────────────────────────────│
+   │  GET /auth/callback        │                            │
+   │───────────────────────────▶│  code, secret, verifier    │
+   │                            │───────────────────────────▶│
+   │                            │  ID token, access token    │
+   │                            │◀───────────────────────────│
+   │  session cookie            │                            │
+   │◀───────────────────────────│                            │
+```
+
+- PKCE, `state` and `nonce` tie the answer to the browser that asked.
+- Watchdog checks the ID token's signature, issuer, audience and expiry. It
+  accepts only public-key signatures.
+- The tokens stay on the server. The browser gets a random session ID in a cookie
+  that scripts cannot read. Other sites cannot use it, and over HTTPS it is
+  marked `Secure`.
+- The name shown in the app is the first of `name`, `preferred_username`,
+  `username` and `email` that the provider sends.
+
+## Add another mechanism
+
+Every mechanism implements `Authenticator` in
+[`auth/authenticator.py`](../backend/src/watchdog_app/auth/authenticator.py):
+
+| Member | Purpose |
+| --- | --- |
+| `session(request)` | Returns whose request this is, or `None` to refuse it |
+| `routes()` | Adds the paths that signing in needs, if any |
+| `login_url`, `logout_url` | Tell the web app where to send people |
+
+1. Write the class in `auth/`. A proxy that already identifies people, for
+   example, needs only `session`, which reads a header.
+2. Add its name to `Settings.auth` in `config.py`, and a settings class if it
+   needs its own variables.
+3. Create it in `make_authenticator` in `auth/__init__.py`.
+4. Pass the variables on in `compose.yaml` and describe them on this page.
+
+The API, the WebSockets and the web app need no changes. New API handlers require
+a session unless they set `needs_session = False`.

@@ -102,6 +102,14 @@ export interface ModelInfo {
   builtin: boolean;
 }
 
+/** Who is signed in, and where to sign in or out. */
+export interface Session {
+  user: { id: string; name: string } | null;
+  /** Null when Watchdog runs without a login. */
+  login_url: string | null;
+  logout_url: string | null;
+}
+
 export interface ApiErrorBody {
   error: { message: string; fields: Record<string, string> };
 }

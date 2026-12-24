@@ -45,6 +45,7 @@ All of these are in `backend/src/watchdog_app`.
 | `storage.py` | SQLite database and event pictures |
 | `mqtt.py` | Publishes events and resends unconfirmed ones |
 | `messages.py` | Encodes WebSocket messages |
+| `auth/` | Decides whose request it is; one class per mechanism |
 | `web/` | HTTP handlers, WebSockets and the built front-end |
 | `vision/capture.py` | Reads RTSP, reconnects, keeps the newest frame |
 | `vision/models.py` | Finds model files and loads each once |
@@ -57,7 +58,7 @@ the interfaces in `ports.py`. The tests therefore run without PyTorch, a GPU or 
 camera.
 
 In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
-`cameras` are the pages, `api` holds the types and requests, `updates` the shared
+`cameras` are the pages, `session` is the login, `api` holds the types and requests, `updates` the shared
 connection to `/ws/updates`, and `common` what several pages use.
 
 ## Threads
@@ -140,6 +141,7 @@ least once".
 | Unexpected error in a camera thread | Logged with its traceback; the camera restarts after 10 s |
 | Model missing or broken | That camera shows an error until it is changed or the app restarts |
 | Broker down or refusing the login | Events queue in SQLite; reconnects continue |
+| Login provider down | Nobody can sign in; existing sessions go on |
 | Slow live viewer | Skips frames |
 | Slow updates client | Disconnected after 256 waiting messages |
 | Shutdown | Cameras stop, `offline` is published, last confirmations are stored |
@@ -169,5 +171,16 @@ to the tracked result.
 **Full precision on the GPU.** Half precision produces invalid numbers on GTX 16
 cards.
 
-**No login.** Authentication belongs in the reverse proxy, which also provides
-HTTPS. The Compose files publish the ports only on the local machine by default.
+**The login is optional and done elsewhere.** Watchdog stores no passwords; an
+OpenID Connect provider checks them. Without a provider there is no login, and
+the Compose files publish the ports only on the local machine. HTTPS belongs in
+the reverse proxy.
+
+**Sessions are in memory.** That needs no storage or clean-up and lets sign-out
+take effect at once, also for open WebSockets. The price is that a restart ends
+every session.
+
+**Sockets check the session before each message.** A session can end while a
+socket is open. The check is a comparison of times, so it costs nothing per
+frame. A socket without a session is accepted and then closed with code 4401,
+because browsers do not tell a page why a handshake failed.

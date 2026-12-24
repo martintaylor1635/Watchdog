@@ -16,6 +16,10 @@ from tornado.httpserver import HTTPServer
 from tornado.netutil import bind_sockets
 from tornado.websocket import WebSocketClientConnection, websocket_connect
 
+from watchdog_app.auth.authenticator import (
+    Authenticator,
+    NoAuthentication,
+)
 from watchdog_app.domain import (
     AnalysedFrame,
     Box,
@@ -212,6 +216,7 @@ async def running_app(
     data_dir: Path,
     catalog: FakeCatalog | None = None,
     static_dir: Path | None = None,
+    authenticator: Authenticator | None = None,
 ) -> AsyncIterator[Harness]:
     """Serve the application on a free port until the block ends."""
     storage = Storage(data_dir)
@@ -232,7 +237,14 @@ async def running_app(
     service = WatchdogService(storage, catalog, make_runner, make_publisher)
     service.start()
     sockets = bind_sockets(0, "127.0.0.1")
-    server = HTTPServer(make_app(service, catalog, static_dir))
+    server = HTTPServer(
+        make_app(
+            service,
+            catalog,
+            authenticator or NoAuthentication(),
+            static_dir,
+        )
+    )
     server.add_sockets(sockets)
     harness = Harness(
         port=sockets[0].getsockname()[1],

@@ -1,9 +1,21 @@
 """Application settings, read from `WATCHDOG_*` environment variables."""
 
 from pathlib import Path
+from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr
+from pydantic import AfterValidator, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _origin(url: str) -> str:
+    """Return a web address without its final slash."""
+    parts = urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not parts.hostname:
+        raise ValueError("must start with http:// or https://")
+    if parts.path not in {"", "/"} or parts.query or parts.fragment:
+        raise ValueError("must not have a path")
+    return url.rstrip("/")
 
 
 class Settings(BaseSettings):
@@ -20,6 +32,15 @@ class Settings(BaseSettings):
     static_dir: Path | None = None
     """Built front-end; when unset only the API is served."""
     event_retention_days: int = Field(default=30, ge=1)
+
+    auth: Literal["none", "oidc"] = "none"
+    """How people sign in; `oidc` also needs the `OidcSettings`."""
+    public_url: Annotated[str, AfterValidator(_origin)] = (
+        "http://localhost:8080"
+    )
+    """Where browsers reach Watchdog; they return here after signing in."""
+    session_hours: float = Field(default=12, gt=0)
+    """How long people stay signed in."""
 
     models_dir: Path = Path("models")
     """User-supplied `.pt` and `.onnx` models."""
@@ -39,3 +60,24 @@ class Settings(BaseSettings):
     mqtt_username: str | None = None
     mqtt_password: SecretStr | None = None
     mqtt_topic_prefix: str = "watchdog"
+
+
+class OidcSettings(BaseSettings):
+    """The OpenID Connect provider and Watchdog's registration there."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="WATCHDOG_OIDC_",
+        env_ignore_empty=True,
+        frozen=True,
+        # A failed validation would otherwise print the client secret.
+        hide_input_in_errors=True,
+    )
+
+    issuer: str
+    """Exactly as the provider spells it, final slash included."""
+    client_id: str
+    client_secret: SecretStr
+    scopes: str = "openid profile email"
+    api_audience: str | None = None
+    """Audience of the access tokens that programs may call the API with;
+    when unset every access token is refused."""

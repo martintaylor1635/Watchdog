@@ -70,6 +70,8 @@ request:
 docker compose --profile demo up --build
 ```
 
+If you change the login, try it against the [local WSO2 server](docs/authentication.md#local-development-with-wso2).
+
 ## Code style
 
 Write code that the next person understands without asking you.

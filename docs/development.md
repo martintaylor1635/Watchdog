@@ -13,8 +13,9 @@ cd frontend
 npm run dev
 ```
 
-Open the address that Vite prints. It forwards `/api` and `/ws` to
-`localhost:8080`.
+Open the address that Vite prints. It forwards `/api`, `/auth` and `/ws` to
+`localhost:8080`. [Local development with WSO2](authentication.md#local-development-with-wso2)
+adds a login.
 
 ## Run the back-end without Docker
 
@@ -56,13 +57,14 @@ These variables matter only without Docker:
 | File in `backend/tests` | Covers |
 | --- | --- |
 | `test_alerts.py` | A table of cases for when rules fire |
+| `test_auth.py` | Login, sign-out, forged tokens, what needs a session |
 | `test_api.py` | HTTP requests against a real server |
 | `test_sockets.py` | WebSockets, stale results, lost connections |
 | `test_storage.py` | Paging, retention, the event queue |
 | `vision/` | Reconnects, filters, plate voting, model files |
 
 `app_harness.py` starts the real server with a fake camera runner, model list and
-publisher. `vision/vision_fakes.py` replaces models. Front-end tests are next to
+publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave. `vision/vision_fakes.py` replaces models. Front-end tests are next to
 the code they test, in files ending in `.test.ts` or `.test.tsx`.
 
 ## Common changes
@@ -91,7 +93,12 @@ mechanism yet; the place for it is the start of `Storage`.
 
 Put the logic in `service.py`, add a handler in `web/api.py`, and register it in
 `web/app.py`. Raise `NotFoundError` or `InvalidInputError` in the service; the
-handler base class turns them into responses.
+handler base class turns them into responses. It also refuses requests without a
+session.
+
+### Add a way to sign in
+
+See [Add another mechanism](authentication.md#add-another-mechanism).
 
 ### Change the built-in model
 

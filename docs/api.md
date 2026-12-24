@@ -1,8 +1,11 @@
 # HTTP and WebSocket API
 
 The web app uses this API for everything, so your own software can do the same.
-The base address is `http://localhost:8080`. There is no login; see
-[Access from other devices](deployment.md#access-from-other-devices).
+The base address is `http://localhost:8080`.
+
+If a login is [set up](authentication.md), every request and WebSocket needs an
+[access token](authentication.md#programs-that-use-the-api) in the header
+`Authorization: Bearer <token>`. The examples below leave it out.
 
 For alerts, prefer [MQTT](mqtt.md): it can deliver events that occurred while
 your software was not running.
@@ -36,6 +39,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | Status | Meaning |
 | --- | --- |
 | 400 | The body is not valid JSON |
+| 401 | Nobody is signed in, or the access token is not accepted |
 | 404 | Unknown path, camera, rule or event |
 | 405 | The path does not support this method |
 | 415 | The `Content-Type` is not `application/json` |
@@ -46,6 +50,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/health` | Check that the server runs |
+| `GET /api/session` | See who is signed in |
 | `GET /api/cameras` | List cameras |
 | `POST /api/cameras` | Add a camera |
 | `PATCH /api/cameras/{id}` | Change a camera |
@@ -67,6 +72,24 @@ There is no `GET` for a single camera, rule or event.
 `GET /api/health` returns `{"status": "ok", "mqtt_connected": true}`. The status
 is 200 whenever the server answers, also without a broker or working cameras.
 Check `mqtt_connected` and the camera states for those.
+
+This path never needs a login.
+
+## Session
+
+`GET /api/session` answers without a login too:
+
+```json
+{
+  "user": { "id": "f33455f8-aee4-49bd-a8c4-413ad0cfc896", "name": "demo" },
+  "login_url": "http://localhost:8080/auth/login",
+  "logout_url": "/auth/logout"
+}
+```
+
+`user` is `null` when nobody is signed in. `login_url` is `null` when Watchdog
+runs without a login. A browser opens `login_url`, with the path to return to in
+the parameter `next`, and signs out with a `POST` form to `logout_url`.
 
 ## Cameras
 
@@ -210,6 +233,8 @@ includes plate reading.
   open. Follow its state on `/ws/updates`.
 - Close code 4404 means that the camera does not exist or has been deleted. Do
   not reconnect.
+- Close code 4401 means that nobody is signed in, or that the session or access
+  token has expired. Reconnect with a new token.
 
 This Python client needs `pip install tornado`:
 
@@ -259,6 +284,7 @@ read `/api/events` to fill the gap. No message announces that a camera was
 deleted or that its settings changed.
 
 A client that falls more than 256 messages behind is disconnected with code 1008.
+Code 4401 has the same meaning as for live pictures.
 
 ## Calls from web pages
 

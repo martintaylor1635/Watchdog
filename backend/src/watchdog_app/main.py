@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from tornado.ioloop import PeriodicCallback
 
+from watchdog_app.auth import make_authenticator
 from watchdog_app.config import Settings
 from watchdog_app.mqtt import MqttPublisher
 from watchdog_app.service import WatchdogService
@@ -31,6 +32,7 @@ def main() -> None:
 
 async def serve(settings: Settings) -> None:
     """Serve until SIGINT or SIGTERM, then shut everything down."""
+    authenticator = make_authenticator(settings)
     stopping = asyncio.Event()
     _stop_on_signals(stopping)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
@@ -57,10 +59,13 @@ async def serve(settings: Settings) -> None:
     purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)
     purger.start()
     service.start()
-    server = make_app(service, models, settings.static_dir).listen(
-        settings.port
+    app = make_app(service, models, authenticator, settings.static_dir)
+    server = app.listen(settings.port)
+    log.info(
+        "Serving on port %d, authentication: %s",
+        settings.port,
+        settings.auth,
     )
-    log.info("Serving on port %d", settings.port)
     await stopping.wait()
     log.info("Shutting down")
     server.stop()

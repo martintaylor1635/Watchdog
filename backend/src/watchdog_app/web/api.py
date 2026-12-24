@@ -11,6 +11,7 @@ from tornado.ioloop import IOLoop
 from tornado.web import HTTPError, RequestHandler
 
 from watchdog_app.alerts import normalize_plate
+from watchdog_app.auth.authenticator import Authenticator
 from watchdog_app.domain import Camera, CameraStatus
 from watchdog_app.ports import ModelCatalog
 from watchdog_app.service import (
@@ -23,7 +24,6 @@ from watchdog_app.storage import EventQuery
 
 MAX_EVENTS_PER_PAGE = 200
 DEFAULT_EVENTS_PER_PAGE = 50
-SNAPSHOT_CACHE_SECONDS = 86_400
 
 
 class RequestError(Exception):
@@ -56,12 +56,26 @@ def camera_view(camera: Camera, status: CameraStatus) -> dict[str, Any]:
 class ApiHandler(RequestHandler):
     """Base for handlers that speak JSON, errors included."""
 
+    needs_session = True
+    """Whether to refuse requests of people who have not signed in."""
+
     def initialize(
-        self, service: WatchdogService, catalog: ModelCatalog
+        self,
+        service: WatchdogService,
+        catalog: ModelCatalog,
+        authenticator: Authenticator,
     ) -> None:
         """Receive the application's collaborators."""
         self.service = service
         self.catalog = catalog
+        self.authenticator = authenticator
+
+    async def prepare(self) -> None:
+        """Refuse requests without a session."""
+        if self.needs_session and not await self.authenticator.session(
+            self.request
+        ):
+            raise RequestError(HTTPStatus.UNAUTHORIZED, "Sign in first.")
 
     def send_json(self, data: object, status: int = HTTPStatus.OK) -> None:
         """Finish with a JSON body."""
@@ -119,7 +133,7 @@ class ApiHandler(RequestHandler):
 class NotFoundHandler(ApiHandler):
     """Answers paths that the API does not have."""
 
-    def prepare(self) -> None:
+    async def prepare(self) -> None:
         """Refuse every method."""
         raise HTTPError(HTTPStatus.NOT_FOUND)
 
@@ -127,10 +141,29 @@ class NotFoundHandler(ApiHandler):
 class HealthHandler(ApiHandler):
     """Reports that the server runs and whether MQTT is connected."""
 
+    needs_session = False
+
     def get(self) -> None:
         """Return the health."""
         self.send_json(
             {"status": "ok", "mqtt_connected": self.service.mqtt_connected}
+        )
+
+
+class SessionHandler(ApiHandler):
+    """Tells who is signed in and where to sign in or out."""
+
+    needs_session = False
+
+    async def get(self) -> None:
+        """Return the user, if any."""
+        session = await self.authenticator.session(self.request)
+        self.send_json(
+            {
+                "user": session.user if session else None,
+                "login_url": self.authenticator.login_url,
+                "logout_url": self.authenticator.logout_url,
+            }
         )
 
 
@@ -247,7 +280,7 @@ class SnapshotHandler(ApiHandler):
         """Return the JPEG."""
         path = self.service.snapshot_path(event_id)
         self.set_header("Content-Type", "image/jpeg")
-        self.set_header(
-            "Cache-Control", f"private, max-age={SNAPSHOT_CACHE_SECONDS}"
-        )
+        # Browsers ask every time, so signing out hides the pictures; the
+        # ETag saves sending them again.
+        self.set_header("Cache-Control", "private, no-cache")
         self.finish(path.read_bytes())

@@ -1,0 +1,384 @@
+import asyncio
+import functools
+import json
+import time
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from datetime import timedelta
+from http.cookies import SimpleCookie
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    PublicFormat,
+)
+from tornado.httpclient import HTTPResponse
+
+from app_harness import Harness, async_test, frame, running_app, settle
+from fake_provider import (
+    CLIENT_ID,
+    CLIENT_SECRET,
+    SUBJECT,
+    Claims,
+    FakeProvider,
+    new_key,
+    running_provider,
+)
+from watchdog_app.auth import oidc
+from watchdog_app.auth.login import OidcAuthenticator
+from watchdog_app.auth.oidc import OidcProvider
+from watchdog_app.config import Settings
+
+PUBLIC_URL = "https://watchdog.example"
+
+
+@asynccontextmanager
+async def app_with_login(
+    data_dir: Path,
+    lifetime: timedelta = timedelta(hours=1),
+    api_audience: str | None = None,
+) -> AsyncIterator[tuple[Harness, FakeProvider]]:
+    """Run the application together with a provider."""
+    async with running_provider() as provider:
+        authenticator = OidcAuthenticator(
+            OidcProvider(
+                provider.issuer, CLIENT_ID, CLIENT_SECRET, "openid profile"
+            ),
+            PUBLIC_URL,
+            lifetime,
+            api_audience,
+        )
+        async with running_app(data_dir, authenticator=authenticator) as app:
+            yield app, provider
+
+
+async def visit(
+    app: Harness, path: str, cookies: str = "", method: str = "GET"
+) -> HTTPResponse:
+    """Request a page like a browser, but stay on it when redirected."""
+    return await app.client.fetch(
+        f"http://127.0.0.1:{app.port}{path}",
+        method=method,
+        headers={"Cookie": cookies},
+        body=b"" if method == "POST" else None,
+        follow_redirects=False,
+        raise_error=False,
+    )
+
+
+def cookies_of(response: HTTPResponse) -> str:
+    """Return the cookies a response sets, as a browser sends them back."""
+    jar = SimpleCookie()
+    for header in response.headers.get_list("Set-Cookie"):
+        jar.load(header)
+    return "; ".join(f"{m.key}={m.value}" for m in jar.values() if m.value)
+
+
+async def sign_in(
+    app: Harness, provider: FakeProvider, after: str = "/"
+) -> HTTPResponse:
+    """Go through a whole login; return the final redirect."""
+    query = urlencode({"next": after})
+    started = await visit(app, f"/auth/login?{query}")
+    answer = provider.approve(started.headers["Location"])
+    return await visit(app, f"/auth/callback?{answer}", cookies_of(started))
+
+
+async def session_user(app: Harness, cookies: str) -> object:
+    response = await visit(app, "/api/session", cookies)
+    return json.loads(response.body)["user"]
+
+
+@async_test
+async def test_only_the_session_and_health_are_public(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        health = await visit(app, "/api/health")
+        session = await visit(app, "/api/session")
+        refused = [
+            await visit(app, path)
+            for path in (
+                "/api/cameras",
+                "/api/models",
+                "/api/rules",
+                "/api/events",
+                "/api/events/any/snapshot",
+            )
+        ]
+        added = await app.fetch(
+            "/api/cameras", "POST", {"name": "Drive", "url": "rtsp://cam/1"}
+        )
+        sockets = [
+            await app.connect("/ws/updates"),
+            await app.connect("/ws/cameras/any"),
+        ]
+        messages = [await socket.read_message() for socket in sockets]
+        cameras = app.service.cameras()
+
+    assert health.code == 200
+    assert json.loads(session.body) == {
+        "user": None,
+        "login_url": f"{PUBLIC_URL}/auth/login",
+        "logout_url": "/auth/logout",
+    }
+    assert [response.code for response in refused] == [401] * 5
+    assert added.code == 401
+    assert cameras == []
+    assert messages == [None, None]
+    assert [socket.close_code for socket in sockets] == [4401, 4401]
+
+
+@async_test
+async def test_signing_in_opens_the_api(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        landed = await sign_in(app, provider, "/events?camera=1")
+        cookies = cookies_of(landed)
+        user = await session_user(app, cookies)
+        cameras = await visit(app, "/api/cameras", cookies)
+
+    assert landed.headers["Location"] == f"{PUBLIC_URL}/events?camera=1"
+    assert user == {"id": SUBJECT, "name": "Ada Lovelace"}
+    assert cameras.code == 200
+    (session_cookie,) = [
+        header
+        for header in landed.headers.get_list("Set-Cookie")
+        if header.startswith("watchdog_session=")
+    ]
+    flags = {part.strip().lower() for part in session_cookie.split(";")[1:]}
+    assert {"httponly", "secure", "samesite=lax", "max-age=3600"} <= flags
+
+
+@async_test
+async def test_signing_out_ends_the_session_and_its_sockets(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        cookies = cookies_of(await sign_in(app, provider))
+        other = cookies_of(await sign_in(app, provider))
+        camera = app.service.create_camera(
+            {"name": "Drive", "url": "rtsp://cam/1"}
+        )
+        path = f"/ws/cameras/{camera.id}"
+        socket = await app.connect(path, {"Cookie": cookies})
+        other_socket = await app.connect(path, {"Cookie": other})
+        await settle()
+        app.runner.emit_frame(frame(camera.id))
+        before = await socket.read_message()
+        await other_socket.read_message()
+
+        left = await visit(app, "/auth/logout", cookies, "POST")
+        app.runner.emit_frame(frame(camera.id))
+        after = await socket.read_message()
+        other_after = await other_socket.read_message()
+        cameras = await visit(app, "/api/cameras", cookies)
+        others_cameras = await visit(app, "/api/cameras", other)
+
+    assert before is not None
+    assert after is None
+    assert socket.close_code == 4401
+    assert other_after is not None
+    assert cameras.code == 401
+    assert others_cameras.code == 200
+    assert left.code == 303
+    target = urlsplit(left.headers["Location"])
+    query = parse_qs(target.query)
+    assert target._replace(query="").geturl() == f"{provider.issuer}/logout"
+    assert query["post_logout_redirect_uri"] == [f"{PUBLIC_URL}/"]
+    hint = jwt.decode(
+        query["id_token_hint"][0], options={"verify_signature": False}
+    )
+    assert hint["sub"] == SUBJECT
+
+
+@async_test
+async def test_sessions_expire(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path, timedelta(seconds=0.5)) as (
+        app,
+        provider,
+    ):
+        cookies = cookies_of(await sign_in(app, provider))
+        early = await visit(app, "/api/cameras", cookies)
+        await asyncio.sleep(0.6)
+        late = await visit(app, "/api/cameras", cookies)
+
+    assert (early.code, late.code) == (200, 401)
+
+
+@pytest.mark.parametrize(
+    "after", ["https://evil.example/", "//evil.example/", "evil.example"]
+)
+def test_a_login_never_leads_to_another_site(
+    tmp_path: Path, after: str
+) -> None:
+    @async_test
+    async def check() -> None:
+        async with app_with_login(tmp_path) as (app, provider):
+            landed = await sign_in(app, provider, after)
+        assert landed.headers["Location"].startswith(f"{PUBLIC_URL}/")
+
+    check()
+
+
+def _unsigned(_provider: FakeProvider, claims: Claims) -> str:
+    return jwt.encode(claims, "", "none")
+
+
+def _signed_with_the_public_key(provider: FakeProvider, claims: Claims) -> str:
+    """Pass the public key off as a shared secret."""
+    pem = provider.key.public_key().public_bytes(
+        Encoding.PEM, PublicFormat.SubjectPublicKeyInfo
+    )
+    hmac = jwt.algorithms.HMACAlgorithm(jwt.algorithms.HMACAlgorithm.SHA256)
+    unsigned = jwt.encode(claims, "x" * 32, "HS256", {"kid": "first"})
+    message = unsigned.rpartition(".")[0]
+    signature = jwt.utils.base64url_encode(hmac.sign(message.encode(), pem))
+    return f"{message}.{signature.decode()}"
+
+
+def _signed_with_another_key(_provider: FakeProvider, claims: Claims) -> str:
+    return jwt.encode(claims, new_key(), "RS256", {"kid": "first"})
+
+
+@pytest.mark.parametrize(
+    "forge",
+    [_unsigned, _signed_with_the_public_key, _signed_with_another_key],
+)
+def test_forged_id_tokens_are_refused(
+    tmp_path: Path, forge: Callable[[FakeProvider, Claims], str]
+) -> None:
+    @async_test
+    async def check() -> None:
+        async with app_with_login(tmp_path) as (app, provider):
+            provider.sign = functools.partial(forge, provider)
+            await assert_refused(app, await sign_in(app, provider))
+
+    check()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"iss": "https://evil.example"},
+        {"aud": "another-client"},
+        {"aud": [CLIENT_ID, "other"], "azp": "other"},
+        {"nonce": "of another login"},
+        {"exp": int(time.time()) - 120},
+    ],
+    ids="+".join,
+)
+def test_id_tokens_for_something_else_are_refused(
+    tmp_path: Path, changes: Claims
+) -> None:
+    @async_test
+    async def check() -> None:
+        async with app_with_login(tmp_path) as (app, provider):
+            provider.change_claims = lambda claims: claims.update(changes)
+            await assert_refused(app, await sign_in(app, provider))
+
+    check()
+
+
+@async_test
+async def test_a_profile_of_another_user_is_refused(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.profile = {"sub": "user-2", "name": "Mallory"}
+        await assert_refused(app, await sign_in(app, provider))
+
+
+async def assert_refused(app: Harness, landed: HTTPResponse) -> None:
+    assert landed.headers["Location"] == f"{PUBLIC_URL}/?sign_in=failed"
+    assert await session_user(app, cookies_of(landed)) is None
+
+
+@async_test
+async def test_a_browser_only_finishes_the_login_it_started(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        mine = await visit(app, "/auth/login")
+        theirs = await visit(app, "/auth/login")
+        answer = provider.approve(theirs.headers["Location"])
+        callback = f"/auth/callback?{answer}"
+        for cookies in ("", cookies_of(mine), "watchdog_login=forged"):
+            await assert_refused(app, await visit(app, callback, cookies))
+
+
+@async_test
+async def test_a_missing_provider_does_not_break_the_app(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.issuer += "/renamed"
+        landed = await visit(app, "/auth/login")
+        await assert_refused(app, landed)
+        provider.issuer = provider.issuer.removesuffix("/renamed")
+        recovered = await sign_in(app, provider)
+        user = await session_user(app, cookies_of(recovered))
+
+    assert user is not None
+
+
+@async_test
+async def test_access_tokens_need_the_configured_audience(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path, api_audience="api") as (app, provider):
+
+        async def status(token: str) -> int:
+            headers = {"Authorization": f"Bearer {token}"}
+            return (await app.fetch("/api/cameras", headers=headers)).code
+
+        good = provider.signed(provider.claims(aud="api"))
+        wrong_audience = provider.signed(provider.claims())
+        expired = provider.signed(
+            provider.claims(aud="api", exp=int(time.time()) - 120)
+        )
+        codes = [
+            await status(token)
+            for token in (good, wrong_audience, expired, "nonsense")
+        ]
+        socket = await app.connect(
+            "/ws/updates", {"Authorization": f"Bearer {good}"}
+        )
+        update = await socket.read_message()
+
+    assert codes == [200, 401, 401, 401]
+    assert update is not None
+
+
+@async_test
+async def test_access_tokens_are_refused_by_default(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        token = provider.signed(provider.claims())
+        response = await app.fetch(
+            "/api/cameras", headers={"Authorization": f"Bearer {token}"}
+        )
+
+    assert response.code == 401
+
+
+def test_new_signing_keys_are_picked_up(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0)
+
+    @async_test
+    async def check() -> None:
+        async with app_with_login(tmp_path) as (app, provider):
+            await sign_in(app, provider)
+            provider.key, provider.key_id = new_key(), "second"
+            provider.published = provider.jwk()
+            cookies = cookies_of(await sign_in(app, provider))
+            assert await session_user(app, cookies) is not None
+
+    check()
+
+
+@pytest.mark.parametrize(
+    "url", ["watchdog.example", "ftp://host", "https://host/watchdog"]
+)
+def test_the_public_url_is_a_bare_web_address(url: str) -> None:
+    with pytest.raises(ValueError, match="must"):
+        Settings(public_url=url)

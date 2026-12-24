@@ -1,9 +1,11 @@
 """Builds the Tornado application."""
 
+import secrets
 from pathlib import Path
 
 from tornado.web import Application
 
+from watchdog_app.auth.authenticator import Authenticator, Route
 from watchdog_app.ports import ModelCatalog
 from watchdog_app.service import WatchdogService
 from watchdog_app.web.api import (
@@ -15,6 +17,7 @@ from watchdog_app.web.api import (
     NotFoundHandler,
     RuleHandler,
     RulesHandler,
+    SessionHandler,
     SnapshotHandler,
 )
 from watchdog_app.web.frontend import FrontendHandler
@@ -27,13 +30,18 @@ PING_INTERVAL_SECONDS = 15
 def make_app(
     service: WatchdogService,
     catalog: ModelCatalog,
+    authenticator: Authenticator,
     static_dir: Path | None,
 ) -> Application:
     """Return the application serving the API, sockets and front-end."""
-    api: dict[str, object] = {"service": service, "catalog": catalog}
-    sockets: dict[str, object] = {"service": service}
-    routes: list[tuple[str, type, dict[str, object]]] = [
+    sockets: dict[str, object] = {
+        "service": service,
+        "authenticator": authenticator,
+    }
+    api = {**sockets, "catalog": catalog}
+    routes: list[Route] = [
         (r"/api/health", HealthHandler, api),
+        (r"/api/session", SessionHandler, api),
         (r"/api/cameras", CamerasHandler, api),
         (r"/api/cameras/([^/]+)", CameraHandler, api),
         (r"/api/models", ModelsHandler, api),
@@ -44,6 +52,7 @@ def make_app(
         (r"/api/.*", NotFoundHandler, api),
         (r"/ws/cameras/([^/]+)", FrameSocket, sockets),
         (r"/ws/updates", UpdatesSocket, sockets),
+        *authenticator.routes(),
     ]
     if static_dir is not None:
         routes.append((r"/(.*)", FrontendHandler, {"path": str(static_dir)}))
@@ -52,4 +61,7 @@ def make_app(
         default_handler_class=NotFoundHandler,
         default_handler_args=api,
         websocket_ping_interval=PING_INTERVAL_SECONDS,
+        # Signs the cookies of logins in progress; a restart only
+        # makes those people try again.
+        cookie_secret=secrets.token_hex(32),
     )

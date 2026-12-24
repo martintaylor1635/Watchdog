@@ -3,6 +3,13 @@
 This guide covers the web app: adding cameras, watching them, and setting up
 alerts. To install Watchdog, see [Deployment](deployment.md).
 
+## Sign in
+
+If your installation has a login, choose **Sign in** and use the account of your
+organisation. You then return to the page you wanted. Your name and the
+**Sign out** button are at the top right. When your session ends, video stops and
+the login appears again.
+
 ## Start with one camera and one rule
 
 1. Open the app and choose **Add camera**.

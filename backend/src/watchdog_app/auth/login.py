@@ -1,0 +1,238 @@
+"""Signs people in through an OpenID Connect provider."""
+
+import json
+import logging
+import secrets
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from typing import Any
+
+from tornado.httputil import HTTPServerRequest
+from tornado.web import RequestHandler
+
+from watchdog_app.auth.authenticator import Route, Session
+from watchdog_app.auth.oidc import Login, OidcError, OidcProvider
+
+log = logging.getLogger(__name__)
+
+LOGIN_PATH = "/auth/login"
+CALLBACK_PATH = "/auth/callback"
+LOGOUT_PATH = "/auth/logout"
+FAILED_PATH = "/?sign_in=failed"
+
+SESSION_COOKIE = "watchdog_session"
+ATTEMPT_COOKIE = "watchdog_login"
+ATTEMPT_LIFETIME = timedelta(minutes=10)
+
+
+@dataclass
+class BrowserSession(Session):
+    """The session of someone who signed in with a browser."""
+
+    id_token: str = ""
+    """Tells the provider whom to sign out."""
+
+
+class OidcAuthenticator:
+    """Keeps the sessions of people who signed in at the provider.
+
+    Sessions live in memory: after a restart people sign in again, which
+    takes no password while they are still signed in at the provider.
+    """
+
+    logout_url = LOGOUT_PATH
+
+    def __init__(
+        self,
+        provider: OidcProvider,
+        public_url: str,
+        session_lifetime: timedelta,
+        api_audience: str | None,
+    ) -> None:
+        self.provider = provider
+        self.public_url = public_url
+        # Absolute, because the callback only sees the cookies of this host.
+        self.login_url = public_url + LOGIN_PATH
+        self.redirect_uri = public_url + CALLBACK_PATH
+        self.session_lifetime = session_lifetime
+        self._api_audience = api_audience
+        self._sessions: dict[str, BrowserSession] = {}
+
+    async def session(self, request: HTTPServerRequest) -> Session | None:
+        """Return the session of a bearer token or else of the cookie."""
+        scheme, _, token = request.headers.get("Authorization", "").partition(
+            " "
+        )
+        if self._api_audience and scheme.lower() == "bearer":
+            return await self._token_session(token.strip(), self._api_audience)
+        cookie = request.cookies.get(SESSION_COOKIE)
+        session = self._sessions.get(cookie.value) if cookie else None
+        return session if session and session.active else None
+
+    def routes(self) -> list[Route]:
+        """Return the routes that the browser visits to sign in and out."""
+        args: dict[str, object] = {"authenticator": self}
+        return [
+            (LOGIN_PATH, LoginHandler, args),
+            (CALLBACK_PATH, CallbackHandler, args),
+            (LOGOUT_PATH, LogoutHandler, args),
+        ]
+
+    def start_session(self, login: Login) -> str:
+        """Start a session and return the secret that identifies it."""
+        self._sessions = {
+            key: session
+            for key, session in self._sessions.items()
+            if session.active
+        }
+        key = secrets.token_urlsafe(32)
+        self._sessions[key] = BrowserSession(
+            user=login.user,
+            expires_at=datetime.now(UTC) + self.session_lifetime,
+            id_token=login.id_token,
+        )
+        return key
+
+    def end_session(self, key: str) -> BrowserSession | None:
+        """End a session, also for the sockets that it opened."""
+        session = self._sessions.pop(key, None)
+        if session:
+            session.ended = True
+        return session
+
+    async def _token_session(
+        self, token: str, audience: str
+    ) -> Session | None:
+        try:
+            user, expiry = await self.provider.access_token_user(
+                token, audience
+            )
+        except OidcError as error:
+            log.warning("Refused an access token: %s", error)
+            return None
+        return Session(user, datetime.fromtimestamp(expiry, UTC))
+
+
+class OidcHandler(RequestHandler):
+    """Base for the pages a browser passes through."""
+
+    def initialize(self, authenticator: OidcAuthenticator) -> None:
+        """Receive the authenticator."""
+        self.authenticator = authenticator
+
+    def set_default_headers(self) -> None:
+        """Keep the answers, which are personal, out of every cache."""
+        self.set_header("Cache-Control", "no-store")
+
+    def go(self, path: str) -> None:
+        """Send the browser to a path of Watchdog itself."""
+        self.redirect(
+            self.authenticator.public_url + path, status=HTTPStatus.SEE_OTHER
+        )
+
+    @property
+    def cookie_flags(self) -> dict[str, Any]:
+        """Return the protection that every cookie gets."""
+        # Lax also keeps the cookie off other sites' POST requests.
+        return {
+            "httponly": True,
+            "samesite": "Lax",
+            "secure": self.authenticator.public_url.startswith("https:"),
+        }
+
+
+class LoginHandler(OidcHandler):
+    """Sends the browser to the provider."""
+
+    async def get(self) -> None:
+        """Remember this attempt in a cookie and redirect."""
+        after = self.get_query_argument("next", "/")
+        attempt = {
+            "state": secrets.token_urlsafe(32),
+            "nonce": secrets.token_urlsafe(32),
+            "verifier": secrets.token_urlsafe(48),
+        }
+        try:
+            url = await self.authenticator.provider.authorization_url(
+                self.authenticator.redirect_uri, **attempt
+            )
+        except OidcError as error:
+            log.warning("Cannot start a login: %s", error)
+            self.go(FAILED_PATH)
+            return
+        # Starting with a slash, it cannot name another host.
+        attempt["next"] = after if after.startswith("/") else "/"
+        self.set_signed_cookie(
+            ATTEMPT_COOKIE,
+            json.dumps(attempt),
+            expires_days=None,
+            path=CALLBACK_PATH,
+            **self.cookie_flags,
+        )
+        self.redirect(url)
+
+
+class CallbackHandler(OidcHandler):
+    """Receives the browser back from the provider."""
+
+    async def get(self) -> None:
+        """Start a session if this browser asked for this login."""
+        cookie = self.get_signed_cookie(
+            ATTEMPT_COOKIE, max_age_days=ATTEMPT_LIFETIME / timedelta(days=1)
+        )
+        self.clear_cookie(ATTEMPT_COOKIE, path=CALLBACK_PATH)
+        attempt: dict[str, str] = json.loads(cookie) if cookie else {}
+        try:
+            login = await self._login(attempt)
+        except OidcError as error:
+            log.warning("A login failed: %s", error)
+            self.go(FAILED_PATH)
+            return
+        self.set_cookie(
+            SESSION_COOKIE,
+            self.authenticator.start_session(login),
+            max_age=int(self.authenticator.session_lifetime.total_seconds()),
+            **self.cookie_flags,
+        )
+        self.go(attempt["next"])
+
+    async def _login(self, attempt: dict[str, str]) -> Login:
+        state = self.get_query_argument("state", "")
+        if not attempt or not secrets.compare_digest(
+            attempt["state"].encode(), state.encode()
+        ):
+            raise OidcError("The answer does not match a login in progress.")
+        code = self.get_query_argument("code", None)
+        if code is None:
+            reason = self.get_query_argument("error", "no code")
+            raise OidcError(f"The provider answered {reason!r}.")
+        return await self.authenticator.provider.redeem(
+            code,
+            self.authenticator.redirect_uri,
+            attempt["nonce"],
+            attempt["verifier"],
+        )
+
+
+class LogoutHandler(OidcHandler):
+    """Signs out of Watchdog and of the provider."""
+
+    async def post(self) -> None:
+        """End the session, then let the provider end its own."""
+        session = self.authenticator.end_session(
+            self.get_cookie(SESSION_COOKIE, "")
+        )
+        self.clear_cookie(SESSION_COOKIE)
+        url = None
+        if session:
+            try:
+                url = await self.authenticator.provider.logout_url(
+                    session.id_token, self.authenticator.public_url + "/"
+                )
+            except OidcError as error:
+                log.warning("Cannot sign out at the provider: %s", error)
+        if url:
+            self.redirect(url, status=HTTPStatus.SEE_OTHER)
+        else:
+            self.go("/")

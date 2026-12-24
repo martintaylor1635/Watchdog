@@ -9,6 +9,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { NavLink, Outlet } from 'react-router';
 import { MqttIndicator } from './common/MqttIndicator';
+import { SignedInUser } from './session/SignedInUser';
 
 const sections = [
   { to: '/', label: 'Live', Icon: GridViewIcon, end: true },
@@ -55,7 +56,10 @@ export function AppShell() {
                   },
                   minWidth: 0,
                   px: { xs: 1, sm: 1.25 },
-                  '& .MuiButton-startIcon': { mr: { xs: 0.5, sm: 1 } },
+                  // Phones have no room for icons next to four labels.
+                  '& .MuiButton-startIcon': {
+                    display: { xs: 'none', sm: 'inherit' },
+                  },
                 }}
               >
                 {label}
@@ -64,6 +68,7 @@ export function AppShell() {
           </Box>
           <Box sx={{ flex: 1 }} />
           <MqttIndicator />
+          <SignedInUser />
         </Toolbar>
       </AppBar>
       <Box

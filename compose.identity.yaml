@@ -1,0 +1,70 @@
+# Login through a local WSO2 Identity Server, for development only:
+# docker compose -f compose.yaml -f compose.identity.yaml up --build
+# Browsers resolve every *.localhost name to this machine and Docker resolves
+# the alias below, so both reach the server under the name in its tokens.
+services:
+  app:
+    environment:
+      WATCHDOG_AUTH: oidc
+      WATCHDOG_OIDC_ISSUER: https://identity.localhost:9443/oauth2/token
+      WATCHDOG_OIDC_CLIENT_ID: &client-id watchdog_local_client
+      WATCHDOG_OIDC_CLIENT_SECRET: &client-secret watchdog_local_secret
+      # WSO2 issues access tokens for the client that asked for them.
+      WATCHDOG_OIDC_API_AUDIENCE: *client-id
+      SSL_CERT_FILE: &certificate /identity/identity.pem
+    volumes:
+      - identity-tls:/identity:ro
+    depends_on:
+      identity-setup:
+        condition: service_completed_successfully
+
+  identity:
+    image: watchdog-identity
+    build:
+      context: .
+      dockerfile: deploy/identity/Dockerfile
+    ports:
+      - "127.0.0.1:9443:9443"
+    networks:
+      default:
+        aliases: [identity.localhost]
+    volumes:
+      - identity-tls:/home/wso2carbon/tls
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - --fail
+        - --silent
+        - --insecure
+        - https://localhost:9443/oauth2/token/.well-known/openid-configuration
+      timeout: 5s
+      start_period: 180s
+      start_interval: 3s
+
+  identity-setup:
+    image: python:3.13-slim
+    command: ["python", "/setup.py"]
+    environment:
+      PUBLIC_URL: ${WATCHDOG_PUBLIC_URL:-http://localhost:${WATCHDOG_HTTP_PORT:-8080}}
+      CLIENT_ID: *client-id
+      CLIENT_SECRET: *client-secret
+      SSL_CERT_FILE: *certificate
+    volumes:
+      - ./deploy/identity/setup.py:/setup.py:ro
+      - identity-tls:/identity:ro
+    depends_on:
+      identity:
+        condition: service_healthy
+
+  demo-setup:
+    environment:
+      TOKEN_URL: https://identity.localhost:9443/oauth2/token
+      CLIENT_ID: *client-id
+      CLIENT_SECRET: *client-secret
+      SSL_CERT_FILE: *certificate
+    volumes:
+      - identity-tls:/identity:ro
+
+volumes:
+  identity-tls:
