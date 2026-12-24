@@ -95,7 +95,8 @@ Watchdog.
 
 A token is accepted if it is a JWT that the provider signed, its `aud` contains
 that audience, and it has not expired. **Scopes are not checked**, so give the
-audience only to programs that may do everything. Opaque tokens are refused.
+audience only to programs that may do everything. Opaque tokens and ID
+tokens are refused.
 
 This gets a token with the client credentials grant, here from the
 [local identity server](#local-development-with-wso2):

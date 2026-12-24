@@ -111,6 +111,11 @@ class OidcProvider:
     ) -> tuple[User, float]:
         """Check a JWT access token; return its user and expiry time."""
         claims = await self._claims(token, audience)
+        # Every login asks for a nonce, so its ID token has one. That
+        # token shows up in the sign-out address and must not open the
+        # API, even if the provider uses one audience for both kinds.
+        if "nonce" in claims:
+            raise OidcError("This is an ID token, not an access token.")
         return _user(claims), float(claims["exp"])
 
     async def logout_url(self, id_token: str, return_to: str) -> str | None:
