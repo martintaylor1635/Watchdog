@@ -1,0 +1,43 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { testEvent } from './eventFixture';
+import { EventList } from './EventList';
+
+vi.mock('./SnapshotView', () => ({ SnapshotView: () => null }));
+
+const events = [
+  testEvent('2', { cameraId: 'gate', label: 'car' }),
+  testEvent('1', { cameraId: 'yard', label: 'person' }),
+];
+
+describe('EventList', () => {
+  it('moves between events and closes with one step back', async () => {
+    render(
+      <MemoryRouter>
+        <EventList events={events} showCamera />
+      </MemoryRouter>,
+    );
+    const [newest] = screen.getAllByRole('button');
+    if (!newest) throw new Error('The list is empty.');
+    fireEvent.click(newest);
+    expect(screen.getByRole('dialog', { name: 'Car at gate' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Newer' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowRight' });
+    expect(
+      screen.getByRole('dialog', { name: 'Person at yard' }),
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Older' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+});

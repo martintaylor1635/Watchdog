@@ -1,14 +1,16 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * The surfaces are neutral so that the pictures, the detection colours and the
+ * Watchdog has a light theme only. The surfaces are neutral so that the pictures, the detection colours and the
  * state colours are the only colour on the screen.
  */
 export const surface = {
-  page: '#0c0d0f',
-  card: '#15171a',
-  raised: '#1d2024',
-  /** Behind text and buttons that lie on top of a picture. */
+  page: '#f5f6f7',
+  card: '#ffffff',
+  raised: '#ffffff',
+  /** Around a picture that does not fill its box, and while there is none. */
+  picture: '#16181b',
+  /** Behind white text and buttons that lie on top of a picture. */
   overPicture: 'rgba(12, 13, 15, 0.62)',
 } as const;
 
@@ -26,21 +28,21 @@ export const WITH_SIDE_NAV =
 export const TOUCH_TARGET = 44;
 
 const focusRing = {
-  outline: '2px solid #8ab4ff',
+  outline: '2px solid #2563eb',
   outlineOffset: 2,
 } as const;
 
 export const theme = createTheme({
   palette: {
-    mode: 'dark',
-    primary: { main: '#f2f3f5', dark: '#d3d6da', contrastText: '#0c0d0f' },
-    success: { main: '#3ecf8e' },
-    warning: { main: '#f5b84b' },
-    error: { main: '#ff6f6b' },
-    info: { main: '#8ab4ff' },
+    mode: 'light',
+    primary: { main: '#17191c', dark: '#33373d', contrastText: '#ffffff' },
+    success: { main: '#15803d' },
+    warning: { main: '#b45309' },
+    error: { main: '#c62828' },
+    info: { main: '#2563eb' },
     background: { default: surface.page, paper: surface.card },
-    text: { primary: '#f2f3f5', secondary: '#a1a7af' },
-    divider: 'rgba(255, 255, 255, 0.09)',
+    text: { primary: '#17191c', secondary: '#5a616a' },
+    divider: 'rgba(23, 25, 28, 0.1)',
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -90,7 +92,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: { minHeight: 40, paddingInline: 16, borderRadius: 8 },
         sizeSmall: { minHeight: 32, paddingInline: 12 },
-        outlined: { borderColor: 'rgba(255, 255, 255, 0.16)' },
+        outlined: { borderColor: 'rgba(23, 25, 28, 0.2)' },
       },
     },
     MuiIconButton: {
@@ -113,13 +115,19 @@ export const theme = createTheme({
       styleOverrides: {
         paper: {
           backgroundColor: surface.raised,
-          border: '1px solid rgba(255, 255, 255, 0.09)',
+          border: '1px solid rgba(23, 25, 28, 0.1)',
         },
+      },
+    },
+    MuiMenuItem: {
+      styleOverrides: {
+        // The menu cuts off anything outside its items.
+        root: { '&:focus-visible': { outlineOffset: -2 } },
       },
     },
     MuiTooltip: {
       styleOverrides: {
-        tooltip: { backgroundColor: '#2a2e33', fontSize: '0.75rem' },
+        tooltip: { backgroundColor: '#17191c', fontSize: '0.75rem' },
       },
     },
     MuiChip: { styleOverrides: { root: { borderRadius: 6 } } },
@@ -127,7 +135,7 @@ export const theme = createTheme({
       styleOverrides: {
         // iOS zooms the page when a field with smaller text gets the focus.
         input: { '@media (pointer: coarse)': { fontSize: '1rem' } },
-        notchedOutline: { borderColor: 'rgba(255, 255, 255, 0.16)' },
+        notchedOutline: { borderColor: 'rgba(23, 25, 28, 0.2)' },
       },
     },
     MuiSwitch: {
@@ -135,16 +143,16 @@ export const theme = createTheme({
         root: { width: 44, height: 26, padding: 0, margin: 6 },
         switchBase: {
           padding: 3,
-          color: '#c4c8ce',
+          color: '#fff',
           '&.Mui-checked': {
             transform: 'translateX(18px)',
             color: '#fff',
-            '& + .MuiSwitch-track': { backgroundColor: '#25885c', opacity: 1 },
+            '& + .MuiSwitch-track': { backgroundColor: '#15803d', opacity: 1 },
           },
           '&.Mui-focusVisible + .MuiSwitch-track': focusRing,
         },
         thumb: { width: 20, height: 20, boxShadow: 'none' },
-        track: { borderRadius: 13, backgroundColor: '#3a3f46', opacity: 1 },
+        track: { borderRadius: 13, backgroundColor: '#a3a9b1', opacity: 1 },
       },
     },
   },

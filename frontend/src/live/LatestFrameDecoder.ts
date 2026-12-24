@@ -11,20 +11,19 @@ type FrameHandler = (bitmap: ImageBitmap, header: FrameHeader) => void;
 export class LatestFrameDecoder {
   private waiting: ArrayBuffer | null = null;
   private decoding = false;
-  private onFrame: FrameHandler | null;
+  /** Grows on discard, which makes a frame still decoding outdated. */
+  private generation = 0;
 
-  constructor(onFrame: FrameHandler) {
-    this.onFrame = onFrame;
-  }
+  constructor(private readonly onFrame: FrameHandler) {}
 
   push(message: ArrayBuffer): void {
     this.waiting = message;
     if (!this.decoding) void this.decodeWaiting();
   }
 
-  /** Stops delivering frames; one still decoding is closed instead. */
-  dispose(): void {
-    this.onFrame = null;
+  /** Never delivers what was pushed so far, not even a frame half decoded. */
+  discard(): void {
+    this.generation += 1;
     this.waiting = null;
   }
 
@@ -32,11 +31,12 @@ export class LatestFrameDecoder {
     this.decoding = true;
     while (this.waiting) {
       const message = this.waiting;
+      const generation = this.generation;
       this.waiting = null;
       try {
         const frame = parseFrame(message);
         const bitmap = await createImageBitmap(frame.jpeg);
-        if (this.onFrame) this.onFrame(bitmap, frame.header);
+        if (generation === this.generation) this.onFrame(bitmap, frame.header);
         else bitmap.close();
       } catch {
         // A damaged frame is skipped; the next one replaces it shortly.

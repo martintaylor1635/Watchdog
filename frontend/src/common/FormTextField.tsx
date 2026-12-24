@@ -1,4 +1,5 @@
 import TextField, { type TextFieldProps } from '@mui/material/TextField';
+import { labelAboveField } from './fieldLayout';
 
 interface FormTextFieldProps extends Pick<
   TextFieldProps,
@@ -21,11 +22,15 @@ export function FormTextField({
   return (
     <TextField
       {...inputProps}
+      fullWidth
+      size="small"
+      autoComplete="off"
       onChange={(event) => {
         onChange(event.target.value);
       }}
       error={Boolean(error)}
       helperText={error ?? helperText}
+      sx={{ ...labelAboveField, '& .MuiInputBase-root': { minHeight: 44 } }}
     />
   );
 }

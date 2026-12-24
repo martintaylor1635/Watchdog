@@ -2,6 +2,7 @@ import { api } from '../api/client';
 import type { CameraInput, CameraView } from '../api/types';
 import { ConfidenceField } from '../common/ConfidenceField';
 import { FormDialog } from '../common/FormDialog';
+import { FormSection } from '../common/FormSection';
 import { FormTextField } from '../common/FormTextField';
 import { TagsField } from '../common/TagsField';
 import { Toggle } from '../common/Toggle';
@@ -58,7 +59,7 @@ export function CameraFormDialog({
   onSaved,
   onClose,
 }: CameraFormDialogProps) {
-  const { values, field, message, busy, submit } = useForm({
+  const { values, field, message, busy, changed, submit } = useForm({
     initialValues: camera ? valuesOf(camera) : newCamera,
     save: (current) => save(current, camera),
     onSaved,
@@ -72,62 +73,93 @@ export function CameraFormDialog({
       title={camera ? `Edit ${camera.name}` : 'Add camera'}
       error={message}
       busy={busy}
+      changed={changed}
       onSubmit={() => void submit()}
       onClose={onClose}
     >
-      <FormTextField
-        label="Name"
-        required
-        autoFocus
-        {...field('name')}
-        helperText="Shown on the video and in alerts."
-      />
-      <FormTextField
-        label="RTSP URL"
-        required
-        {...field('url')}
-        helperText={
-          camera
-            ? 'The saved password shows as ***. Leave the URL unchanged to keep it, or enter the whole URL with the password.'
-            : 'For example rtsp://user:password@192.168.1.20:554/stream1'
-        }
-        slotProps={{ htmlInput: { spellCheck: false, autoCapitalize: 'off' } }}
-      />
-      <TagsField
-        label="Models"
-        {...field('models')}
-        options={models.data?.map((model) => model.name) ?? []}
-        freeSolo={false}
-        loading={!models.data && !models.error}
-        helperText={
-          models.error
-            ? `Could not load the model list: ${models.error}`
-            : models.data
-              ? 'Detection models to run on this camera; at least one.'
-              : 'Loading models; the first time can take a few seconds.'
-        }
-      />
-      <TagsField
-        label="Labels to detect"
-        {...field('labels')}
-        options={labelSuggestions}
-        freeSolo
-        helperText="Empty keeps every label the models know."
-      />
-      <ConfidenceField
-        label="Minimum confidence"
-        {...field('confidence')}
-        helperText="Detections below this are ignored."
-      />
-      <FormTextField
-        label="Max frames per second"
-        type="number"
-        {...field('max_fps')}
-        helperText="Up to 60. Lower values save processing power."
-        slotProps={{ htmlInput: { min: 0.1, max: 60, step: 'any' } }}
-      />
-      <Toggle label="Read number plates (ANPR)" {...field('anpr')} />
-      <Toggle label="Enabled" {...field('enabled')} />
+      <FormSection title="Connection">
+        <FormTextField
+          label="Name"
+          required
+          // Editing seldom starts with the name, and focus opens the keyboard.
+          autoFocus={!camera}
+          {...field('name')}
+          helperText="Shown on the video and in alerts."
+        />
+        <FormTextField
+          label="RTSP URL"
+          required
+          {...field('url')}
+          helperText={
+            camera
+              ? 'The saved password shows as ***. Leave the URL unchanged to keep it, or enter the whole URL with the password.'
+              : 'For example rtsp://user:password@192.168.1.20:554/stream1'
+          }
+          slotProps={{
+            htmlInput: {
+              spellCheck: false,
+              autoCapitalize: 'off',
+              autoCorrect: 'off',
+              inputMode: 'url',
+            },
+          }}
+        />
+        <Toggle
+          label="Enabled"
+          {...field('enabled')}
+          helperText="Switch off to stop the camera and keep its settings."
+        />
+      </FormSection>
+      <FormSection title="Detection">
+        <TagsField
+          label="Labels to detect"
+          {...field('labels')}
+          options={labelSuggestions}
+          freeSolo
+          placeholder="Every label"
+          helperText="Such as person or car. Empty keeps every label the models know."
+        />
+        <ConfidenceField
+          label="Minimum confidence"
+          {...field('confidence')}
+          helperText="Detections below this are ignored."
+        />
+        <Toggle
+          label="Read number plates (ANPR)"
+          {...field('anpr')}
+          helperText="Finds and reads the plates of vehicles."
+        />
+        <TagsField
+          label="Models"
+          {...field('models')}
+          options={models.data?.map((model) => model.name) ?? []}
+          freeSolo={false}
+          loading={!models.data && !models.error}
+          helperText={
+            models.error
+              ? `Could not load the model list: ${models.error}`
+              : models.data
+                ? 'Detection models to run on this camera; at least one.'
+                : 'Loading models; the first time can take a few seconds.'
+          }
+        />
+      </FormSection>
+      <FormSection title="Performance">
+        <FormTextField
+          label="Max frames per second"
+          type="number"
+          {...field('max_fps')}
+          helperText="Up to 60. Lower values save processing power."
+          slotProps={{
+            htmlInput: {
+              min: 0.1,
+              max: 60,
+              step: 'any',
+              inputMode: 'decimal',
+            },
+          }}
+        />
+      </FormSection>
     </FormDialog>
   );
 }

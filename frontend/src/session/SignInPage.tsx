@@ -17,7 +17,7 @@ export function SignInPage({ loginUrl }: { loginUrl: string }) {
         <BrandMark sx={{ fontSize: 44 }} />
         <Box sx={{ display: 'grid', gap: 1 }}>
           <Typography variant="h1">Sign in to Watchdog</Typography>
-          <Typography color="text.secondary">
+          <Typography color="textSecondary">
             Your organisation&apos;s login page opens, then you return here.
           </Typography>
         </Box>

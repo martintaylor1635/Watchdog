@@ -1,13 +1,11 @@
-import AddIcon from '@mui/icons-material/Add';
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
-import Button from '@mui/material/Button';
-import List from '@mui/material/List';
-import Paper from '@mui/material/Paper';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api } from '../api/client';
 import type { CameraView } from '../api/types';
+import { AddButton } from '../common/AddButton';
 import { ConfirmDeleteDialog } from '../common/ConfirmDialog';
+import { EditableList } from '../common/EditableList';
 import { EmptyState } from '../common/EmptyState';
 import { LoadState } from '../common/LoadState';
 import { PageHeader } from '../common/PageHeader';
@@ -33,23 +31,24 @@ export function CamerasPage() {
     setDialog(null);
     if (searchParams.has(ADD_CAMERA_PARAM)) setSearchParams({});
   };
-  const addButton = (
-    <Button
-      variant="contained"
-      startIcon={<AddIcon />}
-      onClick={() => {
-        setDialog({ kind: 'form' });
-      }}
-    >
-      Add camera
-    </Button>
-  );
+  const openNew = () => {
+    setDialog({ kind: 'form' });
+  };
 
   return (
     <>
       <PageHeader
         title="Cameras"
-        actions={cameras.data?.length ? addButton : null}
+        actions={
+          cameras.data?.length ? (
+            <AddButton
+              verb="Add"
+              noun="camera"
+              shortOnPhones
+              onClick={openNew}
+            />
+          ) : null
+        }
       />
       {!cameras.data ? (
         <LoadState error={cameras.error} onRetry={cameras.reload} />
@@ -58,25 +57,24 @@ export function CamerasPage() {
           icon={<VideocamOutlinedIcon />}
           title="No cameras yet"
           description="Add an RTSP camera to start watching and detecting."
-          action={addButton}
+          action={<AddButton verb="Add" noun="camera" onClick={openNew} />}
         />
       ) : (
-        <Paper variant="outlined">
-          <List disablePadding>
-            {cameras.data.map((camera) => (
-              <CameraRow
-                key={camera.id}
-                camera={camera}
-                onEdit={() => {
-                  setDialog({ kind: 'form', camera });
-                }}
-                onDelete={() => {
-                  setDialog({ kind: 'delete', camera });
-                }}
-              />
-            ))}
-          </List>
-        </Paper>
+        <EditableList>
+          {cameras.data.map((camera) => (
+            <CameraRow
+              key={camera.id}
+              camera={camera}
+              onChanged={cameras.reload}
+              onEdit={() => {
+                setDialog({ kind: 'form', camera });
+              }}
+              onDelete={() => {
+                setDialog({ kind: 'delete', camera });
+              }}
+            />
+          ))}
+        </EditableList>
       )}
       {dialog?.kind === 'form' && (
         <CameraFormDialog

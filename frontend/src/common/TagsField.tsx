@@ -1,5 +1,6 @@
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
+import { labelAboveField } from './fieldLayout';
 
 interface TagsFieldProps {
   label: string;
@@ -12,6 +13,8 @@ interface TagsFieldProps {
   error?: string | undefined;
   optionLabel?: (option: string) => string;
   loading?: boolean;
+  /** What no values mean; shown while there are none. */
+  placeholder?: string;
 }
 
 /** Several values as chips, picked from suggestions or typed. */
@@ -25,6 +28,7 @@ export function TagsField({
   error,
   optionLabel = (option) => option,
   loading = false,
+  placeholder = '',
 }: TagsFieldProps) {
   return (
     <Autocomplete
@@ -44,10 +48,32 @@ export function TagsField({
         <TextField
           {...params}
           label={label}
+          placeholder={value.length ? '' : placeholder}
           error={Boolean(error)}
           helperText={error ?? helperText}
+          slotProps={{
+            ...params.slotProps,
+            // The placeholder is hidden while the label could lie over it.
+            inputLabel: { ...params.slotProps.inputLabel, shrink: true },
+          }}
         />
       )}
+      sx={{
+        ...labelAboveField,
+        '& .MuiOutlinedInput-root': { minHeight: 44, py: 0.5 },
+        '& .MuiAutocomplete-tag': { height: 34, maxWidth: '100%' },
+        // Large enough to hit with a finger without a larger icon.
+        '& .MuiChip-deleteIcon': {
+          width: 34,
+          height: 34,
+          p: '8px',
+          m: 0,
+          ml: -1,
+        },
+      }}
+      slotProps={{
+        listbox: { sx: { '& .MuiAutocomplete-option': { minHeight: 44 } } },
+      }}
     />
   );
 }

@@ -15,15 +15,18 @@ export function PlateText({
       component="span"
       aria-label={`Plate ${plate}`}
       sx={{
+        display: 'inline-block',
         fontFamily: FONT_MONO,
-        fontWeight: 700,
-        fontSize: large ? '1.375rem' : '0.875rem',
-        letterSpacing: '0.04em',
-        lineHeight: 1.45,
-        px: 0.75,
-        borderRadius: '4px',
+        fontWeight: 650,
+        fontSize: large ? '1.25rem' : '0.8125rem',
+        letterSpacing: '0.05em',
+        lineHeight: 1.5,
+        px: large ? 1.25 : 0.75,
+        whiteSpace: 'nowrap',
+        border: '1px solid',
+        borderRadius: large ? '6px' : '4px',
         bgcolor: PLATE_BACKGROUND,
-        color: '#000',
+        color: 'text.primary',
       }}
     >
       {plate}

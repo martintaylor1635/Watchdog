@@ -52,6 +52,15 @@ These variables matter only without Docker:
 
 [Deployment](deployment.md#settings) describes the others.
 
+## The look of the web app
+
+Colours, type and the navigation's size are in `frontend/src/theme.ts` and
+`AppShell.tsx`. **Watchdog has a light theme only**; do not add a dark one or
+follow the system setting. Only what lies directly on a picture is dark.
+
+Design for phones first. Check changes at 360 and 390 pixels wide, on a phone
+held sideways, on a tablet and on a computer.
+
 ## Tests
 
 | File in `backend/tests` | Covers |

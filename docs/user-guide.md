@@ -6,9 +6,9 @@ alerts. To install Watchdog, see [Deployment](deployment.md).
 ## Sign in
 
 If your installation has a login, choose **Sign in** and use the account of your
-organisation. You then return to the page you wanted. Your name and the
-**Sign out** button are at the top right. When your session ends, video stops and
-the login appears again.
+organisation. You then return to the page you wanted. The **Sign out** button is
+at the bottom left, or at the top right on a phone. When your session ends, video
+stops and the login appears again.
 
 ## Start with one camera and one rule
 
@@ -30,12 +30,19 @@ write it in percent-encoded form in the URL. For example, `p@ss` becomes
 
 ![Live view with two cameras](images/live.png)
 
-Every enabled camera has a tile with its name, frame rate and state. Each
-detected object has a box, a label and the model's confidence. A yellow tag
-shows a number plate. Click a tile for the large view.
+Every enabled camera has a tile with its name and frame rate. The dot is green
+while its picture is live. If a camera is not online, the top of the page says
+how many are, such as **5/7 online**. Select a tile for the large view.
 
-The **Overlays** switch hides the boxes. Your browser remembers the choice, so a
-wall monitor keeps it after a reload.
+Each detected object has a box, a label and, on larger pictures, the model's
+confidence. A yellow tag shows a number plate. The **Detection boxes** button
+hides all of this. Your browser remembers the choice, so a wall monitor keeps it
+after a reload.
+
+On a computer or tablet, the tiles are sized so that all cameras fit in the
+window, unless that would make them too small. On a phone the pictures fill the
+width; **Two cameras per row** gives an overview. **Full screen** shows nothing
+but the cameras. Leave it with the button in the corner or the Escape key.
 
 | State | Meaning |
 | --- | --- |
@@ -45,14 +52,31 @@ wall monitor keeps it after a reload.
 | Disabled | The camera is switched off in its settings |
 
 If pictures stop arriving, the last one turns grey and shows how old it is, so
-a frozen picture never looks live. Video pauses while the browser tab is hidden
-and resumes when you return. Detection and alerts continue meanwhile.
+a frozen picture never looks live. To save data and battery, video pauses while
+the browser tab is hidden or a tile is scrolled out of view, and resumes when you
+return. Detection and alerts continue meanwhile.
+
+The screen of your phone or tablet stays on while you watch. Browsers allow this
+only over HTTPS, or on the machine that runs Watchdog.
 
 A camera that somebody else adds appears after you reload the page.
 
 ## Single camera
 
 ![A camera with a number plate and its recent events](images/camera.png)
+
+The strip of names switches to another camera. So do the arrow keys and, on a
+touch screen, a swipe across the picture. On a phone the picture stays in view
+while you scroll; turn the phone sideways to give it the whole height.
+
+<img src="images/phone.png" alt="The same camera on a phone" width="300">
+
+To look closer, pinch or double-tap the picture, or hold Ctrl and turn the mouse
+wheel. Drag to move around; the button that shows the magnification resets it.
+
+**Full screen**, or the `f` key, leaves only the picture. The controls fade after
+a few seconds; tap or move the mouse to bring them back. On an iPhone the browser
+does not allow real full screen, so the picture fills the page instead.
 
 **In view now** lists each object with its confidence and track number. An
 object keeps its number while Watchdog can follow it. **Recent events** shows
@@ -62,8 +86,13 @@ the latest ten events from this camera.
 
 ![Event list](images/events.png)
 
-An event is recorded when a detection matches a rule. The list is newest first
-and updates by itself. Click an event for its picture with the object marked.
+An event is recorded when a detection matches a rule. Events are grouped by day,
+newest first, and new ones appear by themselves. If you have scrolled down, they
+wait behind a button at the top so that the list does not move.
+
+Select an event for its picture with the object marked. Go to the next one with
+**Newer** and **Older**, the arrow keys, or a swipe. A button there opens the live
+picture of the camera.
 
 You can filter by camera, label, and part of a number plate. The filter is part
 of the page address, so you can bookmark it. Plate filters ignore case, spaces
@@ -74,6 +103,9 @@ Events and their pictures are deleted after 30 days, unless the
 a rule keeps its events.
 
 ## Camera settings
+
+The switch in the list turns a camera on or off. On a phone, the menu next to it
+has **Edit** and **Delete**. Closing a form with unsaved changes asks first.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -95,7 +127,8 @@ Saving a change restarts that camera, which interrupts it for a few seconds.
 
 ![Alert rules](images/rules.png)
 
-A detection must meet every condition in a rule.
+Each rule is described in a sentence, and the switch next to it turns it on or
+off. A detection must meet every condition in a rule.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -130,7 +163,8 @@ Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 ## The MQTT indicator
 
-The cloud at the top right shows whether alerts reach the broker. **MQTT down**
-means that alerts are being stored and will be sent when the broker returns.
+The cloud at the bottom left, or at the top right on a phone, shows whether
+alerts reach the broker. **MQTT down** means that alerts are being stored and
+will be sent when the broker returns.
 **Offline** means that your browser has lost contact with Watchdog itself. On a
 phone only the icon is shown.

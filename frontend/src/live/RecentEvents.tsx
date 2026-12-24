@@ -1,5 +1,5 @@
+import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
-import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router';
 import type { CameraView } from '../api/types';
@@ -18,28 +18,43 @@ export function RecentEvents({ camera }: { camera: CameraView }) {
   const events = feed.events.slice(0, RECENT_EVENTS);
   return (
     <section aria-labelledby="recent-events-heading">
-      <Typography id="recent-events-heading" variant="overline" component="h2">
-        Recent events
-      </Typography>
-      {!feed.loaded ? (
-        <LoadState error={feed.error} onRetry={feed.reload} />
-      ) : events.length === 0 ? (
-        <Typography color="text.secondary">
-          No events from this camera yet.
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+          gap: 1,
+          mb: 1,
+        }}
+      >
+        <Typography id="recent-events-heading" variant="h2">
+          Recent events
         </Typography>
-      ) : (
-        <>
-          <Paper variant="outlined">
-            <EventList events={events} showCamera={false} />
-          </Paper>
+        {events.length > 0 && (
           <Link
             component={RouterLink}
             to={`/events?camera=${encodeURIComponent(camera.id)}`}
-            sx={{ display: 'inline-block', mt: 1 }}
+            aria-label={`See all events from ${camera.name}`}
+            variant="subtitle2"
+            underline="hover"
+            // A larger area to press than the text, without moving anything.
+            sx={{ p: 1.5, m: -1.5 }}
           >
-            All events from {camera.name}
+            See all
           </Link>
-        </>
+        )}
+      </Box>
+      {!feed.loaded ? (
+        <LoadState error={feed.error} onRetry={feed.reload} />
+      ) : events.length === 0 ? (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          No events from this camera yet.
+        </Typography>
+      ) : (
+        // Lines the pictures up with the heading.
+        <Box sx={{ mx: -1.5 }}>
+          <EventList events={events} showCamera={false} />
+        </Box>
       )}
     </section>
   );

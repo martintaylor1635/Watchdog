@@ -29,7 +29,7 @@ export function SignedInUser() {
       </Tooltip>
       <Typography
         variant="caption"
-        color="text.secondary"
+        color="textSecondary"
         noWrap
         sx={{
           maxWidth: 64,
