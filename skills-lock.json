@@ -1,9 +1,205 @@
 {
   "skills": {
+    "clean-code": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "73a77e47c07e4f0dd3c869254feeaa60a93055e90db10f021c0412a5a88c690d",
+      "skillPath": "skills/clean-code/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-code-reviewer": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "3f2974305b46b207d88ebbaba579b26873822cba1856a6611e046cdbe313b160",
+      "skillPath": "skills/clean-code-reviewer/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-code-reviewer-correctness": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "b80afc55ec0f75e56e4a7d082ba5b7c63bfec4cefd71027171523a7211a7ee31",
+      "skillPath": "skills/clean-code-reviewer-correctness/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-css": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "2cd1335ee540c5040975821cae7e99d6208f46fd6406d4d893c63a7b3c96eec0",
+      "skillPath": "skills/clean-css/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-general": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "a615d59a2b97a044531fe432deef81dfe2e189e293dbcf56a7918bb19b006d25",
+      "skillPath": "skills/clean-general/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-general-comments": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "ce05f1cf9145a8a4982c7963940a8cb3bb5ed87656999d8faa2ab86e9664daa9",
+      "skillPath": "skills/clean-general-comments/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-general-names": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "5dc7e1e3dbb1902b9357958deb655fc862bb244383d7d56e16b9f7b2ed8d9ecf",
+      "skillPath": "skills/clean-general-names/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
     "clean-python": {
       "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
       "computedHash": "59fd294657227bc34899052b85680c768e48d7a82c6bf7ad78d66f7b7b3f14a0",
       "skillPath": "skills/clean-python/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-async": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "6a6abe39efc838a01d2ca03686e2f71e780c4ceb09d3fb3e1ce78aeb033dd430",
+      "skillPath": "skills/clean-python-async/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-boundaries": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "8956fefb9593b48c7725fc843fd8be9a82cb81c761b6fb481c33fb28ee899709",
+      "skillPath": "skills/clean-python-boundaries/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-error-handling": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "ed8179b13f75d3ae525f0fc3c00447adf4f33f2ec760df49e4d9d422cbb3a45c",
+      "skillPath": "skills/clean-python-error-handling/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-functions": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "5d198b591fa6b00b6adf5359a666ea61381006f63d564138430c86a7ee070ca6",
+      "skillPath": "skills/clean-python-functions/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-modules": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "0ba0ac9b76320e8990ae4be0bf06f8a9b8eb1f83dda734ad5732029c09a9cce2",
+      "skillPath": "skills/clean-python-modules/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-objects-data": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "7a09ddd90279b14e3f8badb243191d1d82ccf1e79b0cabc381de49b04d999757",
+      "skillPath": "skills/clean-python-objects-data/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-python-tests": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "cfaa454b8fd8ba1db1a7a203036cb1e576786300add3e517147fe6bf1219b5e0",
+      "skillPath": "skills/clean-python-tests/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "fc2621595ff563c71173a51f36f7b55e2afd63c304d29407c5b62882a41f372d",
+      "skillPath": "skills/clean-react/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react-components": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "947cb33488a319bb147d4ce6d5a662d1a895692d0da35b6179a8ff30b259fa38",
+      "skillPath": "skills/clean-react-components/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react-file-organization": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "1cc760d46a9b6ae17ad72a2803b24b38089deed27437bad0e95e9097c7ec1de4",
+      "skillPath": "skills/clean-react-file-organization/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react-hooks": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "5a08d254d104301d7fd6f44a8b05afcd1904524f52e70aa88288a5cfc507911f",
+      "skillPath": "skills/clean-react-hooks/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react-state": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "37f2a55719b95916e3e2a5406176c2ce0a3f323ba2cf4d104e9cdd279ff0232f",
+      "skillPath": "skills/clean-react-state/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-react-tests": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "d9a632a109a45ae135a0dbae2466631b5e9c9c0a7021a16dd415ecc4e33ae911",
+      "skillPath": "skills/clean-react-tests/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "56b4785df0607d4ec54c7a282bf596d182f21ffef0e37adc727095a35f9b43d9",
+      "skillPath": "skills/clean-typescript/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-async": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "642c7b67fac54e016fafd517da61e4cda9300cd1b283b99e5194c109de695293",
+      "skillPath": "skills/clean-typescript-async/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-boundaries": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "7381734f164e1bb67bc4507d51010cf026be3af594b99ad9844d27013c4011d9",
+      "skillPath": "skills/clean-typescript-boundaries/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-error-handling": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "3edbdcc956c4eab610d5c0c9dab971d69bf889e01d8cfbe0aa607aeb5d46db6f",
+      "skillPath": "skills/clean-typescript-error-handling/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-functions": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "3c7d5e90859f8c02bab751c778155fb571c25f4d5491199901d735dca15056f4",
+      "skillPath": "skills/clean-typescript-functions/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-modules": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "de70c560d615a1db0897399353e4370802f6f3559dc1b0d3879199df7202688a",
+      "skillPath": "skills/clean-typescript-modules/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-objects-data": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "efdbf7f3b25320940354afb995efd9edb78ae04dfafe5b10ccf793fb0e553ec6",
+      "skillPath": "skills/clean-typescript-objects-data/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
+    "clean-typescript-tests": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "895f512a080b34b75693989efd682141c79858983af838f712717cfdb49ce160",
+      "skillPath": "skills/clean-typescript-tests/SKILL.md",
       "source": "gosukiwi/clean-code-skills",
       "sourceType": "github"
     },
