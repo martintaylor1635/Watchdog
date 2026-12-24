@@ -1,0 +1,150 @@
+# Troubleshooting
+
+Start with these three commands:
+
+```shell
+docker compose ps
+docker compose logs --tail 100 app
+curl http://localhost:8080/api/health
+```
+
+The app should be `healthy`, and the last command should answer with
+`"mqtt_connected": true`.
+
+## Cameras
+
+### "Cannot connect to the camera at …"
+
+Watchdog could not open the stream. Try the same URL in
+[VLC](https://www.videolan.org/) under **Media > Open Network Stream**.
+
+- **It fails in VLC too:** check the address, path, user name and password, and
+  that RTSP is switched on in the camera. Write special characters in the
+  password in [percent-encoded form](user-guide.md#start-with-one-camera-and-one-rule).
+- **It works in VLC:** the container may not reach the camera. Do not use
+  `localhost` in the URL; inside the container that is the container itself. Use
+  the camera's IP address. Names ending in `.local` usually do not work in
+  containers.
+- **It works sometimes:** many cameras allow only a few connections. Close other
+  viewers.
+
+Watchdog uses RTSP over TCP. A camera that offers only UDP does not work.
+
+### "Lost the stream from the camera at …"
+
+The camera closed the connection or sent nothing for several seconds. Watchdog
+reconnects by itself. If it happens often, check the network and the camera's
+Wi-Fi signal.
+
+### "Model … was not found" or "cannot be loaded"
+
+The file is missing from `models`, has another name, or is damaged. Correct the
+file, then restart the app with `docker compose restart app`. This error does not
+go away by itself.
+
+### "Unexpected … while processing video"
+
+This is a fault in Watchdog or its libraries. The log contains the details. If
+it mentions `OutOfMemoryError`, the GPU is full: use a smaller model or fewer
+different models, or close other programs that use the GPU. The camera restarts
+after 10 seconds.
+
+### The frame rate is lower than the setting
+
+The hardware is at its limit, or the camera sends fewer frames. The single camera
+page shows the time needed for each detection. See
+[Capacity](deployment.md#capacity).
+
+## GPU
+
+### The container does not start, or CUDA is not available
+
+Check that Docker can use the card at all:
+
+```shell
+docker run --rm --gpus all ubuntu nvidia-smi
+```
+
+If this fails, update the NVIDIA driver, and on Linux install the NVIDIA
+Container Toolkit. If it works, make sure that you started Watchdog with
+`compose.gpu.yaml`. `docker compose ps` should show the image `watchdog-app:gpu`.
+
+### The GPU is hardly used
+
+Models in ONNX format always run on the CPU. Use the `.pt` file. Plate reading
+also runs on the CPU.
+
+## Alerts
+
+### No events appear
+
+Check in this order:
+
+1. Does the live view show a box around the object? If not, look at the camera's
+   labels and minimum confidence.
+2. Is the rule enabled, and does it include this camera and exactly this label?
+3. Is the confidence in the live view above the rule's minimum?
+4. Has the object already alerted, or is the cooldown running? See
+   [When a rule fires](detection-and-alerts.md#when-a-rule-fires).
+
+### Events appear in the app but not in MQTT
+
+Look at the MQTT indicator. If it says **MQTT down**, the log shows the reason:
+
+- `broker unreachable`: the host or port is wrong, or the broker is not running.
+- `broker refused connection`: the user name or password is wrong.
+
+Events wait and are sent when the connection works. If the indicator is fine,
+check that your subscriber uses the same broker and the right
+[topic](mqtt.md#topics).
+
+### An event has no plate
+
+The rule fired before the plate was read. Use the plate pattern `*` in the rule.
+
+### Many alerts for the same parked car
+
+Its track number probably changes, because something keeps hiding it or detection
+is unsteady. Raise the cooldown. Lowering the camera's minimum confidence can also
+make tracking steadier.
+
+## Web app
+
+### The page does not open from another device
+
+This is intended. See
+[Access from other devices](deployment.md#access-from-other-devices).
+
+### The page opens but shows "Offline" and no video
+
+The WebSockets fail. This usually happens behind a proxy that does not pass them
+on or changes the `Host` header. In the browser's developer tools, status 403 for
+`/ws/updates` points to the `Host` header.
+
+### The port is already in use
+
+Set another one in `.env`, such as `WATCHDOG_HTTP_PORT=8081`. If port 1883 is
+taken, another MQTT broker is running. Stop it, or change the port of the `mqtt`
+service in `compose.yaml`.
+
+### A model file does not appear in the camera form
+
+Reload the page. If it is still missing, the log says why it was skipped. Only
+`.pt` and `.onnx` files directly in `models` are found, not those in subfolders.
+
+## Docker
+
+### The demo cameras show an error after a restart
+
+They do not start with Docker. Run
+`docker compose --profile demo up -d --no-deps demo-cameras`.
+
+### The app runs on the CPU after an update
+
+It was started without the GPU file. See
+[Make the GPU the default](deployment.md#make-the-gpu-the-default).
+
+### Starting over
+
+`docker compose down --volumes` **deletes all cameras, rules and events**. The
+next start begins empty.

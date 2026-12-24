@@ -1,0 +1,25 @@
+# Secrets and local settings
+.env
+compose.override.yaml
+/watchdog-data.tgz
+
+# Data and models
+/data/
+/models/*
+!/models/README.md
+/backend/data/
+/backend/models/
+/backend/builtin-models/
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+dist/
+coverage/

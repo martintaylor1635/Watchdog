@@ -1,0 +1,84 @@
+"""Starts Watchdog and stops it cleanly on SIGINT or SIGTERM."""
+
+import asyncio
+import logging
+import signal
+from datetime import UTC, datetime, timedelta
+
+from tornado.ioloop import PeriodicCallback
+
+from watchdog_app.config import Settings
+from watchdog_app.mqtt import MqttPublisher
+from watchdog_app.service import WatchdogService
+from watchdog_app.storage import Storage
+from watchdog_app.vision.models import ModelRegistry
+from watchdog_app.vision.runner import CameraManager
+from watchdog_app.web.app import make_app
+
+log = logging.getLogger(__name__)
+
+PURGE_INTERVAL_MS = 60 * 60 * 1000
+
+
+def main() -> None:
+    """Run the application until it is told to stop."""
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    asyncio.run(serve(Settings()))
+
+
+async def serve(settings: Settings) -> None:
+    """Serve until SIGINT or SIGTERM, then shut everything down."""
+    stopping = asyncio.Event()
+    _stop_on_signals(stopping)
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    storage = Storage(settings.data_dir)
+    models = ModelRegistry(settings)
+    service = WatchdogService(
+        storage,
+        models,
+        make_runner=lambda on_frame, on_status: CameraManager(
+            settings, models, on_frame, on_status
+        ),
+        make_publisher=lambda on_change: MqttPublisher(
+            settings, storage, on_change
+        ),
+    )
+
+    def purge() -> None:
+        retention = timedelta(days=settings.event_retention_days)
+        removed = storage.purge(datetime.now(UTC) - retention)
+        if removed:
+            log.info("Removed %d events past the retention period", removed)
+
+    purge()
+    purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)
+    purger.start()
+    service.start()
+    server = make_app(service, models, settings.static_dir).listen(
+        settings.port
+    )
+    log.info("Serving on port %d", settings.port)
+    await stopping.wait()
+    log.info("Shutting down")
+    server.stop()
+    purger.stop()
+    service.close()
+    # Acknowledgements that arrived while closing are queued on the loop;
+    # record them before the database goes.
+    await asyncio.sleep(0)
+    storage.close()
+
+
+def _stop_on_signals(stopping: asyncio.Event) -> None:
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(signum, stopping.set)
+        except NotImplementedError:
+            # Windows event loops have no signal handlers of their own.
+            signal.signal(
+                signum, lambda *_: loop.call_soon_threadsafe(stopping.set)
+            )

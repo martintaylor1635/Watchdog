@@ -1,0 +1,133 @@
+from collections.abc import Iterator
+from contextlib import closing
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from app_harness import detection
+from watchdog_app.domain import Event
+from watchdog_app.storage import EventQuery, InvalidCursorError, Storage
+
+NOON = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def storage(tmp_path: Path) -> Iterator[Storage]:
+    opened = Storage(tmp_path)
+    yield opened
+    opened.close()
+
+
+def event(
+    event_id: str,
+    occurred_at: datetime = NOON,
+    camera_id: str = "cam1",
+    label: str = "car",
+    plate: str | None = None,
+) -> Event:
+    return Event(
+        id=event_id,
+        occurred_at=occurred_at,
+        rule_id="r1",
+        rule_name="Cars",
+        camera_id=camera_id,
+        camera_name="Drive",
+        detection=detection(label=label, plate=plate),
+    )
+
+
+def all_pages(storage: Storage, query: EventQuery) -> list[str]:
+    ids: list[str] = []
+    cursor = None
+    while True:
+        page = storage.events(replace(query, cursor=cursor))
+        ids += [e.id for e in page.events]
+        if page.next_cursor is None:
+            return ids
+        cursor = page.next_cursor
+
+
+def test_pages_neither_skip_nor_repeat_events_sharing_a_time(
+    storage: Storage,
+) -> None:
+    second = timedelta(seconds=1)
+    for event_id, moment in [
+        ("b1", NOON),
+        ("c", NOON + second),
+        ("b2", NOON),
+        ("b3", NOON),
+        # Stored last but older than the rest.
+        ("a", NOON - second),
+    ]:
+        storage.add_event(event(event_id, moment), b"jpeg")
+
+    assert all_pages(storage, EventQuery(limit=2)) == [
+        "c",
+        "b3",
+        "b2",
+        "b1",
+        "a",
+    ]
+
+
+def test_filters_by_camera_label_and_plate_substring(storage: Storage) -> None:
+    storage.add_event(event("1", plate="AB12CD"), b"")
+    storage.add_event(event("2", plate="XB12"), b"")
+    storage.add_event(event("3", plate="AB12CD", camera_id="cam2"), b"")
+    storage.add_event(event("4", label="person"), b"")
+
+    def ids(query: EventQuery) -> list[str]:
+        return all_pages(storage, replace(query, limit=1))
+
+    assert ids(EventQuery(plate="B12")) == ["3", "2", "1"]
+    assert ids(EventQuery(plate="AB12", camera_id="cam1")) == ["1"]
+    assert ids(EventQuery(label="person")) == ["4"]
+
+
+def test_rejects_a_cursor_it_did_not_issue(storage: Storage) -> None:
+    with pytest.raises(InvalidCursorError):
+        storage.events(EventQuery(cursor="yesterday"))
+
+
+def test_outbox_keeps_unacknowledged_events_in_order_across_restarts(
+    storage: Storage, tmp_path: Path
+) -> None:
+    storage.add_event(event("late", NOON + timedelta(hours=1)), b"")
+    storage.add_event(event("early", NOON), b"")
+    storage.add_event(event("third", NOON), b"")
+    storage.mark_published("early")
+    storage.close()
+
+    with closing(Storage(tmp_path)) as reopened:
+        unpublished = [e.id for e in reopened.unpublished()]
+
+    assert unpublished == ["late", "third"]
+
+
+def test_purge_removes_old_events_with_their_snapshots(
+    storage: Storage,
+) -> None:
+    storage.add_event(event("old", NOON - timedelta(days=31)), b"old")
+    storage.add_event(event("new", NOON), b"new")
+
+    assert storage.purge(NOON - timedelta(days=30)) == 1
+
+    assert [e.id for e in storage.events(EventQuery()).events] == ["new"]
+    assert not storage.snapshot_path("old").exists()
+    assert storage.snapshot_path("new").read_bytes() == b"new"
+
+
+def test_snapshots_without_events_are_removed_at_start(
+    storage: Storage, tmp_path: Path
+) -> None:
+    storage.add_event(event("kept"), b"kept")
+    storage.close()
+    (tmp_path / "snapshots" / "orphan.jpg").write_bytes(b"orphan")
+
+    with closing(Storage(tmp_path)):
+        pass
+
+    snapshots = tmp_path / "snapshots"
+    assert [p.name for p in snapshots.iterdir()] == ["kept.jpg"]

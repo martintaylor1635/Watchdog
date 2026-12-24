@@ -1,0 +1,9 @@
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src
+!frontend
+!deploy/demo
+**/node_modules
+**/dist
+**/__pycache__

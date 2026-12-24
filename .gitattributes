@@ -1,0 +1,5 @@
+# Files are copied into Linux containers, so keep LF on Windows too.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.mp4 binary

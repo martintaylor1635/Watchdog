@@ -1,0 +1,123 @@
+// Mirrors backend/src/watchdog_app/domain.py and the HTTP and WebSocket
+// formats in the build contract. Times are ISO 8601 UTC strings.
+
+/** Label of a plate that was read without a surrounding vehicle. */
+export const PLATE_LABEL = 'license_plate';
+
+/** Corners as fractions of the frame size, with the origin top left. */
+export interface Box {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
+export interface Detection {
+  label: string;
+  confidence: number;
+  box: Box;
+  model: string;
+  /** Stable while the object stays in view; unique per camera. */
+  track_id: number | null;
+  /** Upper-case letters and digits only, set once the read is stable. */
+  plate: string | null;
+  plate_box: Box | null;
+}
+
+export interface CameraInput {
+  name: string;
+  url: string;
+  enabled: boolean;
+  models: string[];
+  /** Labels to keep; empty keeps every label the models know. */
+  labels: string[];
+  confidence: number;
+  anpr: boolean;
+  max_fps: number;
+}
+
+export interface Camera extends CameraInput {
+  id: string;
+}
+
+export type CameraState = 'disabled' | 'connecting' | 'online' | 'error';
+
+export interface CameraStatus {
+  camera_id: string;
+  state: CameraState;
+  /** Explains an error. */
+  message: string | null;
+}
+
+/** A camera as the API returns it: the URL password is replaced by `***`. */
+export interface CameraView extends Camera {
+  status: CameraStatus;
+}
+
+export interface AlertRuleInput {
+  name: string;
+  enabled: boolean;
+  /** Cameras to watch; empty watches all of them. */
+  camera_ids: string[];
+  /** Labels to match; empty matches any label. */
+  labels: string[];
+  /** Plate globs such as `AB12*`; empty does not require a plate. */
+  plates: string[];
+  min_confidence: number;
+  cooldown_seconds: number;
+}
+
+export interface AlertRule extends AlertRuleInput {
+  id: string;
+}
+
+/** A detection that matched an alert rule. */
+export interface Event {
+  id: string;
+  occurred_at: string;
+  rule_id: string;
+  rule_name: string;
+  camera_id: string;
+  camera_name: string;
+  detection: Detection;
+}
+
+export interface EventPage {
+  events: Event[];
+  next_cursor: string | null;
+}
+
+export interface EventQuery {
+  camera_id?: string;
+  label?: string;
+  /** Substring of the plate. */
+  plate?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface ModelInfo {
+  name: string;
+  labels: string[];
+  builtin: boolean;
+}
+
+export interface ApiErrorBody {
+  error: { message: string; fields: Record<string, string> };
+}
+
+/** JSON header of a binary message on `/ws/cameras/{id}`. */
+export interface FrameHeader {
+  captured_at: string;
+  width: number;
+  height: number;
+  fps: number;
+  inference_ms: number;
+  detections: Detection[];
+}
+
+/** Text message on `/ws/updates`. */
+export type Update =
+  | { type: 'event'; event: Event }
+  | { type: 'camera'; status: CameraStatus }
+  | { type: 'mqtt'; connected: boolean };

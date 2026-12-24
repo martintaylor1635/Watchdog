@@ -1,0 +1,267 @@
+# HTTP and WebSocket API
+
+The web app uses this API for everything, so your own software can do the same.
+The base address is `http://localhost:8080`. There is no login; see
+[Access from other devices](deployment.md#access-from-other-devices).
+
+For alerts, prefer [MQTT](mqtt.md): it can deliver events that occurred while
+your software was not running.
+
+## Conventions
+
+- Bodies are JSON and need the header `Content-Type: application/json`.
+- Times are ISO 8601 in UTC. Boxes are fractions of the picture, from 0 to 1.
+- `PATCH` changes only the fields you send. Lists are replaced as a whole.
+- Unknown fields are refused, so typing errors do not go unnoticed.
+
+The examples are for a Unix shell. In PowerShell, use for example:
+
+```powershell
+Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType application/json -Body '{"name": "Person seen", "labels": ["person"]}'
+```
+
+### Errors
+
+```json
+{
+  "error": {
+    "message": "Some fields are not valid.",
+    "fields": { "url": "Must be an rtsp:// or rtsps:// URL with a host." }
+  }
+}
+```
+
+`fields` is empty unless particular fields are at fault.
+
+| Status | Meaning |
+| --- | --- |
+| 400 | The body is not valid JSON |
+| 404 | Unknown path, camera, rule or event |
+| 405 | The path does not support this method |
+| 415 | The `Content-Type` is not `application/json` |
+| 422 | A value is not valid; see `fields` |
+
+## Overview
+
+| Method and path | Purpose |
+| --- | --- |
+| `GET /api/health` | Check that the server runs |
+| `GET /api/cameras` | List cameras |
+| `POST /api/cameras` | Add a camera |
+| `PATCH /api/cameras/{id}` | Change a camera |
+| `DELETE /api/cameras/{id}` | Delete a camera |
+| `GET /api/models` | List detection models |
+| `GET /api/rules` | List alert rules |
+| `POST /api/rules` | Add a rule |
+| `PATCH /api/rules/{id}` | Change a rule |
+| `DELETE /api/rules/{id}` | Delete a rule |
+| `GET /api/events` | List events |
+| `GET /api/events/{id}/snapshot` | Get an event's picture |
+| `/ws/cameras/{id}` | Live pictures and detections |
+| `/ws/updates` | Live events and states |
+
+There is no `GET` for a single camera, rule or event.
+
+## Health
+
+`GET /api/health` returns `{"status": "ok", "mqtt_connected": true}`. The status
+is 200 whenever the server answers, also without a broker or working cameras.
+Check `mqtt_connected` and the camera states for those.
+
+## Cameras
+
+```shell
+curl -X POST http://localhost:8080/api/cameras \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Gate", "url": "rtsp://viewer:secret@192.168.1.20:554/stream1", "anpr": true}'
+```
+
+This returns 201 and the camera:
+
+```json
+{
+  "name": "Gate",
+  "url": "rtsp://viewer:***@192.168.1.20:554/stream1",
+  "enabled": true,
+  "models": ["yolo26n.pt"],
+  "labels": [],
+  "confidence": 0.4,
+  "anpr": true,
+  "max_fps": 15.0,
+  "id": "8f727a9c09804bb7b51e9ca4d288c5a1",
+  "status": {
+    "camera_id": "8f727a9c09804bb7b51e9ca4d288c5a1",
+    "state": "connecting",
+    "message": null
+  }
+}
+```
+
+| Field | Type | Default | Rules |
+| --- | --- | --- | --- |
+| `name` | text | required | 1 to 80 characters |
+| `url` | text | required | `rtsp://` or `rtsps://` with a host |
+| `enabled` | true or false | `true` | |
+| `models` | list of text | `["yolo26n.pt"]` | At least one; names from `/api/models` |
+| `labels` | list of text | `[]` | Empty keeps every label |
+| `confidence` | number | `0.4` | 0 to 1 |
+| `anpr` | true or false | `false` | Reads number plates |
+| `max_fps` | number | `15` | Above 0, up to 60 |
+
+`status.state` is `connecting`, `online`, `error` or `disabled`. `message`
+explains an error.
+
+**Passwords are never returned.** They appear as `***`, and a URL with `***` as
+its password is refused. To keep the stored URL, leave `url` out of the `PATCH`.
+
+A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
+its live connections, and keeps its events.
+
+## Models
+
+`GET /api/models` returns the usable models and the labels each one knows:
+
+```json
+[{ "name": "yolo26n.pt", "labels": ["person", "bicycle"], "builtin": true }]
+```
+
+The label list is shortened here. The first request loads every model and can
+take several seconds. Files that cannot be used are left out, and the log says
+why.
+
+## Alert rules
+
+```shell
+curl -X POST http://localhost:8080/api/rules \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Known van", "plates": ["AB12*"], "cooldown_seconds": 300}'
+```
+
+| Field | Type | Default | Rules |
+| --- | --- | --- | --- |
+| `name` | text | required | 1 to 80 characters |
+| `enabled` | true or false | `true` | |
+| `camera_ids` | list of text | `[]` | Empty watches every camera |
+| `labels` | list of text | `[]` | Empty matches any label |
+| `plates` | list of text | `[]` | Patterns with `*` and `?`; empty needs no plate |
+| `min_confidence` | number | `0.5` | 0 to 1 |
+| `cooldown_seconds` | number | `30` | 0 to 86400 |
+
+[When a rule fires](detection-and-alerts.md#when-a-rule-fires) explains the
+behaviour. Camera IDs and labels are not checked, so a typing error gives a rule
+that never fires.
+
+## Events
+
+`GET /api/events` returns events in the [MQTT format](mqtt.md#event-format),
+newest first.
+
+| Parameter | Meaning |
+| --- | --- |
+| `camera_id` | Only this camera |
+| `label` | Only this label, exactly |
+| `plate` | Plates containing this text; ignores case, spaces and hyphens |
+| `limit` | Events per page, 1 to 200; the default is 50 |
+| `cursor` | Continue after an earlier page |
+
+```shell
+curl "http://localhost:8080/api/events?label=car&limit=100"
+```
+
+```json
+{ "events": [], "next_cursor": null }
+```
+
+To read on, repeat the request with `cursor` set to `next_cursor`, until that is
+`null`. Events that arrive meanwhile do not shift the pages. Treat the cursor as
+opaque text.
+
+`GET /api/events/{id}/snapshot` returns the JPEG of the whole picture without
+boxes. Draw them yourself from `detection.box`.
+
+## Live pictures: `/ws/cameras/{id}`
+
+The server sends one binary message for each analysed picture:
+
+```text
+┌──────────────────┬────────────────────┬──────────────┐
+│ 4 bytes          │ N bytes            │ rest         │
+│ N, big-endian    │ header, UTF-8 JSON │ JPEG picture │
+└──────────────────┴────────────────────┴──────────────┘
+```
+
+```json
+{
+  "captured_at": "2026-12-24T18:26:59.343275Z",
+  "width": 1280,
+  "height": 818,
+  "fps": 9.8,
+  "inference_ms": 91.2,
+  "detections": []
+}
+```
+
+`detections` holds the same objects as `detection` in an event. `width` and
+`height` are those of the JPEG, which is at most 1280 pixels wide. `inference_ms`
+includes plate reading.
+
+- A client that is slow to receive misses pictures; it does not fall behind.
+- A camera that is disabled or failing sends nothing, and the connection stays
+  open. Follow its state on `/ws/updates`.
+- Close code 4404 means that the camera does not exist or has been deleted. Do
+  not reconnect.
+
+This Python client needs `pip install tornado`:
+
+```python
+import asyncio
+import json
+import struct
+import sys
+
+from tornado.websocket import websocket_connect
+
+
+async def main(camera_id):
+    url = f"ws://localhost:8080/ws/cameras/{camera_id}"
+    socket = await websocket_connect(url)
+    while (message := await socket.read_message()) is not None:
+        (length,) = struct.unpack(">I", message[:4])
+        header = json.loads(message[4 : 4 + length])
+        jpeg = message[4 + length :]
+        labels = [item["label"] for item in header["detections"]]
+        print(header["captured_at"], len(jpeg), labels)
+    print("Closed with code", socket.close_code)
+
+
+asyncio.run(main(sys.argv[1]))
+```
+
+## Live updates: `/ws/updates`
+
+The server sends JSON text messages of three kinds:
+
+```json
+{ "type": "event", "event": { "id": "6f15f9d927784909964c6410d3d60b50" } }
+```
+
+```json
+{ "type": "camera", "status": { "camera_id": "8f72…", "state": "online", "message": null } }
+```
+
+```json
+{ "type": "mqtt", "connected": true }
+```
+
+`event` is a complete event; it is shortened here. After connecting you receive
+the state of every camera and of MQTT, but no past events. After a reconnect,
+read `/api/events` to fill the gap. No message announces that a camera was
+deleted or that its settings changed.
+
+A client that falls more than 256 messages behind is disconnected with code 1008.
+
+## Calls from web pages
+
+Only pages served from the same address can use the WebSockets, and the API sends
+no CORS headers. Another site cannot use Watchdog from a visitor's browser.
+Software outside a browser is not affected.

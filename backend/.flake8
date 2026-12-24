@@ -1,0 +1,7 @@
+[flake8]
+max-line-length = 79
+max-complexity = 8
+# W503 contradicts PEP 8, which breaks lines before binary operators.
+# E203 is wrong for the slices that the formatter produces.
+extend-ignore = E203, W503
+exclude = .venv, build, dist, __pycache__

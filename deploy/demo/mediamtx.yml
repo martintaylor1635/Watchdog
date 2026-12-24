@@ -1,0 +1,12 @@
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+
+paths:
+  street: &clip
+    runOnInit: >-
+      ffmpeg -loglevel error -re -stream_loop -1 -i /clips/$MTX_PATH.mp4
+      -c copy -f rtsp rtsp://localhost:$RTSP_PORT/$MTX_PATH
+    runOnInitRestart: true
+  gate: *clip

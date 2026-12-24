@@ -1,0 +1,10 @@
+# NVIDIA GPU: docker compose -f compose.yaml -f compose.gpu.yaml up --build
+services:
+  app:
+    image: watchdog-app:gpu
+    build:
+      args:
+        COMPUTE: gpu
+    environment:
+      WATCHDOG_DEVICE: cuda:0
+    gpus: all

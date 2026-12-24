@@ -1,0 +1,56 @@
+name: watchdog
+
+services:
+  app:
+    image: watchdog-app:cpu
+    build:
+      context: .
+      args:
+        COMPUTE: cpu
+    environment:
+      WATCHDOG_MQTT_HOST: ${WATCHDOG_MQTT_HOST:-mqtt}
+      WATCHDOG_MQTT_PORT: ${WATCHDOG_MQTT_PORT:-1883}
+      WATCHDOG_MQTT_USERNAME: ${WATCHDOG_MQTT_USERNAME:-}
+      WATCHDOG_MQTT_PASSWORD: ${WATCHDOG_MQTT_PASSWORD:-}
+      WATCHDOG_EVENT_RETENTION_DAYS: ${WATCHDOG_EVENT_RETENTION_DAYS:-30}
+    # There is no login, so only this machine can connect by default.
+    ports:
+      - "${WATCHDOG_BIND:-127.0.0.1}:${WATCHDOG_HTTP_PORT:-8080}:8080"
+    volumes:
+      - data:/app/data
+      - ./models:/app/models:ro
+    init: true
+    restart: unless-stopped
+
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports:
+      - "${WATCHDOG_BIND:-127.0.0.1}:1883:1883"
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mqtt-data:/mosquitto/data
+    restart: unless-stopped
+
+  # Two looping sample cameras: docker compose --profile demo up
+  demo-cameras:
+    profiles: [demo]
+    image: watchdog-demo-cameras
+    build:
+      context: .
+      dockerfile: deploy/demo/Dockerfile
+    ports:
+      - "127.0.0.1:8554:8554"
+
+  demo-setup:
+    profiles: [demo]
+    image: python:3.13-slim
+    command: ["python", "/setup.py", "http://app:8080"]
+    volumes:
+      - ./deploy/demo/setup.py:/setup.py:ro
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  data:
+  mqtt-data:

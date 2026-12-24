@@ -1,0 +1,41 @@
+# Runs the versions locked in backend/uv.lock and frontend/package-lock.json,
+# the same as CI. Install once with: cd backend; uv run pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check
+        language: system
+        entry: uv run --directory backend ruff check . ../deploy
+        types: [python]
+        pass_filenames: false
+      - id: ruff-format
+        name: ruff format
+        language: system
+        entry: uv run --directory backend ruff format --check . ../deploy
+        types: [python]
+        pass_filenames: false
+      - id: flake8
+        name: flake8
+        language: system
+        entry: uv run --directory backend flake8 . ../deploy
+        types: [python]
+        pass_filenames: false
+      - id: mypy
+        name: mypy
+        language: system
+        entry: uv run --directory backend mypy
+        files: ^backend/.*\.py$
+        pass_filenames: false
+      - id: frontend-lint
+        name: eslint
+        language: system
+        entry: npm --prefix frontend run lint
+        files: ^frontend/
+        pass_filenames: false
+      - id: frontend-format
+        name: prettier
+        language: system
+        entry: npm --prefix frontend run format:check
+        files: ^frontend/
+        pass_filenames: false

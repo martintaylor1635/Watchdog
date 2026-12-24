@@ -1,0 +1,173 @@
+# Architecture
+
+This page is for people who change the code. It describes the parts, how data
+moves between them, and why they are built this way.
+
+## Overview
+
+```text
+RTSP camera
+     │
+     ▼
+┌─ app container, one process ──────────────────────────────┐
+│                                                           │
+│  Two threads per camera                                   │
+│  ┌─────────┐  newest frame  ┌──────────────────────────┐  │
+│  │ Capture │───────────────▶│ Analysis: YOLO, tracking,│  │
+│  └─────────┘                │ plates, JPEG             │  │
+│                             └────────────┬─────────────┘  │
+│                                          │ frame and      │
+│  Event loop, one thread                  ▼ detections     │
+│  ┌────────────┐   ┌─────────────────────────┐             │
+│  │ WebSockets │◀──│ Service and alert rules │             │
+│  └─────┬──────┘   └────────────┬────────────┘             │
+│        │                       ▼                          │
+│        │                  ┌────────┐     ┌───────────┐    │
+│        │                  │ SQLite │────▶│ Publisher │    │
+│        │                  └────────┘     └─────┬─────┘    │
+└────────┼───────────────────────────────────────┼──────────┘
+         ▼                                       ▼
+      Browser                               MQTT broker
+```
+
+## Modules
+
+All of these are in `backend/src/watchdog_app`.
+
+| Module | Responsibility |
+| --- | --- |
+| `domain.py` | Shared types: cameras, detections, rules, events |
+| `ports.py` | Interfaces between the web layer and the vision layer |
+| `config.py` | Settings from environment variables |
+| `main.py` | Creates the parts, starts them, shuts them down |
+| `service.py` | Cameras, rules and events, and who hears about them |
+| `alerts.py` | Decides which detections become events; does no input or output |
+| `storage.py` | SQLite database and event pictures |
+| `mqtt.py` | Publishes events and resends unconfirmed ones |
+| `messages.py` | Encodes WebSocket messages |
+| `web/` | HTTP handlers, WebSockets and the built front-end |
+| `vision/capture.py` | Reads RTSP, reconnects, keeps the newest frame |
+| `vision/models.py` | Finds model files and loads each once |
+| `vision/detector.py` | YOLO and tracking |
+| `vision/plates.py` | Number plate reading and voting |
+| `vision/runner.py` | Runs the threads of each camera |
+
+Only `main.py` connects the web layer to the vision layer; everything else uses
+the interfaces in `ports.py`. The tests therefore run without PyTorch, a GPU or a
+camera.
+
+In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
+`cameras` are the pages, `api` holds the types and requests, `updates` the shared
+connection to `/ws/updates`, and `common` what several pages use.
+
+## Threads
+
+**The event loop owns all shared state**: the database connection, the rules, the
+camera list and the client connections. Nothing else touches them, so they need
+no locks.
+
+Each camera has two threads:
+
+- **Capture** decodes the stream without pause and overwrites one slot with the
+  newest frame.
+- **Analysis** takes the frame from that slot, detects, tracks, reads plates and
+  encodes the JPEG.
+
+The slot is why a slow model lowers the frame rate instead of adding delay.
+
+The vision threads hand results to the loop with `add_callback`. Paho, the MQTT
+library, has one more thread, and its callbacks are handed over the same way.
+Loading models for `/api/models` runs in an executor.
+
+Three rules keep this correct:
+
+1. Ultralytics models are not thread-safe. Cameras share one instance of each
+   model, and a lock lets one camera in at a time.
+2. After `CameraManager.stop` returns, the stopped run calls no listener.
+   A lock around every call guarantees it.
+3. Results queued on the loop before the stop would still arrive. The service
+   drops them until a callback queued after the stop has run.
+
+## From frame to alert
+
+1. `CameraManager` calls the service with an `AnalysedFrame`: the JPEG plus its
+   detections.
+2. `AlertEngine.evaluate` returns the matches. It uses the frame's capture time
+   as its clock.
+3. For each match, the service writes the picture, then the database row, tells
+   the browsers, and gives the event to the publisher.
+4. The service sends the frame to viewers that have received the previous one.
+
+Track numbers come from one counter for all cameras and are not reused while the
+process runs. The alert engine relies on this to remember which objects have
+already alerted, also across a short loss of the connection. It forgets a track
+that it has not seen for 60 seconds.
+
+## Storage
+
+The volume holds `watchdog.db` and `snapshots/<event id>.jpg`.
+
+| Table | Contents |
+| --- | --- |
+| `cameras`, `rules` | ID and the object as JSON |
+| `events` | The event as JSON, the columns used for searching, and `published` |
+
+Events do not reference cameras or rules with foreign keys, because they must
+outlive them. They carry the names from the time of the event.
+
+The picture is written before the row. A crash in between leaves a picture
+without an event, which is deleted at the next start. Expired events are removed
+at start and then every hour.
+
+## MQTT delivery
+
+The `published` column is the queue:
+
+1. An event is stored with `published = 0`.
+2. If the broker is connected, the event is sent with QoS 1.
+3. The broker's confirmation sets `published = 1`.
+4. After each connect, events still at 0 are sent, except those that Paho already
+   holds and resends itself.
+
+A crash between steps 2 and 3 sends the event again. That is why delivery is "at
+least once".
+
+## Failures
+
+| Failure | Behaviour |
+| --- | --- |
+| Camera unreachable or stream lost | Error state, then retries after 1, 2, 4 … up to 30 s |
+| Unexpected error in a camera thread | Logged with its traceback; the camera restarts after 10 s |
+| Model missing or broken | That camera shows an error until it is changed or the app restarts |
+| Broker down or refusing the login | Events queue in SQLite; reconnects continue |
+| Slow live viewer | Skips frames |
+| Slow updates client | Disconnected after 256 waiting messages |
+| Shutdown | Cameras stop, `offline` is published, last confirmations are stored |
+
+One camera's failure does not affect the others.
+
+## Decisions
+
+**Pictures and boxes travel together as JPEG over a WebSocket.** Boxes always
+match the picture, the browser does not have to support the camera's codec, and
+there is no media server. The price is bandwidth, and a live view that is limited
+to the analysed frame rate. WebRTC would use less bandwidth, but would need a
+media server and a way to match boxes to frames.
+
+**One process with SQLite.** An installation has few cameras and one machine, so
+a database server and a job queue would add work without a benefit. The limit is
+that Watchdog cannot be spread over several machines.
+
+**Plates are read on the CPU.** The models are small, and this leaves GPU memory
+to YOLO. Reading is limited to two vehicles per frame, and each vehicle to one
+read every 0.3 s.
+
+**Detection starts at a lower confidence than the camera's setting.** ByteTrack
+uses weak detections to keep following an object. The camera's minimum is applied
+to the tracked result.
+
+**Full precision on the GPU.** Half precision produces invalid numbers on GTX 16
+cards.
+
+**No login.** Authentication belongs in the reverse proxy, which also provides
+HTTPS. The Compose files publish the ports only on the local machine by default.

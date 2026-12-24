@@ -1,0 +1,123 @@
+# Development
+
+[Contributing](../CONTRIBUTING.md) covers the set-up, the checks and the code
+style. This page explains how to run the parts and how to make common changes.
+Read [Architecture](architecture.md) first for the threading rules.
+
+## Run the front-end with live reload
+
+Start the app in Docker, then:
+
+```shell
+cd frontend
+npm run dev
+```
+
+Open the address that Vite prints. It forwards `/api` and `/ws` to
+`localhost:8080`.
+
+## Run the back-end without Docker
+
+Install the detection libraries with either `cpu` or `gpu`. The GPU download is
+several gigabytes. Then fetch the built-in model and start the app:
+
+```shell
+cd backend
+uv sync --extra cpu
+mkdir builtin-models
+curl -L -o builtin-models/yolo26n.pt https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt
+uv run --extra cpu watchdog-app
+```
+
+In Windows PowerShell 5, write `curl.exe` instead of `curl`.
+
+The app listens on **all network interfaces** at port 8080, stores its data in
+`backend/data`, reads your own models from `backend/models`, and looks for a
+broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`. For
+the GPU, use `--extra gpu` and set `WATCHDOG_DEVICE=cuda:0`.
+
+Without `WATCHDOG_STATIC_DIR` the app serves only the API. Use `npm run dev`, or
+point the variable at `frontend/dist` after `npm run build`.
+
+These variables matter only without Docker:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WATCHDOG_PORT` | `8080` | Port to listen on |
+| `WATCHDOG_DATA_DIR` | `data` | Database and event pictures |
+| `WATCHDOG_MODELS_DIR` | `models` | Your own models |
+| `WATCHDOG_BUILTIN_MODELS_DIR` | `builtin-models` | Models that come with Watchdog |
+| `WATCHDOG_STATIC_DIR` | none | Built front-end |
+
+[Deployment](deployment.md#settings) describes the others.
+
+## Tests
+
+| File in `backend/tests` | Covers |
+| --- | --- |
+| `test_alerts.py` | A table of cases for when rules fire |
+| `test_api.py` | HTTP requests against a real server |
+| `test_sockets.py` | WebSockets, stale results, lost connections |
+| `test_storage.py` | Paging, retention, the event queue |
+| `vision/` | Reconnects, filters, plate voting, model files |
+
+`app_harness.py` starts the real server with a fake camera runner, model list and
+publisher. `vision/vision_fakes.py` replaces models. Front-end tests are next to
+the code they test, in files ending in `.test.ts` or `.test.tsx`.
+
+## Common changes
+
+### Add a setting for the installation
+
+1. Add a field with a default to `Settings` in `config.py`. The variable is its
+   name in capitals after `WATCHDOG_`.
+2. If users should set it in `.env`, pass it on in `compose.yaml` and add it to
+   `.env.example`.
+3. Describe it in [Deployment](deployment.md#settings).
+
+### Add a field to a camera or rule
+
+1. Add it to `CameraInput` or `AlertRuleInput` in `domain.py`, **with a default**.
+   Stored objects do not have the field yet.
+2. Use it in the vision layer or in `alerts.py`.
+3. Add it to `frontend/src/api/types.ts` and to the form.
+4. Describe it in the [User guide](user-guide.md) and the [API](api.md).
+
+**Removing or renaming a field needs a migration.** Unknown fields in the
+database are refused, and the app would not start. There is no migration
+mechanism yet; the place for it is the start of `Storage`.
+
+### Add an API path
+
+Put the logic in `service.py`, add a handler in `web/api.py`, and register it in
+`web/app.py`. Raise `NotFoundError` or `InvalidInputError` in the service; the
+handler base class turns them into responses.
+
+### Change the built-in model
+
+Change the download in the `Dockerfile`, the default of `CameraInput.models` in
+`domain.py`, and the default of the camera form in `CameraFormDialog.tsx`.
+
+## Dependencies
+
+`backend/uv.lock` and `frontend/package-lock.json` fix every version, and the
+Docker build uses them. Update with `uv lock --upgrade` and `npm update`, then
+run the checks and the demo cameras.
+
+Two choices in `pyproject.toml` need care:
+
+- Ultralytics asks for `opencv-python`, and fast-alpr for
+  `opencv-python-headless`. Both install the same files, so an override removes
+  the first one.
+- `cpu` and `gpu` list the same packages but take PyTorch from different indexes.
+  Change both together.
+
+TypeScript stays at version 6 until typescript-eslint supports version 7.
+
+## Docker image
+
+The `Dockerfile` first builds the front-end, then the Python application. It
+installs dependencies before it copies the source, so a code change does not
+download PyTorch again. The YOLO model and the plate models are downloaded during
+the build. The app runs as the user `watchdog`, which can write only to its home
+directory and `/app/data`.

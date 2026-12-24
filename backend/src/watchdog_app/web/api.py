@@ -1,0 +1,253 @@
+"""JSON API handlers."""
+
+import json
+from http import HTTPStatus
+from types import TracebackType
+from typing import Any
+from urllib.parse import urlsplit, urlunsplit
+
+from pydantic_core import to_jsonable_python
+from tornado.ioloop import IOLoop
+from tornado.web import HTTPError, RequestHandler
+
+from watchdog_app.alerts import normalize_plate
+from watchdog_app.domain import Camera, CameraStatus
+from watchdog_app.ports import ModelCatalog
+from watchdog_app.service import (
+    REDACTED,
+    InvalidInputError,
+    NotFoundError,
+    WatchdogService,
+)
+from watchdog_app.storage import EventQuery
+
+MAX_EVENTS_PER_PAGE = 200
+DEFAULT_EVENTS_PER_PAGE = 50
+SNAPSHOT_CACHE_SECONDS = 86_400
+
+
+class RequestError(Exception):
+    """A request the API cannot read."""
+
+    def __init__(self, status: HTTPStatus, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+def masked_url(url: str) -> str:
+    """Return the URL with any password replaced by the mask."""
+    parts = urlsplit(url)
+    if parts.password is None:
+        return url
+    user_info, _, host = parts.netloc.rpartition("@")
+    user = user_info.partition(":")[0]
+    netloc = f"{user}:{REDACTED}@{host}"
+    return urlunsplit(parts._replace(netloc=netloc))
+
+
+def camera_view(camera: Camera, status: CameraStatus) -> dict[str, Any]:
+    """Return a camera as clients see it."""
+    view = camera.model_dump(mode="json")
+    view["url"] = masked_url(camera.url)
+    view["status"] = status.model_dump(mode="json")
+    return view
+
+
+class ApiHandler(RequestHandler):
+    """Base for handlers that speak JSON, errors included."""
+
+    def initialize(
+        self, service: WatchdogService, catalog: ModelCatalog
+    ) -> None:
+        """Receive the application's collaborators."""
+        self.service = service
+        self.catalog = catalog
+
+    def send_json(self, data: object, status: int = HTTPStatus.OK) -> None:
+        """Finish with a JSON body."""
+        self.set_status(status)
+        self.set_header("Content-Type", "application/json; charset=UTF-8")
+        self.finish(json.dumps(to_jsonable_python(data)))
+
+    def json_body(self) -> object:
+        """Return the parsed request body."""
+        content_type = self.request.headers.get("Content-Type", "")
+        if content_type.partition(";")[0].strip().lower() != (
+            "application/json"
+        ):
+            raise RequestError(
+                HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+                "Send the body as application/json.",
+            )
+        try:
+            return json.loads(self.request.body)
+        except ValueError:
+            raise RequestError(
+                HTTPStatus.BAD_REQUEST, "The body is not valid JSON."
+            ) from None
+
+    def write_error(self, status_code: int, **kwargs: Any) -> None:
+        """Describe the error as JSON."""
+        error = kwargs.get("exc_info", (None, None, None))[1]
+        fields: dict[str, str] = {}
+        if isinstance(error, NotFoundError):
+            status_code, message = HTTPStatus.NOT_FOUND, str(error)
+        elif isinstance(error, InvalidInputError):
+            status_code, message = HTTPStatus.UNPROCESSABLE_ENTITY, str(error)
+            fields = error.fields
+        elif isinstance(error, RequestError):
+            status_code, message = error.status, str(error)
+        else:
+            message = self._reason
+        self.send_json(
+            {"error": {"message": message, "fields": fields}}, status_code
+        )
+
+    def log_exception(
+        self,
+        typ: type[BaseException] | None,
+        value: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        """Log only errors that are not the client's."""
+        if not isinstance(
+            value, NotFoundError | InvalidInputError | RequestError
+        ):
+            super().log_exception(typ, value, tb)
+
+
+class NotFoundHandler(ApiHandler):
+    """Answers paths that the API does not have."""
+
+    def prepare(self) -> None:
+        """Refuse every method."""
+        raise HTTPError(HTTPStatus.NOT_FOUND)
+
+
+class HealthHandler(ApiHandler):
+    """Reports that the server runs and whether MQTT is connected."""
+
+    def get(self) -> None:
+        """Return the health."""
+        self.send_json(
+            {"status": "ok", "mqtt_connected": self.service.mqtt_connected}
+        )
+
+
+class CamerasHandler(ApiHandler):
+    """Lists and adds cameras."""
+
+    def get(self) -> None:
+        """Return every camera."""
+        self.send_json([camera_view(*pair) for pair in self.service.cameras()])
+
+    def post(self) -> None:
+        """Add a camera."""
+        camera = self.service.create_camera(self.json_body())
+        self.send_json(
+            camera_view(*self.service.camera(camera.id)), HTTPStatus.CREATED
+        )
+
+
+class CameraHandler(ApiHandler):
+    """Changes and removes one camera."""
+
+    def patch(self, camera_id: str) -> None:
+        """Change some of a camera's settings."""
+        self.service.update_camera(camera_id, self.json_body())
+        self.send_json(camera_view(*self.service.camera(camera_id)))
+
+    def delete(self, camera_id: str) -> None:
+        """Remove a camera."""
+        self.service.delete_camera(camera_id)
+        self.set_status(HTTPStatus.NO_CONTENT)
+        self.finish()
+
+
+class ModelsHandler(ApiHandler):
+    """Lists the detection models."""
+
+    async def get(self) -> None:
+        """Return every usable model."""
+        # Describing loads the models, which takes a while the first time.
+        models = await IOLoop.current().run_in_executor(
+            None, self.catalog.describe
+        )
+        self.send_json(models)
+
+
+class RulesHandler(ApiHandler):
+    """Lists and adds alert rules."""
+
+    def get(self) -> None:
+        """Return every rule."""
+        self.send_json(self.service.rules())
+
+    def post(self) -> None:
+        """Add a rule."""
+        rule = self.service.create_rule(self.json_body())
+        self.send_json(rule, HTTPStatus.CREATED)
+
+
+class RuleHandler(ApiHandler):
+    """Changes and removes one alert rule."""
+
+    def patch(self, rule_id: str) -> None:
+        """Change some of a rule's settings."""
+        self.send_json(self.service.update_rule(rule_id, self.json_body()))
+
+    def delete(self, rule_id: str) -> None:
+        """Remove a rule."""
+        self.service.delete_rule(rule_id)
+        self.set_status(HTTPStatus.NO_CONTENT)
+        self.finish()
+
+
+class EventsHandler(ApiHandler):
+    """Lists events, newest first."""
+
+    def get(self) -> None:
+        """Return one page of events."""
+        plate = self._argument("plate")
+        query = EventQuery(
+            camera_id=self._argument("camera_id"),
+            label=self._argument("label"),
+            plate=normalize_plate(plate) if plate else None,
+            limit=self._limit(),
+            cursor=self._argument("cursor"),
+        )
+        page = self.service.events(query)
+        self.send_json(
+            {"events": page.events, "next_cursor": page.next_cursor}
+        )
+
+    def _argument(self, name: str) -> str | None:
+        return self.get_query_argument(name, None) or None
+
+    def _limit(self) -> int:
+        text = self._argument("limit")
+        if text is None:
+            return DEFAULT_EVENTS_PER_PAGE
+        try:
+            limit = int(text)
+        except ValueError:
+            limit = 0
+        if not 1 <= limit <= MAX_EVENTS_PER_PAGE:
+            message = (
+                f"Must be a whole number from 1 to {MAX_EVENTS_PER_PAGE}."
+            )
+            raise InvalidInputError({"limit": message})
+        return limit
+
+
+class SnapshotHandler(ApiHandler):
+    """Serves the picture taken when an event occurred."""
+
+    def get(self, event_id: str) -> None:
+        """Return the JPEG."""
+        path = self.service.snapshot_path(event_id)
+        self.set_header("Content-Type", "image/jpeg")
+        self.set_header(
+            "Cache-Control", f"private, max-age={SNAPSHOT_CACHE_SECONDS}"
+        )
+        self.finish(path.read_bytes())

@@ -1,0 +1,242 @@
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from app_harness import (
+    JPEG,
+    MODEL,
+    FakeCatalog,
+    async_test,
+    detection,
+    frame,
+    running_app,
+    settle,
+)
+from watchdog_app.domain import Camera
+from watchdog_app.storage import Storage
+
+SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
+
+
+def body(response: Any) -> Any:
+    return json.loads(response.body)
+
+
+@async_test
+async def test_camera_password_is_kept_but_never_shown(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        created = await app.add_camera(url=SECRET_URL)
+        camera_id = created["id"]
+        renamed = await app.fetch(
+            f"/api/cameras/{camera_id}", "PATCH", {"name": "Gate"}
+        )
+        resent = await app.fetch(
+            f"/api/cameras/{camera_id}", "PATCH", {"url": created["url"]}
+        )
+        listed = await app.fetch("/api/cameras")
+
+        assert created["url"] == "rtsp://admin:***@cam.local:554/stream"
+        assert created["status"]["state"] == "connecting"
+        assert body(renamed)["name"] == "Gate"
+        assert app.runner.running[camera_id].url == SECRET_URL
+        assert app.runner.running[camera_id].name == "Gate"
+        assert resent.code == 422
+        assert set(body(resent)["error"]["fields"]) == {"url"}
+        assert b"hunter2" not in listed.body + renamed.body
+
+
+@pytest.mark.parametrize(
+    ("payload", "content_type", "code", "fields"),
+    [
+        (
+            {"name": "A", "url": SECRET_URL, "models": ["gone.pt"]},
+            "application/json",
+            422,
+            {"models"},
+        ),
+        (
+            {"name": "A", "url": SECRET_URL, "colour": "red"},
+            "application/json",
+            422,
+            {"colour"},
+        ),
+        (
+            {"name": " ", "url": "http://admin:hunter2@cam.local/"},
+            "application/json",
+            422,
+            {"name", "url"},
+        ),
+        ([SECRET_URL], "application/json", 422, set()),
+        (b"{not json", "application/json", 400, set()),
+        ({"name": "A", "url": SECRET_URL}, "text/plain", 415, set()),
+    ],
+    ids=[
+        "unknown model",
+        "unknown field",
+        "bad values",
+        "array",
+        "json",
+        "type",
+    ],
+)
+@async_test
+async def test_invalid_camera_is_refused(
+    tmp_path: Path,
+    payload: object,
+    content_type: str,
+    code: int,
+    fields: set[str],
+) -> None:
+    raw = payload if isinstance(payload, bytes) else json.dumps(payload)
+    async with running_app(tmp_path) as app:
+        response = await app.fetch(
+            "/api/cameras",
+            "POST",
+            raw.encode() if isinstance(raw, str) else raw,
+            {"Content-Type": content_type},
+        )
+        listed = await app.fetch("/api/cameras")
+
+    error = body(response)["error"]
+    assert response.code == code
+    assert set(error["fields"]) == fields
+    assert error["message"]
+    assert all(m.endswith(".") for m in error["fields"].values())
+    assert b"hunter2" not in response.body
+    assert body(listed) == []
+
+
+@async_test
+async def test_patch_validates_the_merged_camera(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        camera_id = (await app.add_camera(anpr=True))["id"]
+        too_confident = await app.fetch(
+            f"/api/cameras/{camera_id}", "PATCH", {"confidence": 2}
+        )
+        disabled = await app.fetch(
+            f"/api/cameras/{camera_id}", "PATCH", {"enabled": False}
+        )
+        missing = await app.fetch("/api/cameras/nope", "PATCH", {})
+
+        assert set(body(too_confident)["error"]["fields"]) == {"confidence"}
+        assert body(disabled)["anpr"] is True
+        assert body(disabled)["status"]["state"] == "disabled"
+        assert camera_id not in app.runner.running
+        assert missing.code == 404
+
+
+@async_test
+async def test_camera_whose_model_vanished_still_starts(
+    tmp_path: Path,
+) -> None:
+    storage = Storage(tmp_path)
+    storage.save_camera(
+        Camera(
+            id="old", name="Old", url="rtsp://cam.local/", models=("gone.pt",)
+        )
+    )
+    storage.close()
+
+    async with running_app(tmp_path) as app:
+        listed = await app.fetch("/api/cameras")
+
+        assert [c["id"] for c in body(listed)] == ["old"]
+        assert "old" in app.runner.running
+
+
+@async_test
+async def test_matching_frames_become_events(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        camera_id = (await app.add_camera())["id"]
+        rule = await app.fetch(
+            "/api/rules",
+            "POST",
+            {"name": "Plates", "plates": ["AB*"], "cooldown_seconds": 0},
+        )
+        rule_id = body(rule)["id"]
+        for _ in range(2):
+            app.runner.emit_frame(
+                frame(camera_id, detection(track_id=1, plate="AB12CD"))
+            )
+        app.runner.emit_frame(frame(camera_id, detection(plate="ZZ1")))
+        await settle()
+        await app.fetch(f"/api/rules/{rule_id}", "DELETE")
+        await app.fetch(f"/api/cameras/{camera_id}", "DELETE")
+
+        found = body(await app.fetch("/api/events?plate=b1-2"))
+        not_found = body(await app.fetch("/api/events?label=person"))
+        event = found["events"][0]
+        snapshot = await app.fetch(f"/api/events/{event['id']}/snapshot")
+        no_snapshot = await app.fetch("/api/events/nope/snapshot")
+
+        assert rule.code == 201
+        assert len(found["events"]) == 1
+        assert found["next_cursor"] is None
+        assert event["rule_name"] == "Plates"
+        assert event["camera_name"] == "Drive"
+        assert event["detection"]["plate"] == "AB12CD"
+        assert not_found["events"] == []
+        assert [e.id for e in app.publisher.published] == [event["id"]]
+        assert snapshot.body == JPEG
+        assert snapshot.headers["Content-Type"] == "image/jpeg"
+        assert no_snapshot.code == 404
+
+
+@async_test
+async def test_bad_event_queries_name_the_field(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        too_many = await app.fetch("/api/events?limit=201")
+        bad_cursor = await app.fetch("/api/events?cursor=x")
+
+    assert set(body(too_many)["error"]["fields"]) == {"limit"}
+    assert set(body(bad_cursor)["error"]["fields"]) == {"cursor"}
+
+
+@async_test
+async def test_models_are_described_off_the_event_loop(
+    tmp_path: Path,
+) -> None:
+    catalog = FakeCatalog(frozenset({MODEL, "custom.onnx"}))
+    async with running_app(tmp_path, catalog) as app:
+        response = await app.fetch("/api/models")
+
+    assert [m["name"] for m in body(response)] == ["custom.onnx", MODEL]
+    assert catalog.describing_threads[0] is not threading.main_thread()
+
+
+@async_test
+async def test_health_and_unknown_api_paths(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        health = await app.fetch("/api/health")
+        unknown = await app.fetch("/api/nothing/here")
+        wrong_method = await app.fetch("/api/health", "DELETE")
+
+    assert body(health) == {"status": "ok", "mqtt_connected": False}
+    assert unknown.code == 404
+    assert body(unknown)["error"]["fields"] == {}
+    assert wrong_method.code == 405
+    assert "error" in body(wrong_method)
+
+
+@async_test
+async def test_front_end_routes_fall_back_to_index(tmp_path: Path) -> None:
+    static = tmp_path / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<p>app</p>")
+    (static / "assets" / "app-1a2b.js").write_text("run()")
+    async with running_app(tmp_path / "data", static_dir=static) as app:
+        route = await app.fetch("/cameras/abc")
+        asset = await app.fetch("/assets/app-1a2b.js")
+        missing_asset = await app.fetch("/assets/app-old.js")
+        api = await app.fetch("/api/nothing")
+
+    assert route.body == b"<p>app</p>"
+    assert route.headers["Cache-Control"] == "no-store"
+    assert asset.body == b"run()"
+    assert "immutable" in asset.headers["Cache-Control"]
+    assert missing_asset.code == 404
+    assert api.code == 404
+    assert "error" in body(api)

@@ -1,0 +1,132 @@
+# MQTT events
+
+Watchdog publishes one message for each alert. This page is for people who
+connect other software to it.
+
+## Topics
+
+| Topic | Retained | Content |
+| --- | --- | --- |
+| `watchdog/events/<camera id>/<label>` | no | One event as JSON |
+| `watchdog/status` | yes | `online` or `offline` |
+
+All messages use QoS 1. The first part of the topic can be
+[changed](deployment.md#less-common-settings). In the label, every character
+other than letters, digits, `_` and `-` becomes `_`, so `traffic light` is
+published under `traffic_light`. The JSON keeps the original label.
+
+Useful subscriptions:
+
+| Filter | Receives |
+| --- | --- |
+| `watchdog/events/#` | Every event |
+| `watchdog/events/+/person` | People on any camera |
+| `watchdog/events/<camera id>/#` | Everything from one camera |
+
+The camera ID stays the same when you rename a camera. `GET /api/cameras` lists
+the IDs.
+
+Watch the messages from the bundled broker with:
+
+```shell
+docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
+```
+
+## Event format
+
+```json
+{
+  "id": "6f15f9d927784909964c6410d3d60b50",
+  "occurred_at": "2026-12-24T18:26:59.343275Z",
+  "rule_id": "74aa2d97b03840bfacfcb7113833cb2f",
+  "rule_name": "Any number plate",
+  "camera_id": "8f727a9c09804bb7b51e9ca4d288c5a1",
+  "camera_name": "Demo gate",
+  "detection": {
+    "label": "car",
+    "confidence": 0.7390177845954895,
+    "box": { "x1": 0.082, "y1": 0.131, "x2": 0.875, "y2": 0.818 },
+    "model": "yolo26n.pt",
+    "track_id": 4,
+    "plate": "5AU5341",
+    "plate_box": { "x1": 0.591, "y1": 0.568, "x2": 0.748, "y2": 0.637 }
+  }
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique ID of the event; use it to ignore duplicates |
+| `occurred_at` | When the picture was received, in UTC |
+| `rule_name`, `camera_name` | Names at the time of the event |
+| `detection.confidence` | 0 to 1 |
+| `detection.box` | Corners as fractions of the picture; `x1`, `y1` is top left |
+| `detection.track_id` | Number of the tracked object, or `null` |
+| `detection.plate` | Upper-case letters and digits, or `null` |
+| `detection.plate_box` | Where the plate was, if it was located in this picture |
+
+If two rules match the same detection, each publishes its own event.
+
+The message does not contain the picture. Get it from the web app at
+`/api/events/<id>/snapshot`.
+
+## Delivery
+
+Watchdog stores each event before it publishes it, and marks it as sent when the
+broker confirms it. Events raised while the broker is down, or not yet confirmed
+when Watchdog restarts, are sent later in their original order.
+
+This has two consequences for subscribers:
+
+- **An event can arrive twice.** Ignore an `id` you have already handled.
+- **An event can arrive late.** Compare `occurred_at` with the current time
+  before you sound an alarm.
+
+This covers the way from Watchdog to the broker. For the broker to keep messages
+while your subscriber is away, connect with a fixed client ID, without a clean
+session, and subscribe with QoS 1.
+
+`watchdog/status` becomes `offline` when Watchdog stops. If it crashes or loses
+its connection, the broker sets it within about 45 seconds.
+
+## Example subscriber
+
+This needs Python and `pip install paho-mqtt`. It keeps its place on the broker
+while it is stopped, skips duplicates, and downloads the picture of each event.
+
+```python
+import json
+from urllib.request import urlretrieve
+
+from paho.mqtt.client import Client
+from paho.mqtt.enums import CallbackAPIVersion
+
+WATCHDOG = "http://localhost:8080"
+seen = set()
+
+
+def on_connect(client, userdata, flags, reason, properties):
+    client.subscribe("watchdog/events/#", qos=1)
+
+
+def on_message(client, userdata, message):
+    event = json.loads(message.payload)
+    if event["id"] in seen:
+        return
+    seen.add(event["id"])
+    detection = event["detection"]
+    print(event["camera_name"], detection["label"], detection["plate"])
+    url = f"{WATCHDOG}/api/events/{event['id']}/snapshot"
+    urlretrieve(url, f"{event['id']}.jpg")
+
+
+client = Client(
+    CallbackAPIVersion.VERSION2,
+    client_id="alert-printer",
+    clean_session=False,
+)
+client.on_connect = on_connect
+client.on_message = on_message
+client.connect("localhost", 1883)
+client.loop_forever()
+```

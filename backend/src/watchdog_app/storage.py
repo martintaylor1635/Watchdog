@@ -1,0 +1,219 @@
+"""SQLite storage for cameras, rules, events and event snapshots."""
+
+import logging
+import sqlite3
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from watchdog_app.domain import AlertRule, Camera, Event
+
+log = logging.getLogger(__name__)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS cameras (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rules (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+);
+-- Events refer to cameras and rules by ID only, so that history outlives
+-- them. `seq` orders events that share a time.
+CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    occurred_us INTEGER NOT NULL,
+    camera_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    plate TEXT,
+    published INTEGER NOT NULL DEFAULT 0,
+    body TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_by_time ON events (occurred_us, seq);
+CREATE INDEX IF NOT EXISTS events_unpublished ON events (seq)
+    WHERE published = 0;
+"""
+# Updating in place keeps the rowid, and so the listing order.
+UPSERT_CAMERA = """
+INSERT INTO cameras (id, body) VALUES (?, ?)
+ON CONFLICT (id) DO UPDATE SET body = excluded.body
+"""
+UPSERT_RULE = """
+INSERT INTO rules (id, body) VALUES (?, ?)
+ON CONFLICT (id) DO UPDATE SET body = excluded.body
+"""
+
+EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+
+
+class InvalidCursorError(ValueError):
+    """A pagination cursor that this storage did not hand out."""
+
+
+@dataclass(frozen=True, slots=True)
+class EventQuery:
+    """Filters and position for one page of events."""
+
+    camera_id: str | None = None
+    label: str | None = None
+    plate: str | None = None
+    """Substring of the plate, in its normalized form."""
+    limit: int = 50
+    cursor: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EventPage:
+    """Events newest first, and the cursor of the next page if any."""
+
+    events: list[Event]
+    next_cursor: str | None
+
+
+def _microseconds(moment: datetime) -> int:
+    return (moment - EPOCH) // datetime.resolution
+
+
+class Storage:
+    """Owns one SQLite connection; use it from the event loop thread only."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.snapshot_dir = data_dir / "snapshots"
+        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+        self._db = sqlite3.connect(data_dir / "watchdog.db", autocommit=True)
+        self._db.execute("PRAGMA journal_mode = WAL")
+        self._db.execute("PRAGMA synchronous = NORMAL")
+        self._db.executescript(SCHEMA)
+        self._remove_orphan_snapshots()
+
+    def close(self) -> None:
+        """Close the database."""
+        self._db.close()
+
+    def cameras(self) -> list[Camera]:
+        """Return the cameras in the order they were added."""
+        rows = self._db.execute("SELECT body FROM cameras ORDER BY rowid")
+        return [Camera.model_validate_json(body) for (body,) in rows]
+
+    def save_camera(self, camera: Camera) -> None:
+        """Add or replace a camera."""
+        self._db.execute(UPSERT_CAMERA, (camera.id, camera.model_dump_json()))
+
+    def delete_camera(self, camera_id: str) -> None:
+        """Remove a camera; its events stay."""
+        self._db.execute("DELETE FROM cameras WHERE id = ?", (camera_id,))
+
+    def rules(self) -> list[AlertRule]:
+        """Return the rules in the order they were added."""
+        rows = self._db.execute("SELECT body FROM rules ORDER BY rowid")
+        return [AlertRule.model_validate_json(body) for (body,) in rows]
+
+    def save_rule(self, rule: AlertRule) -> None:
+        """Add or replace a rule."""
+        self._db.execute(UPSERT_RULE, (rule.id, rule.model_dump_json()))
+
+    def delete_rule(self, rule_id: str) -> None:
+        """Remove a rule; its events stay."""
+        self._db.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
+
+    def add_event(self, event: Event, snapshot: bytes) -> None:
+        """Store an event as not yet published, with its JPEG snapshot."""
+        self.snapshot_path(event.id).write_bytes(snapshot)
+        self._db.execute(
+            "INSERT INTO events (id, occurred_us, camera_id, label, plate,"
+            " body) VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                event.id,
+                _microseconds(event.occurred_at),
+                event.camera_id,
+                event.detection.label,
+                event.detection.plate,
+                event.model_dump_json(),
+            ),
+        )
+
+    def events(self, query: EventQuery) -> EventPage:
+        """Return one page of events, newest first."""
+        conditions, params = self._filters(query)
+        sql = "SELECT seq, occurred_us, body FROM events"
+        if conditions:
+            sql += " WHERE " + " AND ".join(conditions)
+        sql += " ORDER BY occurred_us DESC, seq DESC LIMIT ?"
+        rows = self._db.execute(sql, [*params, query.limit + 1]).fetchall()
+        page = rows[: query.limit]
+        next_cursor = None
+        if len(rows) > query.limit:
+            seq, occurred_us, _ = page[-1]
+            next_cursor = f"{occurred_us}.{seq}"
+        events = [Event.model_validate_json(body) for _, _, body in page]
+        return EventPage(events, next_cursor)
+
+    def has_event(self, event_id: str) -> bool:
+        """Tell whether an event is stored."""
+        row = self._db.execute(
+            "SELECT 1 FROM events WHERE id = ?", (event_id,)
+        ).fetchone()
+        return row is not None
+
+    def snapshot_path(self, event_id: str) -> Path:
+        """Return where an event's snapshot is kept."""
+        return self.snapshot_dir / f"{event_id}.jpg"
+
+    def unpublished(self) -> list[Event]:
+        """Return the events the broker has not acknowledged, oldest first."""
+        rows = self._db.execute(
+            "SELECT body FROM events WHERE published = 0 ORDER BY seq"
+        )
+        return [Event.model_validate_json(body) for (body,) in rows]
+
+    def mark_published(self, event_id: str) -> None:
+        """Record that the broker acknowledged an event."""
+        self._db.execute(
+            "UPDATE events SET published = 1 WHERE id = ?", (event_id,)
+        )
+
+    def purge(self, before: datetime) -> int:
+        """Delete events that occurred before a time, and their snapshots."""
+        rows = self._db.execute(
+            "DELETE FROM events WHERE occurred_us < ? RETURNING id",
+            (_microseconds(before),),
+        ).fetchall()
+        for (event_id,) in rows:
+            self.snapshot_path(event_id).unlink(missing_ok=True)
+        return len(rows)
+
+    @staticmethod
+    def _filters(query: EventQuery) -> tuple[list[str], list[object]]:
+        conditions: list[str] = []
+        params: list[object] = []
+        if query.camera_id is not None:
+            conditions.append("camera_id = ?")
+            params.append(query.camera_id)
+        if query.label is not None:
+            conditions.append("label = ?")
+            params.append(query.label)
+        if query.plate:
+            conditions.append("instr(plate, ?) > 0")
+            params.append(query.plate)
+        if query.cursor is not None:
+            occurred_us, seq = _parse_cursor(query.cursor)
+            conditions.append("(occurred_us, seq) < (?, ?)")
+            params += [occurred_us, seq]
+        return conditions, params
+
+    def _remove_orphan_snapshots(self) -> None:
+        # A crash between deleting a row and its file leaves the file behind.
+        for path in self.snapshot_dir.glob("*.jpg"):
+            if not self.has_event(path.stem):
+                log.info("Removing snapshot without event: %s", path.name)
+                path.unlink(missing_ok=True)
+
+
+def _parse_cursor(cursor: str) -> tuple[int, int]:
+    occurred_us, _, seq = cursor.partition(".")
+    try:
+        return int(occurred_us), int(seq)
+    except ValueError:
+        raise InvalidCursorError(cursor) from None

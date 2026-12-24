@@ -1,0 +1,221 @@
+# Deployment
+
+Watchdog runs as two containers: the app, which also serves the web pages, and a
+Mosquitto MQTT broker. Run every command here in the project folder.
+
+## Requirements
+
+- Docker with Compose 2.30 or later.
+- About 10 GB of disk space for the GPU image, or 2 GB for the CPU image.
+  Building takes more, and downloads several gigabytes the first time.
+- For the GPU image: an NVIDIA card with a current driver. On Linux, also the
+  [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+  Docker Desktop on Windows includes it.
+- A network connection from the Docker host to each camera's RTSP port, usually
+  554.
+
+After the images are built, Watchdog needs no internet connection.
+
+## Start and stop
+
+| Task | Command |
+| --- | --- |
+| Start on the CPU | `docker compose up --build -d` |
+| Start on the GPU | `docker compose -f compose.yaml -f compose.gpu.yaml up --build -d` |
+| Follow the log | `docker compose logs -f app` |
+| Stop, keeping all data | `docker compose down` |
+| **Delete all data** | `docker compose down --volumes` |
+
+The app and the broker start again when Docker does, unless you stopped them.
+
+### Make the GPU the default
+
+Copy `.env.example` to `.env` and uncomment these lines. Plain `docker compose`
+commands then include the GPU file.
+
+```dotenv
+COMPOSE_PATH_SEPARATOR=:
+COMPOSE_FILE=compose.yaml:compose.gpu.yaml
+```
+
+Without this, plain `docker compose up` replaces a running GPU app with the CPU
+version.
+
+### Demo cameras
+
+`--profile demo` adds two looping sample cameras and, if there are none yet,
+creates cameras and rules for them:
+
+```shell
+docker compose --profile demo up --build -d
+```
+
+The demo cameras do not restart with Docker; run the command again. To remove
+them, run `docker compose --profile demo down`, start without the profile, and
+delete the two cameras in the app.
+
+## Settings
+
+Put these in `.env`, then run `docker compose up -d`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WATCHDOG_BIND` | `127.0.0.1` | Address the app and the broker listen on |
+| `WATCHDOG_HTTP_PORT` | `8080` | Port of the web app |
+| `WATCHDOG_MQTT_HOST` | `mqtt` | Broker to publish to |
+| `WATCHDOG_MQTT_PORT` | `1883` | Broker port |
+| `WATCHDOG_MQTT_USERNAME` | none | Broker user |
+| `WATCHDOG_MQTT_PASSWORD` | none | Broker password |
+| `WATCHDOG_EVENT_RETENTION_DAYS` | `30` | Days to keep events and pictures |
+
+Cameras and rules are not in `.env`. They are stored in the database and changed
+in the app or through the [API](api.md).
+
+### Less common settings
+
+The app also reads the variables below, but `compose.yaml` does not pass them on
+from `.env`. Set them in a file named `compose.override.yaml`:
+
+```yaml
+services:
+  app:
+    environment:
+      WATCHDOG_VEHICLE_LABELS: '["car", "truck", "bus", "forklift"]'
+```
+
+Compose reads that file by itself only when you use neither `-f` nor
+`COMPOSE_FILE`. Otherwise add it to the list, as in
+`COMPOSE_FILE=compose.yaml:compose.gpu.yaml:compose.override.yaml`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
+| `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, as a JSON list |
+| `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
+| `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
+| `WATCHDOG_PLATE_OCR` | `cct-xs-v2-global-model` | Model that reads plates |
+
+The image contains only the default plate models. Another one is downloaded each
+time the container is recreated.
+
+A few more variables matter only when you run Watchdog
+[without Docker](development.md#run-the-back-end-without-docker).
+
+## Access from other devices
+
+**Watchdog has no login.** Anyone who can open the app can watch every camera
+and change every setting. That is why it listens only on its own machine.
+
+To reach it from elsewhere, keep `WATCHDOG_BIND` as it is and run a reverse
+proxy with authentication and HTTPS on the same machine. The proxy must:
+
+- pass WebSocket connections through, for `/ws/`;
+- keep the original `Host` header, because Watchdog refuses WebSockets whose
+  `Origin` does not match it;
+- protect every path, including `/api/` and `/ws/`.
+
+This is a [Caddy](https://caddyserver.com/) example. Caddy meets the first two
+points by default. Create the password hash with `caddy hash-password`.
+
+```caddyfile
+watchdog.example.com {
+    basic_auth {
+        martin <password hash>
+    }
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+A VPN to the machine's network does not help by itself while Watchdog listens
+only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.
+
+`WATCHDOG_BIND` also applies to the bundled broker, which accepts anonymous
+connections. If you set it to `0.0.0.0`, everyone on the network can use both.
+
+## Use your own broker
+
+Set `WATCHDOG_MQTT_HOST` and, if needed, the port, user name and password. The
+connection is not encrypted, so use a broker on a network you trust. The bundled
+broker keeps running but receives nothing.
+
+If the broker runs on the Docker host itself, use `host.docker.internal` as its
+name. That works in Docker Desktop, but not in plain Docker on Linux.
+
+To protect the bundled broker instead, change
+[`mosquitto.conf`](../deploy/mosquitto/mosquitto.conf) as described in
+[Mosquitto's documentation](https://mosquitto.org/documentation/authentication-methods/):
+set `allow_anonymous false`, add a `password_file`, and mount that file in
+`compose.yaml`. Then give Watchdog the user name and password in `.env`.
+
+## Data and backup
+
+| Where | What |
+| --- | --- |
+| Volume `watchdog_data` | Cameras, rules, events and event pictures |
+| Volume `watchdog_mqtt-data` | Messages the broker holds for its subscribers |
+| Folder `models` | Your own detection models |
+
+Back up the first one while the app is stopped, so that the database and the
+pictures match:
+
+```shell
+docker compose stop app
+docker run --rm -v watchdog_data:/data -v "${PWD}:/backup" alpine tar czf /backup/watchdog-data.tgz -C /data .
+docker compose start app
+```
+
+To restore, stop the app, unpack the archive into the volume, and start it:
+
+```shell
+docker compose stop app
+docker run --rm -v watchdog_data:/data -v "${PWD}:/backup" alpine sh -c "rm -rf /data/* && tar xzf /backup/watchdog-data.tgz -C /data"
+docker compose start app
+```
+
+**A backup contains camera passwords as plain text**, as does the volume. Store
+it accordingly, and do not commit it.
+
+## Update
+
+```shell
+git pull
+docker compose up --build -d
+```
+
+Include the GPU file as usual. Data stays in the volumes. Make a backup first:
+there are no automatic database migrations or downgrades.
+
+`docker system prune --all` deletes the images of a stopped Watchdog, and the
+next start has to build them again. Without `--volumes` it keeps volumes.
+
+## Capacity
+
+Every analysed frame of every camera goes through one shared copy of the model,
+so cameras compete for the same processor. If a camera asks for more frames than
+the hardware can deliver, its frame rate drops. The delay does not grow, because
+Watchdog always takes the newest picture.
+
+As a reference, two demo cameras with `yolo26n.pt` ran at 8 to 10 frames per
+second each on a GTX 1660 SUPER **while a game was using the same card**. The
+picture reached the browser about 150 ms after capture.
+
+To make room, in order of effect:
+
+1. Lower **Max frames per second**; 5 is enough for most alerts.
+2. Use the camera's lower-resolution stream. Every frame of the stream has to be
+   decoded on the CPU, also those that are not analysed.
+3. Run one model per camera, and prefer a small one.
+
+Each open live picture used 1.3 to 7.3 Mbit/s in the same test. Every viewer
+gets a separate copy, so four browsers use four times as much.
+
+## Security and privacy checklist
+
+- [ ] The app is reachable only through a proxy with a login, or only locally.
+- [ ] The broker needs a password if other machines can reach it.
+- [ ] Cameras have their own read-only account for Watchdog.
+- [ ] Every `.pt` file in `models` comes from a source you trust. Loading one can
+      run code hidden in it.
+- [ ] Retention is no longer than you need. Video of people and number plates is
+      personal data in many countries.
+- [ ] Backups are protected like the camera passwords they contain.
