@@ -118,7 +118,8 @@ HTTPS also lets phones keep their screen on while somebody watches.
 
 To reach it from elsewhere, keep `WATCHDOG_BIND` as it is and run a reverse
 proxy with HTTPS on the same machine. For the login, either connect Watchdog to
-an [OpenID Connect provider](authentication.md) or let the proxy ask for a
+an [OpenID Connect provider](authentication.md), which also tells viewers and
+administrators apart, or let the proxy ask for a
 password. The proxy must:
 
 - pass WebSocket connections through, for `/ws/`;
@@ -226,7 +227,8 @@ scrolled out of view, and hidden browser tabs, use nothing.
 ## Security and privacy checklist
 
 - [ ] The app is reachable only locally, or it has a login and HTTPS.
-- [ ] The login provider lets in only people who may see every camera.
+- [ ] The Users page lists only people who may see every camera, and few
+      administrators.
 - [ ] The broker needs a password if other machines can reach it.
 - [ ] Cameras have their own read-only account for Watchdog.
 - [ ] Every `.pt` file in `models` comes from a source you trust. Loading one can

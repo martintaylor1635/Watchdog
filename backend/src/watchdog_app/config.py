@@ -1,11 +1,19 @@
 """Application settings, read from `WATCHDOG_*` environment variables."""
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, Field, SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import (
+    AfterValidator,
+    BeforeValidator,
+    Field,
+    SecretStr,
+    model_validator,
+)
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+from watchdog_app.domain import Email, UserId
 
 
 def _origin(url: str) -> str:
@@ -16,6 +24,17 @@ def _origin(url: str) -> str:
     if parts.path not in {"", "/"} or parts.query or parts.fragment:
         raise ValueError("must not have a path")
     return url.rstrip("/")
+
+
+def _split_at_commas(text: object) -> object:
+    if not isinstance(text, str):
+        return text
+    return [item for part in text.split(",") if (item := part.strip())]
+
+
+type CommaSeparated[T] = Annotated[
+    frozenset[T], NoDecode, BeforeValidator(_split_at_commas)
+]
 
 
 class Settings(BaseSettings):
@@ -80,6 +99,21 @@ class OidcSettings(BaseSettings):
     client_id: str
     client_secret: SecretStr
     scopes: str = "openid profile email"
+    admin_emails: CommaSeparated[Email] = frozenset()
+    """People who are always administrators."""
+    admin_ids: CommaSeparated[UserId] = frozenset()
+    """The same, by the `sub` claim that the provider sends for them."""
+    trust_emails: bool = False
+    """Accept addresses that the provider does not say it has verified."""
     api_audience: str | None = None
     """Audience of the access tokens that programs may call the API with;
     when unset every access token is refused."""
+
+    @model_validator(mode="after")
+    def _require_an_administrator(self) -> Self:
+        if not self.admin_emails and not self.admin_ids:
+            raise ValueError(
+                "set WATCHDOG_OIDC_ADMIN_EMAILS or WATCHDOG_OIDC_ADMIN_IDS,"
+                " or nobody can give others access"
+            )
+        return self

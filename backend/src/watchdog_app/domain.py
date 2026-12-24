@@ -3,12 +3,19 @@
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 from pydantic.functional_validators import AfterValidator
 
 from watchdog_app.addresses import require_camera_address
+from watchdog_app.emails import require_email
 
 PLATE_LABEL = "license_plate"
 """Label of a plate that was read without a surrounding vehicle."""
@@ -19,6 +26,10 @@ Name = Annotated[
 ]
 Confidence = Annotated[float, Field(ge=0.0, le=1.0)]
 CameraUrl = Annotated[str, AfterValidator(require_camera_address)]
+Email = Annotated[str, AfterValidator(require_email)]
+UserId = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)
+]
 
 
 class Model(BaseModel):
@@ -120,6 +131,47 @@ class Event(Model):
     camera_id: str
     camera_name: str
     detection: Detection
+
+
+class Role(StrEnum):
+    """What someone may do."""
+
+    VIEWER = "viewer"
+    """Watch the cameras and look back at events."""
+    ADMIN = "admin"
+    """Everything, including giving others access."""
+
+
+class AccountChanges(Model):
+    """What can change about an account."""
+
+    role: Role
+
+
+class AccountInput(AccountChanges):
+    """Someone to give access, by their email or their ID, not both."""
+
+    role: Role = Role.VIEWER
+    email: Email | None = None
+    user_id: UserId | None = None
+    """The `sub` claim that the provider sends for them."""
+
+    @model_validator(mode="after")
+    def _require_one_identity(self) -> Self:
+        if (self.email is None) == (self.user_id is None):
+            raise ValueError("give either an email or a user_id")
+        return self
+
+
+class Account(AccountChanges):
+    """Someone who was given access."""
+
+    id: str
+    email: str | None
+    user_id: str | None
+    """None until the person who was added by email signs in."""
+    name: str | None = None
+    """None until the first login."""
 
 
 class ModelInfo(Model):

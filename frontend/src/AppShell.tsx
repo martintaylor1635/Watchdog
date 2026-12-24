@@ -1,21 +1,43 @@
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
 import GridViewIcon from '@mui/icons-material/GridView';
 import HistoryIcon from '@mui/icons-material/History';
+import PeopleOutlinedIcon from '@mui/icons-material/PeopleOutlined';
 import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import { NavLink, Outlet } from 'react-router';
 import { BrandMark } from './common/BrandMark';
 import { MqttIndicator } from './common/MqttIndicator';
+import { useSession } from './session/SessionProvider';
 import { SignedInUser } from './session/SignedInUser';
 import { LANDSCAPE_PHONE, surface, WITH_SIDE_NAV } from './theme';
 
-const sections = [
+const viewerSections = [
   { to: '/', label: 'Live', Icon: GridViewIcon, end: true },
   { to: '/events', label: 'Events', Icon: HistoryIcon, end: false },
+] as const;
+
+const adminSections = [
+  ...viewerSections,
   { to: '/rules', label: 'Rules', Icon: NotificationsNoneIcon, end: false },
   { to: '/cameras', label: 'Cameras', Icon: VideocamOutlinedIcon, end: true },
 ] as const;
+
+const usersSection = {
+  to: '/users',
+  label: 'Users',
+  Icon: PeopleOutlinedIcon,
+  end: false,
+} as const;
+
+type Section = (typeof adminSections)[number] | typeof usersSection;
+
+function useSections(): readonly Section[] {
+  const { role, login_url: loginUrl } = useSession();
+  if (role !== 'admin') return viewerSections;
+  // Without a login there is nobody to tell apart.
+  return loginUrl ? [...adminSections, usersSection] : adminSections;
+}
 
 const SIDE_NAV_WIDTH = '76px';
 const BOTTOM_NAV_HEIGHT = '58px';
@@ -55,6 +77,7 @@ export function AppShell() {
 }
 
 function Navigation() {
+  const sections = useSections();
   return (
     <Box
       sx={{
@@ -125,7 +148,7 @@ function Navigation() {
   );
 }
 
-function SectionLink({ to, label, Icon, end }: (typeof sections)[number]) {
+function SectionLink({ to, label, Icon, end }: Section) {
   return (
     <ButtonBase
       component={NavLink}

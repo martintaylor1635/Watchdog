@@ -28,9 +28,11 @@ from fake_provider import (
     running_provider,
 )
 from watchdog_app.auth import oidc
+from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.login import OidcAuthenticator
 from watchdog_app.auth.oidc import OidcProvider
 from watchdog_app.config import Settings
+from watchdog_app.storage import Storage
 
 PUBLIC_URL = "https://watchdog.example"
 
@@ -43,16 +45,23 @@ async def app_with_login(
 ) -> AsyncIterator[tuple[Harness, FakeProvider]]:
     """Run the application together with a provider."""
     async with running_provider() as provider:
+        storage = Storage(data_dir)
         authenticator = OidcAuthenticator(
             OidcProvider(
                 provider.issuer, CLIENT_ID, CLIENT_SECRET, "openid profile"
             ),
+            Accounts(storage, admin_emails=(), admin_ids=[SUBJECT]),
             PUBLIC_URL,
             lifetime,
             api_audience,
         )
-        async with running_app(data_dir, authenticator=authenticator) as app:
-            yield app, provider
+        try:
+            async with running_app(
+                data_dir, authenticator=authenticator
+            ) as app:
+                yield app, provider
+        finally:
+            storage.close()
 
 
 async def visit(
@@ -107,6 +116,7 @@ async def test_only_the_session_and_health_are_public(tmp_path: Path) -> None:
                 "/api/rules",
                 "/api/events",
                 "/api/events/any/snapshot",
+                "/api/users",
             )
         ]
         added = await app.fetch(
@@ -122,10 +132,11 @@ async def test_only_the_session_and_health_are_public(tmp_path: Path) -> None:
     assert health.code == 200
     assert json.loads(session.body) == {
         "user": None,
+        "role": None,
         "login_url": f"{PUBLIC_URL}/auth/login",
         "logout_url": "/auth/logout",
     }
-    assert [response.code for response in refused] == [401] * 7
+    assert [response.code for response in refused] == [401] * 8
     assert added.code == 401
     assert cameras == []
     assert messages == [None, None]

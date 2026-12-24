@@ -16,6 +16,7 @@ import { noFilter, type EventFilter } from './eventFilter';
 import { EventTimeline } from './EventTimeline';
 import { TimelineSkeleton } from './TimelineSkeleton';
 import { useEventFeed } from './useEventFeed';
+import { useIsAdmin } from '../session/SessionProvider';
 import { useHeldBackEvents } from './useHeldBackEvents';
 
 const PAGE_SIZE = 50;
@@ -138,6 +139,7 @@ interface NoEventsProps {
 }
 
 function NoEvents({ filtered, onClearFilters }: NoEventsProps) {
+  const isAdmin = useIsAdmin();
   if (filtered) {
     return (
       <EmptyState
@@ -158,9 +160,11 @@ function NoEvents({ filtered, onClearFilters }: NoEventsProps) {
       title="No events yet"
       description="An event is recorded when a detection matches an alert rule. They appear here as they happen."
       action={
-        <Button component={RouterLink} to="/rules" variant="contained">
-          Set up alert rules
-        </Button>
+        isAdmin && (
+          <Button component={RouterLink} to="/rules" variant="contained">
+            Set up alert rules
+          </Button>
+        )
       }
     />
   );

@@ -11,6 +11,7 @@ from watchdog_app.service import NotFoundError, WatchdogService
 log = logging.getLogger(__name__)
 
 SIGN_IN_REQUIRED = 4401
+NO_ACCESS = 4403
 CAMERA_GONE = 4404
 TOO_FAR_BEHIND = 1008
 MAX_UNSENT_UPDATES = 256
@@ -18,7 +19,7 @@ MAX_UNSENT_UPDATES = 256
 
 
 class SessionSocket(WebSocketHandler):
-    """Base for sockets that only serve people who are signed in."""
+    """Base for sockets that serve everyone who has a role."""
 
     def initialize(
         self, service: WatchdogService, authenticator: Authenticator
@@ -33,12 +34,15 @@ class SessionSocket(WebSocketHandler):
 
     def check_session(self) -> bool:
         """Tell whether to go on; close the socket otherwise."""
-        if self.session and self.session.active:
-            return True
         # Browsers hide why a handshake fails, so accept it and then close
         # with a code that the front-end can recognise.
-        self.close(SIGN_IN_REQUIRED, "Sign in first")
-        return False
+        if not self.session or not self.session.active:
+            self.close(SIGN_IN_REQUIRED, "Sign in first")
+            return False
+        if self.session.role is None:
+            self.close(NO_ACCESS, "No access")
+            return False
+        return True
 
     def on_message(self, message: str | bytes) -> None:
         """Ignore anything the client sends."""

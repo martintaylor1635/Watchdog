@@ -11,12 +11,13 @@ alerts. To install Watchdog, see [Deployment](deployment.md).
 - [Events](#events)
 - [Cameras](#cameras)
 - [Alert rules](#alert-rules)
+- [Users](#users)
 - [The MQTT indicator](#the-mqtt-indicator)
 - [Keyboard and touch](#keyboard-and-touch)
 
 ## Find your way around
 
-The app has four pages. On a phone or an upright tablet you switch between them
+The app has up to five pages. On a phone or an upright tablet you switch between them
 at the bottom of the screen, elsewhere on the left.
 
 | Page | What you do there |
@@ -25,6 +26,9 @@ at the bottom of the screen, elsewhere on the left.
 | Events | Look back at what raised an alert |
 | Rules | Decide what raises an alert |
 | Cameras | Add, change, switch off and delete cameras |
+| Users | Choose who has access, if your installation has a login |
+
+The last three are only for [administrators](#users).
 
 Everything works on phones, tablets and computers. The app has a light look only,
 whatever your device is set to.
@@ -41,6 +45,9 @@ If your installation has a login, choose **Sign in** and use the account of your
 organisation. You then return to the page you wanted. The **Sign out** button is
 at the bottom left, or at the top right on a phone. When your session ends, video
 stops and the login appears again.
+
+If the app says that you have no access yet, send the user ID it shows to an
+administrator. Choose **Check again** once they have added you.
 
 ## Start with one camera and one rule
 
@@ -267,6 +274,28 @@ If it is still in view when the cooldown ends, it alerts then.
 Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 [Detection and alerts](detection-and-alerts.md) explains how to tune this.
+
+## Users
+
+![The users who have access](images/users.webp)
+
+This page exists only if your installation has a [login](authentication.md), and
+only administrators see it. Choose **Add user**, enter the email address of the
+person's account at your login provider, and choose a role:
+
+| Role | What they can do |
+| --- | --- |
+| Viewer | Watch every camera, and look back at events |
+| Administrator | Everything, also change cameras, rules and users |
+
+<img src="images/users-phone.webp" alt="Users on a phone" width="240">
+
+Watchdog sends no invitation; tell them to sign in. If their address is not
+accepted, add them by the user ID that the app shows them.
+
+You can change the role or delete the user at any time. Both apply at once, also
+where they are signed in now. The administrators under the list come from the
+server's settings and cannot be changed here.
 
 ## The MQTT indicator
 

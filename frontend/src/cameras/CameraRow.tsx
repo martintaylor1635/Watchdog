@@ -111,7 +111,7 @@ function CameraFacts({ camera }: { camera: CameraView }) {
         noWrap
         sx={{ fontFamily: FONT_MONO, lineHeight: { md: '1.40625rem' } }}
       >
-        {shortAddress(camera.url)}
+        {shortAddress(camera.url ?? '')}
       </Typography>
     </Box>
   );

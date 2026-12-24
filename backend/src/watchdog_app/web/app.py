@@ -9,6 +9,8 @@ from watchdog_app.auth.authenticator import Authenticator, Route
 from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import WatchdogService
 from watchdog_app.web.api import (
+    AccountHandler,
+    AccountsHandler,
     CameraHandler,
     CamerasHandler,
     CaptureDevicesHandler,
@@ -62,6 +64,13 @@ def make_app(
         (r"/ws/updates", UpdatesSocket, sockets),
         *authenticator.routes(),
     ]
+    if authenticator.accounts is not None:
+        managing = {**api, "accounts": authenticator.accounts}
+        # Before the route that answers every other path of the API.
+        routes[:0] = [
+            (r"/api/users", AccountsHandler, managing),
+            (r"/api/users/([^/]+)", AccountHandler, managing),
+        ]
     if static_dir is not None:
         routes.append((r"/(.*)", FrontendHandler, {"path": str(static_dir)}))
     return Application(

@@ -4,6 +4,7 @@ import type { RefObject } from 'react';
 import { Link as RouterLink } from 'react-router';
 import type { CameraStatus } from '../../api/types';
 import { fullscreenStyle } from '../../common/useFullscreen';
+import { useIsAdmin } from '../../session/SessionProvider';
 import { LANDSCAPE_PHONE, surface, WITH_SIDE_NAV } from '../../theme';
 import { StreamCanvas, StreamNotice } from '../StreamPicture';
 import type { StreamView } from '../useFrameStream';
@@ -152,6 +153,8 @@ function cursorFor(zoomed: boolean, controlsVisible: boolean): string {
 }
 
 function CamerasPageLink() {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) return null;
   return (
     <Button
       component={RouterLink}
