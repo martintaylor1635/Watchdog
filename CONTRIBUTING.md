@@ -109,7 +109,8 @@ reader of that page.
 3. Do not mix refactoring with a change in behaviour in one commit.
 4. Run the checks.
 5. Open a pull request that says what changes for users, why, and how you tested
-   it. Add before and after pictures if it changes the web app.
+   it. Add before and after pictures if it changes the web app, and retake
+   the [pictures in the documentation](docs/development.md#pictures-in-the-documentation).
 
 Never commit camera addresses, passwords, `.env` files, model files, or footage of
 real people.

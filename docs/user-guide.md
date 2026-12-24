@@ -3,7 +3,39 @@
 This guide covers the web app: adding cameras, watching them, and setting up
 alerts. To install Watchdog, see [Deployment](deployment.md).
 
+- [Find your way around](#find-your-way-around)
+- [Sign in](#sign-in)
+- [Start with one camera and one rule](#start-with-one-camera-and-one-rule)
+- [Live view](#live-view)
+- [Single camera](#single-camera)
+- [Events](#events)
+- [Cameras](#cameras)
+- [Alert rules](#alert-rules)
+- [The MQTT indicator](#the-mqtt-indicator)
+- [Keyboard and touch](#keyboard-and-touch)
+
+## Find your way around
+
+The app has four pages. On a phone or an upright tablet you switch between them
+at the bottom of the screen, elsewhere on the left.
+
+| Page | What you do there |
+| --- | --- |
+| Live | Watch all cameras, and open one of them large |
+| Events | Look back at what raised an alert |
+| Rules | Decide what raises an alert |
+| Cameras | Add, change, switch off and delete cameras |
+
+Everything works on phones, tablets and computers. The app has a light look only,
+whatever your device is set to.
+
+| Sign in | First start |
+| --- | --- |
+| <img src="images/sign-in-phone.webp" alt="The sign-in page on a phone" width="240"> | <img src="images/start-phone.webp" alt="The app on a phone before the first camera is added" width="240"> |
+
 ## Sign in
+
+![The sign-in page](images/sign-in.webp)
 
 If your installation has a login, choose **Sign in** and use the account of your
 organisation. You then return to the page you wanted. The **Sign out** button is
@@ -12,12 +44,14 @@ stops and the login appears again.
 
 ## Start with one camera and one rule
 
+![The live view before the first camera is added](images/start.webp)
+
 1. Open the app and choose **Add camera**.
 2. Give it a name and its RTSP URL, such as
    `rtsp://user:password@192.168.1.20:554/stream1`. The path after the port
    depends on the make of camera; its manual or web page shows it.
 3. Save. The camera shows **Connecting**, then **Online**.
-4. Open **Rules**, choose **New rule**, name it, and add the label `person`.
+4. Open **Rules**, choose **New rule** (**New** on a phone after the first one), name it, and add the label `person`.
 
 Walk in front of the camera. The event appears under **Events** and is sent to
 the MQTT broker.
@@ -28,7 +62,7 @@ write it in percent-encoded form in the URL. For example, `p@ss` becomes
 
 ## Live view
 
-![Live view with two cameras](images/live.png)
+![Live view with four cameras](images/live.webp)
 
 Every enabled camera has a tile with its name and frame rate. The dot is green
 while its picture is live. If a camera is not online, the top of the page says
@@ -40,21 +74,39 @@ hides all of this. Your browser remembers the choice, so a wall monitor keeps it
 after a reload.
 
 On a computer or tablet, the tiles are sized so that all cameras fit in the
-window, unless that would make them too small. On a phone the pictures fill the
-width; **Two cameras per row** gives an overview. **Full screen** shows nothing
-but the cameras. Leave it with the button in the corner or the Escape key.
+window, unless that would make them too small.
+
+<img src="images/live-tablet.webp" alt="The live view on an upright tablet" width="400">
+
+**Full screen** shows nothing but the cameras, for example on a wall monitor.
+Leave it with the button in the corner or the Escape key.
+
+![The live view in full screen](images/live-full-screen.webp)
+
+On a phone the pictures fill the width. **Two cameras per row** gives an overview,
+and your browser remembers that choice too.
+
+| One per row | Two per row |
+| --- | --- |
+| <img src="images/live-phone.webp" alt="One camera per row" width="240"> | <img src="images/live-two-per-row-phone.webp" alt="Two cameras per row" width="240"> |
+
+### When a camera is not live
+
+![A live view in which one camera has an error and one is connecting](images/live-states.webp)
 
 | State | Meaning |
 | --- | --- |
 | Connecting | Watchdog is loading the models or waiting for the first picture |
 | Online | Pictures are arriving |
 | Error | The tile says what is wrong; Watchdog keeps retrying lost connections |
-| Disabled | The camera is switched off in its settings |
+| Disabled | The camera is switched off, so the live view leaves it out |
 
 If pictures stop arriving, the last one turns grey and shows how old it is, so
 a frozen picture never looks live. To save data and battery, video pauses while
 the browser tab is hidden or a tile is scrolled out of view, and resumes when you
 return. Detection and alerts continue meanwhile.
+
+### Saving data, and keeping the screen on
 
 The screen of your phone or tablet stays on while you watch. Browsers allow this
 only over HTTPS, or on the machine that runs Watchdog.
@@ -63,20 +115,36 @@ A camera that somebody else adds appears after you reload the page.
 
 ## Single camera
 
-![A camera with a number plate and its recent events](images/camera.png)
+![A camera with a number plate and its recent events](images/camera.webp)
 
-The strip of names switches to another camera. So do the arrow keys and, on a
+The strip of names switches to another camera; a coloured dot marks one that is
+not online. So do the arrow keys and, on a
 touch screen, a swipe across the picture. On a phone the picture stays in view
-while you scroll; turn the phone sideways to give it the whole height.
+while you scroll.
 
-<img src="images/phone.png" alt="The same camera on a phone" width="300">
+| Picture and details | Zoomed in | Something is wrong |
+| --- | --- | --- |
+| <img src="images/camera-phone.webp" alt="A camera on a phone" width="240"> | <img src="images/camera-zoomed-phone.webp" alt="The picture zoomed to the number plate" width="240"> | <img src="images/camera-error-phone.webp" alt="A camera that cannot be reached" width="240"> |
+
+Turn the phone sideways to give the picture the whole height. Scroll down for the
+details.
+
+![A camera on a phone held sideways](images/camera-sideways-phone.webp)
+
+### Zoom
 
 To look closer, pinch or double-tap the picture, or hold Ctrl and turn the mouse
-wheel. Drag to move around; the button that shows the magnification resets it.
+wheel. In full screen the wheel is enough. Drag to move around; the button that shows the magnification resets it.
+
+### Full screen
+
+![One camera in full screen](images/camera-full-screen.webp)
 
 **Full screen**, or the `f` key, leaves only the picture. The controls fade after
 a few seconds; tap or move the mouse to bring them back. On an iPhone the browser
 does not allow real full screen, so the picture fills the page instead.
+
+### In view now and recent events
 
 **In view now** lists each object with its confidence and track number. An
 object keeps its number while Watchdog can follow it. **Recent events** shows
@@ -84,28 +152,59 @@ the latest ten events from this camera.
 
 ## Events
 
-![Event list](images/events.png)
+![Events grouped by day](images/events.webp)
 
 An event is recorded when a detection matches a rule. Events are grouped by day,
 newest first, and new ones appear by themselves. If you have scrolled down, they
 wait behind a button at the top so that the list does not move.
 
+### Look at one event
+
+![An event with its picture, plate, time and rule](images/event.webp)
+
 Select an event for its picture with the object marked. Go to the next one with
 **Newer** and **Older**, the arrow keys, or a swipe. A button there opens the live
 picture of the camera.
 
+| The list | One event |
+| --- | --- |
+| <img src="images/events-phone.webp" alt="Events on a phone" width="240"> | <img src="images/event-phone.webp" alt="One event on a phone" width="240"> |
+
+### Filter
+
+![Events of one camera with a part of a plate](images/events-filtered.webp)
+
 You can filter by camera, label, and part of a number plate. The filter is part
 of the page address, so you can bookmark it. Plate filters ignore case, spaces
-and hyphens.
+and hyphens. The cross in a filter clears it.
+
+### How long events are kept
 
 Events and their pictures are deleted after 30 days, unless the
 [retention setting](deployment.md#settings) says otherwise. Deleting a camera or
 a rule keeps its events.
 
-## Camera settings
+## Cameras
+
+![The list of cameras](images/cameras.webp)
 
 The switch in the list turns a camera on or off. On a phone, the menu next to it
-has **Edit** and **Delete**. Closing a form with unsaved changes asks first.
+has **Edit** and **Delete**.
+
+| The list | Edit or delete | Add a camera |
+| --- | --- | --- |
+| <img src="images/cameras-phone.webp" alt="The cameras on a phone" width="240"> | <img src="images/camera-menu-phone.webp" alt="The menu of a camera" width="240"> | <img src="images/camera-form-phone.webp" alt="The form for a new camera on a phone" width="240"> |
+
+Deleting asks first. Events that the camera recorded are kept.
+
+![The question before a camera is deleted](images/camera-delete.webp)
+
+### Camera settings
+
+![The settings of a camera](images/camera-form.webp)
+
+Closing a form with unsaved changes asks first. On a phone, the Back gesture does
+not ask, and the changes are lost.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -125,10 +224,18 @@ Saving a change restarts that camera, which interrupts it for a few seconds.
 
 ## Alert rules
 
-![Alert rules](images/rules.png)
+![Alert rules](images/rules.webp)
 
 Each rule is described in a sentence, and the switch next to it turns it on or
-off. A detection must meet every condition in a rule.
+off.
+
+<img src="images/rules-phone.webp" alt="Alert rules on a phone" width="240">
+
+### Rule settings
+
+![The settings of a rule](images/rule-form.webp)
+
+A detection must meet every condition in a rule.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -165,6 +272,19 @@ Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 The cloud at the bottom left, or at the top right on a phone, shows whether
 alerts reach the broker. **MQTT down** means that alerts are being stored and
-will be sent when the broker returns.
-**Offline** means that your browser has lost contact with Watchdog itself. On a
-phone only the icon is shown.
+will be sent when the broker returns. **Offline** means that your browser has lost
+contact with Watchdog itself. A phone shows only the icon: a crossed-out cloud, as
+in [Two per row](#live-view), or a broken link.
+
+## Keyboard and touch
+
+| Where | Keys and mouse | Touch | Effect |
+| --- | --- | --- | --- |
+| Single camera | Left and right arrow | Swipe | Previous or next camera |
+| Single camera | `f` | **Full screen** button | Full screen on and off |
+| Single camera | Ctrl and wheel; in full screen, the wheel | Pinch | Zoom |
+| Single camera | Double-click | Double tap | Zoom in, or back out |
+| Single camera, zoomed | Drag | Drag | Move around the picture |
+| Full screen | Escape | Button in the corner | Leave full screen |
+| An event | Left and right arrow | Swipe | Newer or older event |
+| An event | Escape | Back | Close it |

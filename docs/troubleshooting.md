@@ -51,8 +51,9 @@ after 10 seconds.
 
 ### The frame rate is lower than the setting
 
-The hardware is at its limit, or the camera sends fewer frames. The single camera
-page shows the time needed for each detection. See
+The hardware is at its limit, or the camera sends fewer frames. The page of a
+single camera shows both figures next to **In view now**: the frame rate and the
+time needed for each detection. See
 [Capacity](deployment.md#capacity).
 
 ## GPU
@@ -80,10 +81,12 @@ also runs on the CPU.
 
 Check in this order:
 
-1. Does the live view show a box around the object? If not, look at the camera's
+1. Does the live view show a box around the object? If there are no boxes at all,
+   switch on **Detection boxes** at the top. If only this one is missing, look at the camera's
    labels and minimum confidence.
 2. Is the rule enabled, and does it include this camera and exactly this label?
-3. Is the confidence in the live view above the rule's minimum?
+3. Is the confidence above the rule's minimum? Open the camera and look under
+   **In view now**; small tiles leave it out.
 4. Has the object already alerted, or is the cooldown running? See
    [When a rule fires](detection-and-alerts.md#when-a-rule-fires).
 
@@ -136,6 +139,28 @@ register `<WATCHDOG_PUBLIC_URL>/auth/callback` there exactly.
 The WebSockets fail. This usually happens behind a proxy that does not pass them
 on or changes the `Host` header. In the browser's developer tools, status 403 for
 `/ws/updates` points to the `Host` header.
+
+### A picture is grey and says "No picture for … s"
+
+The last picture is old, and Watchdog shows it so that you do not mistake it for
+a live one. Either the camera or your connection to Watchdog is slow or
+interrupted. It becomes live again by itself.
+
+### Tiles say "Waiting for picture…" while scrolling
+
+This is intended for a moment. Tiles out of view do not stream, which saves data,
+and start again when they come into view.
+
+### Full screen on an iPhone still shows the browser
+
+Safari on iPhones allows real full screen only for video files. Watchdog fills
+the page instead.
+
+### The phone's screen turns off while watching
+
+Browsers let a page keep the screen on only over HTTPS. See
+[Access from other devices](deployment.md#access-from-other-devices). A phone in
+battery saver mode may refuse it as well.
 
 ### The port is already in use
 
