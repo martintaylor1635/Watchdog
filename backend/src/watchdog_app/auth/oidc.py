@@ -1,8 +1,10 @@
 """Talks to an OpenID Connect provider and checks the tokens it issues."""
 
+import asyncio
 import base64
 import hashlib
 import json
+import logging
 import time
 from dataclasses import dataclass
 from typing import Any
@@ -12,6 +14,8 @@ import jwt
 from tornado.httpclient import AsyncHTTPClient, HTTPClientError
 
 from watchdog_app.auth.authenticator import User
+
+log = logging.getLogger(__name__)
 
 ALGORITHMS = frozenset(
     {
@@ -59,6 +63,7 @@ class OidcProvider:
         self._metadata: dict[str, Any] | None = None
         self._keys: list[dict[str, Any]] = []
         self._keys_loaded_at: float | None = None
+        self._loading_keys = asyncio.Lock()
 
     async def authorization_url(
         self, redirect_uri: str, state: str, nonce: str, verifier: str
@@ -111,6 +116,11 @@ class OidcProvider:
     ) -> tuple[User, float]:
         """Check a JWT access token; return its user and expiry time."""
         claims = await self._claims(token, audience)
+        # Every login asks for a nonce, so its ID token has one. That
+        # token shows up in the sign-out address and must not open the
+        # API, even if the provider uses one audience for both kinds.
+        if "nonce" in claims:
+            raise OidcError("This is an ID token, not an access token.")
         return _user(claims), float(claims["exp"])
 
     async def logout_url(self, id_token: str, return_to: str) -> str | None:
@@ -174,9 +184,15 @@ class OidcProvider:
         endpoint = (await self._load_metadata()).get("userinfo_endpoint")
         if not endpoint or not access_token:
             return {}
-        return await _fetch_json(
-            endpoint, headers={"Authorization": f"Bearer {access_token}"}
-        )
+        try:
+            return await _fetch_json(
+                endpoint, headers={"Authorization": f"Bearer {access_token}"}
+            )
+        except OidcError as error:
+            # The ID token says who signed in; only the name may be missing.
+            # WSO2 does this when one account signs in twice at once.
+            log.warning("Signing in without a profile: %s", error)
+            return {}
 
     async def _claims(self, token: str, audience: str) -> dict[str, Any]:
         """Return a token's claims after checking all that vouches for them."""
@@ -201,14 +217,21 @@ class OidcProvider:
 
     async def _key(self, key_id: str | None) -> dict[str, Any]:
         key = self._known_key(key_id)
-        if key is None and self._may_refresh_keys():
-            self._keys_loaded_at = time.monotonic()
-            key_set = await _fetch_json(await self._endpoint("jwks_uri"))
-            self._keys = key_set.get("keys", [])
-            key = self._known_key(key_id)
+        if key is None:
+            # Requests that need the same download wait for its result.
+            async with self._loading_keys:
+                key = self._known_key(key_id)
+                if key is None and self._may_refresh_keys():
+                    await self._load_keys()
+                    key = self._known_key(key_id)
         if key is None:
             raise OidcError("The token is signed with an unknown key.")
         return key
+
+    async def _load_keys(self) -> None:
+        self._keys_loaded_at = time.monotonic()
+        key_set = await _fetch_json(await self._endpoint("jwks_uri"))
+        self._keys = key_set.get("keys", [])
 
     def _known_key(self, key_id: str | None) -> dict[str, Any] | None:
         for key in self._keys:

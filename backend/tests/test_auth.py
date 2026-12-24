@@ -287,6 +287,17 @@ async def test_a_profile_of_another_user_is_refused(tmp_path: Path) -> None:
         await assert_refused(app, await sign_in(app, provider))
 
 
+@async_test
+async def test_a_login_works_without_a_profile(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.profile = None
+        provider.change_claims = lambda claims: claims.update(email="a@b.c")
+        cookies = cookies_of(await sign_in(app, provider))
+        user = await session_user(app, cookies)
+
+    assert user == {"id": SUBJECT, "name": "a@b.c"}
+
+
 async def assert_refused(app: Harness, landed: HTTPResponse) -> None:
     assert landed.headers["Location"] == f"{PUBLIC_URL}/?sign_in=failed"
     assert await session_user(app, cookies_of(landed)) is None
@@ -357,6 +368,65 @@ async def test_access_tokens_are_refused_by_default(tmp_path: Path) -> None:
         )
 
     assert response.code == 401
+
+
+@async_test
+async def test_an_id_token_is_not_an_access_token(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path, api_audience=CLIENT_ID) as (
+        app,
+        provider,
+    ):
+        cookies = cookies_of(await sign_in(app, provider))
+        left = await visit(app, "/auth/logout", cookies, "POST")
+        query = parse_qs(urlsplit(left.headers["Location"]).query)
+        codes = [
+            (
+                await app.fetch(
+                    "/api/cameras",
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+            ).code
+            for token in (
+                query["id_token_hint"][0],
+                provider.signed(provider.claims()),
+            )
+        ]
+
+    assert codes == [401, 200]
+
+
+@async_test
+async def test_refused_tokens_cannot_forge_log_lines(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    headers: list[Claims] = [
+        {"alg": "x\nforged"},
+        {"alg": "RS256", "crit": ["x\nforged"], "x\nforged": 1},
+    ]
+    async with app_with_login(tmp_path, api_audience="api") as (app, _):
+        for header in headers:
+            encoded = jwt.utils.base64url_encode(json.dumps(header).encode())
+            token = f"{encoded.decode()}.e30.e30"
+            response = await app.fetch(
+                "/api/cameras", headers={"Authorization": f"Bearer {token}"}
+            )
+            assert response.code == 401
+
+    refusals = [text for text in caplog.messages if "forged" in text]
+    assert len(refusals) == len(headers)
+    assert not any("\n" in text for text in refusals)
+
+
+@async_test
+async def test_people_can_sign_in_at_the_same_time(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        landed = await asyncio.gather(
+            *(sign_in(app, provider) for _ in range(5))
+        )
+
+    assert {response.headers["Location"] for response in landed} == {
+        f"{PUBLIC_URL}/"
+    }
 
 
 def test_new_signing_keys_are_picked_up(

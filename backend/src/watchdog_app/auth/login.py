@@ -109,7 +109,8 @@ class OidcAuthenticator:
                 token, audience
             )
         except OidcError as error:
-            log.warning("Refused an access token: %s", error)
+            # The error can quote the token, which anyone can send.
+            log.warning("Refused an access token: %r", str(error))
             return None
         return Session(user, datetime.fromtimestamp(expiry, UTC))
 
