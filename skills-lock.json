@@ -1,5 +1,12 @@
 {
   "skills": {
+    "clean-python": {
+      "commit": "ee98651d05bb8a54000fabb27c8760bca766f34b",
+      "computedHash": "59fd294657227bc34899052b85680c768e48d7a82c6bf7ad78d66f7b7b3f14a0",
+      "skillPath": "skills/clean-python/SKILL.md",
+      "source": "gosukiwi/clean-code-skills",
+      "sourceType": "github"
+    },
     "security-audit": {
       "commit": "ff8913ca900023b4b50b7d0db54fb9c321d7d29f",
       "computedHash": "df23e2827245d1e3128c698319ab88fbda0837053ba5d91ef08df8e4bb3211f7",
