@@ -127,14 +127,14 @@ class OidcAuthenticator:
         self, token: str, audience: str
     ) -> Session | None:
         try:
-            user, expiry = await self.provider.access_token_user(
+            user, expires_at = await self.provider.access_token_user(
                 token, audience
             )
         except OidcError as error:
             # The error can quote the token, which anyone can send.
             log.warning("Refused an access token: %r", str(error))
             return None
-        return Session(user, datetime.fromtimestamp(expiry, UTC))
+        return Session(user, expires_at)
 
 
 class OidcHandler(RequestHandler):

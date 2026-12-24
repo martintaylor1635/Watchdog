@@ -33,7 +33,7 @@ class FakeProvider:
         self.issuer = f"http://127.0.0.1:{port}"
         self.key = new_key()
         self.key_id = "first"
-        self.published = self.jwk()
+        self.published: Claims | None = self.jwk()
         self.profile: Claims | None = {
             "sub": SUBJECT,
             "name": "Ada Lovelace",

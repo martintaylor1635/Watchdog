@@ -8,6 +8,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote_plus, urlencode
 
@@ -108,7 +109,7 @@ class OidcProvider:
 
     async def access_token_user(
         self, token: str, audience: str
-    ) -> tuple[User, float]:
+    ) -> tuple[User, datetime]:
         """Check a JWT access token; return its user and expiry time."""
         claims = await self._claims(token, audience)
         # Every login asks for a nonce, so its ID token has one. That
@@ -116,7 +117,11 @@ class OidcProvider:
         # API, even if the provider uses one audience for both kinds.
         if "nonce" in claims:
             raise OidcError("This is an ID token, not an access token.")
-        return _user(claims), float(claims["exp"])
+        try:
+            expires_at = datetime.fromtimestamp(float(claims["exp"]), UTC)
+        except (OSError, OverflowError, ValueError) as error:
+            raise OidcError(f"The expiry is not a date: {error}") from error
+        return _user(claims), expires_at
 
     async def logout_url(self, id_token: str, return_to: str) -> str | None:
         """Return where to end the provider's session, if it offers that."""
@@ -205,7 +210,8 @@ class OidcProvider:
         try:
             header = jwt.get_unverified_header(token)
             algorithm = header.get("alg")
-            if algorithm not in ALGORITHMS:
+            # Whoever made the token chose the header, so it can be any JSON.
+            if not isinstance(algorithm, str) or algorithm not in ALGORITHMS:
                 raise OidcError(f"Tokens signed with {algorithm} are refused.")
             jwk = await self._signing_keys.find(header.get("kid"))
             key = jwt.PyJWK(jwk, algorithm)
@@ -224,7 +230,11 @@ class OidcProvider:
 
     async def _download_keys(self) -> list[dict[str, Any]]:
         key_set = await _fetch_json(await self._endpoint("jwks_uri"))
-        keys: list[dict[str, Any]] = key_set.get("keys", [])
+        keys = key_set.get("keys")
+        if not isinstance(keys, list) or not all(
+            isinstance(key, dict) for key in keys
+        ):
+            raise OidcError("The provider sent no list of signing keys.")
         return keys
 
 

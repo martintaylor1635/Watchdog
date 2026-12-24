@@ -346,16 +346,25 @@ async def test_access_tokens_need_the_configured_audience(
         expired = provider.signed(
             provider.claims(aud="api", exp=int(time.time()) - 120)
         )
+        endless = provider.signed(provider.claims(aud="api", exp=10**15))
+        header = jwt.utils.base64url_encode(b'{"alg": ["RS256"]}').decode()
         codes = [
             await status(token)
-            for token in (good, wrong_audience, expired, "nonsense")
+            for token in (
+                good,
+                wrong_audience,
+                expired,
+                endless,
+                f"{header}.e30.e30",
+                "nonsense",
+            )
         ]
         socket = await app.connect(
             "/ws/updates", {"Authorization": f"Bearer {good}"}
         )
         update = await socket.read_message()
 
-    assert codes == [200, 401, 401, 401]
+    assert codes == [200, 401, 401, 401, 401, 401]
     assert update is not None
 
 
@@ -439,6 +448,23 @@ def test_new_signing_keys_are_picked_up(
         async with app_with_login(tmp_path) as (app, provider):
             await sign_in(app, provider)
             provider.key, provider.key_id = new_key(), "second"
+            provider.published = provider.jwk()
+            cookies = cookies_of(await sign_in(app, provider))
+            assert await session_user(app, cookies) is not None
+
+    check()
+
+
+def test_unusable_signing_keys_do_not_stick(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0)
+
+    @async_test
+    async def check() -> None:
+        async with app_with_login(tmp_path) as (app, provider):
+            provider.published = None
+            await assert_refused(app, await sign_in(app, provider))
             provider.published = provider.jwk()
             cookies = cookies_of(await sign_in(app, provider))
             assert await session_user(app, cookies) is not None
