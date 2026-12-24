@@ -1,82 +1,159 @@
-import EventNoteOutlinedIcon from '@mui/icons-material/EventNoteOutlined';
-import GridViewIcon from '@mui/icons-material/GridView';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNone';
-import VideoSettingsIcon from '@mui/icons-material/VideoSettings';
-import AppBar from '@mui/material/AppBar';
+import GridViewIcon from '@mui/icons-material/GridView';
+import HistoryIcon from '@mui/icons-material/History';
+import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
-import Toolbar from '@mui/material/Toolbar';
-import Typography from '@mui/material/Typography';
+import ButtonBase from '@mui/material/ButtonBase';
 import { NavLink, Outlet } from 'react-router';
+import { BrandMark } from './common/BrandMark';
 import { MqttIndicator } from './common/MqttIndicator';
 import { SignedInUser } from './session/SignedInUser';
+import { LANDSCAPE_PHONE, surface, WITH_SIDE_NAV } from './theme';
 
 const sections = [
   { to: '/', label: 'Live', Icon: GridViewIcon, end: true },
-  { to: '/events', label: 'Events', Icon: EventNoteOutlinedIcon, end: false },
+  { to: '/events', label: 'Events', Icon: HistoryIcon, end: false },
   { to: '/rules', label: 'Rules', Icon: NotificationsNoneIcon, end: false },
-  { to: '/cameras', label: 'Cameras', Icon: VideoSettingsIcon, end: true },
+  { to: '/cameras', label: 'Cameras', Icon: VideocamOutlinedIcon, end: true },
 ] as const;
 
+const SIDE_NAV_WIDTH = '76px';
+const BOTTOM_NAV_HEIGHT = '58px';
+
+/**
+ * Navigation along the bottom on phones, where thumbs reach it, and on the left
+ * elsewhere, where pictures need the height more than the width. The CSS
+ * variables tell pages how much of the window it takes.
+ */
 export function AppShell() {
   return (
-    <>
-      <AppBar position="sticky" color="default" elevation={0}>
-        <Toolbar variant="dense" sx={{ gap: 0.5 }}>
-          <Typography
-            variant="subtitle1"
-            component="span"
-            sx={{
-              fontWeight: 700,
-              mr: 1.5,
-              display: { xs: 'none', sm: 'block' },
-            }}
-          >
-            Watchdog
-          </Typography>
-          <Box
-            component="nav"
-            aria-label="Main"
-            sx={{ display: 'flex', gap: 0.5 }}
-          >
-            {sections.map(({ to, label, Icon, end }) => (
-              <Button
-                key={to}
-                component={NavLink}
-                to={to}
-                end={end}
-                color="inherit"
-                size="small"
-                startIcon={<Icon />}
-                sx={{
-                  color: 'text.secondary',
-                  '&.active': {
-                    color: 'text.primary',
-                    bgcolor: 'action.selected',
-                  },
-                  minWidth: 0,
-                  px: { xs: 1, sm: 1.25 },
-                  // Phones have no room for icons next to four labels.
-                  '& .MuiButton-startIcon': {
-                    display: { xs: 'none', sm: 'inherit' },
-                  },
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </Box>
-          <Box sx={{ flex: 1 }} />
-          <MqttIndicator />
-          <SignedInUser />
-        </Toolbar>
-      </AppBar>
+    <Box
+      sx={{
+        '--side-nav': '0px',
+        '--bottom-nav': `calc(${BOTTOM_NAV_HEIGHT} + env(safe-area-inset-bottom))`,
+        [WITH_SIDE_NAV]: {
+          '--side-nav': `calc(${SIDE_NAV_WIDTH} + env(safe-area-inset-left))`,
+          '--bottom-nav': '0px',
+        },
+        pl: 'var(--side-nav)',
+        pb: 'var(--bottom-nav)',
+      }}
+    >
+      <Navigation />
       <Box
         component="main"
-        sx={{ p: { xs: 1.5, sm: 2 }, maxWidth: 2400, mx: 'auto' }}
+        sx={{
+          px: 'var(--page-gutter)',
+          pb: 'var(--page-gutter)',
+          '--page-gutter': { xs: '16px', md: '24px' },
+        }}
       >
         <Outlet />
       </Box>
-    </>
+    </Box>
+  );
+}
+
+function Navigation() {
+  return (
+    <Box
+      sx={{
+        position: 'fixed',
+        zIndex: 'appBar',
+        inset: 'auto 0 0 0',
+        height: 'var(--bottom-nav)',
+        pb: 'env(safe-area-inset-bottom)',
+        display: 'flex',
+        bgcolor: surface.card,
+        borderTop: 1,
+        borderColor: 'divider',
+        [WITH_SIDE_NAV]: {
+          inset: '0 auto 0 0',
+          width: 'var(--side-nav)',
+          height: 'auto',
+          pl: 'env(safe-area-inset-left)',
+          pb: 1.5,
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 1,
+          borderTop: 0,
+          borderRight: 1,
+          borderColor: 'divider',
+          overflowY: 'auto',
+        },
+      }}
+    >
+      <Box
+        sx={{
+          display: 'none',
+          placeItems: 'center',
+          height: 72,
+          flexShrink: 0,
+          [WITH_SIDE_NAV]: { display: 'grid' },
+          [LANDSCAPE_PHONE]: { display: 'none' },
+        }}
+      >
+        <BrandMark titleAccess="Watchdog" sx={{ fontSize: 28 }} />
+      </Box>
+      <Box
+        component="nav"
+        aria-label="Main"
+        sx={{
+          flex: 1,
+          display: 'flex',
+          [WITH_SIDE_NAV]: { flexDirection: 'column', gap: 0.5 },
+          [LANDSCAPE_PHONE]: { pt: 1 },
+        }}
+      >
+        {sections.map((section) => (
+          <SectionLink key={section.to} {...section} />
+        ))}
+      </Box>
+      <Box
+        sx={{
+          display: 'none',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 0.5,
+          [WITH_SIDE_NAV]: { display: 'flex' },
+        }}
+      >
+        <MqttIndicator />
+        <SignedInUser />
+      </Box>
+    </Box>
+  );
+}
+
+function SectionLink({ to, label, Icon, end }: (typeof sections)[number]) {
+  return (
+    <ButtonBase
+      component={NavLink}
+      to={to}
+      end={end}
+      sx={{
+        flex: 1,
+        flexDirection: 'column',
+        gap: '3px',
+        color: 'text.secondary',
+        typography: 'caption',
+        fontWeight: 500,
+        '& svg': { fontSize: 23 },
+        '&:hover, &.active': { color: 'text.primary' },
+        '&:focus-visible': { outlineOffset: -2 },
+        [WITH_SIDE_NAV]: {
+          flex: 'none',
+          width: 60,
+          height: 56,
+          borderRadius: 1,
+          '&:hover': { bgcolor: 'action.hover' },
+          '&.active': { bgcolor: 'action.selected' },
+        },
+        [LANDSCAPE_PHONE]: { height: 52 },
+      }}
+    >
+      <Icon />
+      {label}
+    </ButtonBase>
   );
 }

@@ -6,6 +6,7 @@ import type { CameraView } from '../api/types';
 import { CameraStateChip } from '../common/CameraStateChip';
 import { EditableListItem } from '../common/EditableListItem';
 import { useCameraStatus } from '../updates/UpdatesProvider';
+import { FONT_MONO } from '../theme';
 
 interface CameraRowProps {
   camera: CameraView;
@@ -49,7 +50,7 @@ export function CameraRow({ camera, onEdit, onDelete }: CameraRowProps) {
           variant="body2"
           color="text.secondary"
           sx={{
-            fontFamily: '"Roboto Mono", monospace',
+            fontFamily: FONT_MONO,
             fontSize: '0.8125rem',
             wordBreak: 'break-all',
           }}

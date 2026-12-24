@@ -28,7 +28,7 @@ export function NotifierProvider({ children }: { children: ReactNode }) {
         open={message !== null}
         autoHideDuration={8000}
         onClose={close}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
       >
         <Alert severity="error" variant="filled" onClose={close}>
           {message}

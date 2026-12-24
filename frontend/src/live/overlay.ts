@@ -4,6 +4,7 @@ import {
   labelColor,
   PLATE_BACKGROUND,
 } from '../common/detectionDisplay';
+import { FONT_MONO, FONT_SANS } from '../theme';
 
 export interface Rect {
   x: number;
@@ -90,7 +91,7 @@ function drawTags(
   const box = boxToCanvas(detection.box, image);
   drawTag(context, image, {
     text: `${detection.label} ${confidenceText(detection.confidence)}`,
-    font: `500 ${fontSize}px Roboto, sans-serif`,
+    font: `500 ${fontSize}px ${FONT_SANS}`,
     fontSize,
     background: labelColor(detection.label),
     x: box.x,
@@ -101,7 +102,7 @@ function drawTags(
     const plateSize = fontSize * 1.6;
     drawTag(context, image, {
       text: detection.plate,
-      font: `700 ${plateSize}px "Roboto Mono", monospace`,
+      font: `700 ${plateSize}px ${FONT_MONO}`,
       fontSize: plateSize,
       background: PLATE_BACKGROUND,
       x: box.x,
