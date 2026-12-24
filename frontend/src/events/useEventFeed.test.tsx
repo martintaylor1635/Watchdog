@@ -1,33 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { Event } from '../api/types';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
+import { testEvent } from './eventFixture';
 import { useEventFeed } from './useEventFeed';
-
-function event(
-  id: string,
-  cameraId: string,
-  label: string,
-  plate: string | null,
-): Event {
-  return {
-    id,
-    occurred_at: '2026-12-24T17:00:00Z',
-    rule_id: 'rule',
-    rule_name: 'Rule',
-    camera_id: cameraId,
-    camera_name: cameraId,
-    detection: {
-      label,
-      confidence: 0.8,
-      box: { x1: 0, y1: 0, x2: 1, y2: 1 },
-      model: 'yolo26n.pt',
-      track_id: null,
-      plate,
-      plate_box: null,
-    },
-  };
-}
 
 describe('useEventFeed', () => {
   it('adds live events only when they match the filters', async () => {
@@ -55,11 +30,27 @@ describe('useEventFeed', () => {
     );
     act(() => {
       for (const live of [
-        event('match', 'gate', 'car', 'XAB12CD'),
-        event('other camera', 'yard', 'car', 'AB12CD'),
-        event('other label', 'gate', 'person', 'AB12CD'),
-        event('no plate', 'gate', 'car', null),
-        event('other plate', 'gate', 'car', 'ZZ99'),
+        testEvent('match', {
+          cameraId: 'gate',
+          label: 'car',
+          plate: 'XAB12CD',
+        }),
+        testEvent('other camera', {
+          cameraId: 'yard',
+          label: 'car',
+          plate: 'AB12CD',
+        }),
+        testEvent('other label', {
+          cameraId: 'gate',
+          label: 'person',
+          plate: 'AB12CD',
+        }),
+        testEvent('no plate', { cameraId: 'gate', label: 'car' }),
+        testEvent('other plate', {
+          cameraId: 'gate',
+          label: 'car',
+          plate: 'ZZ99',
+        }),
       ]) {
         updates?.receiveJson({ type: 'event', event: live });
       }
@@ -72,7 +63,7 @@ describe('useEventFeed', () => {
     vi.stubGlobal('WebSocket', FakeWebSocket);
     const page = (id: string, label: string, cursor: string) =>
       Response.json({
-        events: [event(id, 'gate', label, null)],
+        events: [testEvent(id, { cameraId: 'gate', label: label })],
         next_cursor: cursor,
       });
     let answerOlder: (response: Response) => void = () => undefined;
@@ -116,5 +107,50 @@ describe('useEventFeed', () => {
     expect(ids()).toEqual(['car']);
     expect(result.current.nextCursor).toBe('shared');
     expect(result.current.loadingMore).toBe(false);
+  });
+
+  it('keeps loaded older events when a reload continues the list', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    let firstPage = ['3', '2'];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const ids = url.includes('cursor=') ? ['1', '0'] : firstPage;
+        return Promise.resolve(
+          Response.json({
+            events: ids.map((id) => testEvent(id)),
+            next_cursor: `after ${ids.at(-1) ?? ''}`,
+          }),
+        );
+      }),
+    );
+    const { result } = renderHook(
+      () => useEventFeed({ cameraId: '', label: '', plate: '' }, 2),
+      { wrapper: UpdatesProvider },
+    );
+    const ids = () => result.current.events.map((shown) => shown.id);
+    await waitFor(() => {
+      expect(ids()).toEqual(['3', '2']);
+    });
+    await act(() => result.current.loadMore());
+
+    firstPage = ['4', '3'];
+    act(() => {
+      result.current.reload();
+    });
+    await waitFor(() => {
+      expect(ids()).toEqual(['4', '3', '2', '1', '0']);
+    });
+    expect(result.current.nextCursor).toBe('after 0');
+
+    // Too much was missed to know what lies between, so the list starts anew.
+    firstPage = ['9', '8'];
+    act(() => {
+      result.current.reload();
+    });
+    await waitFor(() => {
+      expect(ids()).toEqual(['9', '8']);
+    });
+    expect(result.current.nextCursor).toBe('after 8');
   });
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api/client';
-import type { Event } from '../api/types';
+import type { Event, EventPage } from '../api/types';
 import { useUpdates } from '../updates/UpdatesProvider';
 import {
   matchesEventFilter,
@@ -9,12 +9,19 @@ import {
 } from './eventFilter';
 
 interface Feed {
+  /** Identifies the filter that the events were loaded for. */
+  query: string;
   events: Event[];
   nextCursor: string | null;
   loaded: boolean;
 }
 
-const emptyFeed: Feed = { events: [], nextCursor: null, loaded: false };
+const emptyFeed: Feed = {
+  query: '',
+  events: [],
+  nextCursor: null,
+  loaded: false,
+};
 
 /**
  * Newest-first events matching `filter`, kept current by live events, and
@@ -29,6 +36,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   const [reloads, setReloads] = useState(0);
   const { cameraId, label } = filter;
   const plate = normalizePlate(filter.plate);
+  const query = JSON.stringify([cameraId, label, plate]);
   /** Counts first pages, to tell which list an older page belongs to. */
   const generation = useRef(0);
 
@@ -38,11 +46,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
       (page) => {
         if (!current) return;
-        setFeed({
-          events: page.events,
-          nextCursor: page.next_cursor,
-          loaded: true,
-        });
+        setFeed((shown) => withFirstPage(shown, query, page));
         setError(null);
       },
       (failure: unknown) => {
@@ -52,7 +56,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     return () => {
       current = false;
     };
-  }, [cameraId, label, plate, pageSize, reconnects, reloads]);
+  }, [cameraId, label, plate, query, pageSize, reconnects, reloads]);
 
   useEffect(
     () =>
@@ -86,12 +90,12 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         if (current.nextCursor !== nextCursor) return current;
         const known = new Set(current.events.map((event) => event.id));
         return {
+          ...current,
           events: [
             ...current.events,
             ...page.events.filter((event) => !known.has(event.id)),
           ],
           nextCursor: page.next_cursor,
-          loaded: true,
         };
       });
       setError(null);
@@ -106,5 +110,36 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     setReloads((count) => count + 1);
   }, []);
 
-  return { ...feed, error, loadingMore, loadMore, reload };
+  // A failed load leaves the events of the previous filter; they do not match.
+  const loaded = feed.loaded && !(error && feed.query !== query);
+  return {
+    events: feed.events,
+    nextCursor,
+    loaded,
+    error,
+    loadingMore,
+    loadMore,
+    reload,
+  };
+}
+
+/**
+ * Keeps the older events that were already loaded when a refetch continues the
+ * same list, so that a reconnect does not cut the page short under a reader.
+ */
+function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
+  const refetched = new Set(page.events.map((event) => event.id));
+  const oldestKept = shown.events.findLastIndex(({ id }) => refetched.has(id));
+  if (shown.query === query && oldestKept >= 0) {
+    return {
+      ...shown,
+      events: [...page.events, ...shown.events.slice(oldestKept + 1)],
+    };
+  }
+  return {
+    query,
+    events: page.events,
+    nextCursor: page.next_cursor,
+    loaded: true,
+  };
 }

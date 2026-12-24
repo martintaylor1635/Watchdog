@@ -1,37 +1,43 @@
-import List from '@mui/material/List';
-import { useState } from 'react';
+import Box from '@mui/material/Box';
 import type { Event } from '../api/types';
+import { shortTime } from '../common/formatTime';
 import { EventDialog } from './EventDialog';
 import { EventRow } from './EventRow';
+import { useOpenedEvent } from './useOpenedEvent';
 
 interface EventListProps {
   events: Event[];
   showCamera: boolean;
 }
 
-/** Events newest first; one opens large when clicked. */
+/** Events newest first in a compact list; one opens large when clicked. */
 export function EventList({ events, showCamera }: EventListProps) {
-  const [opened, setOpened] = useState<Event | null>(null);
+  const { openedEvent, show, close } = useOpenedEvent();
   return (
     <>
-      <List disablePadding aria-label="Events">
+      <Box
+        component="ul"
+        aria-label="Events"
+        sx={{ m: 0, p: 0, listStyle: 'none' }}
+      >
         {events.map((event) => (
           <EventRow
             key={event.id}
             event={event}
+            time={shortTime(event.occurred_at)}
             showCamera={showCamera}
             onOpen={() => {
-              setOpened(event);
+              show(event);
             }}
           />
         ))}
-      </List>
-      {opened && (
+      </Box>
+      {openedEvent && (
         <EventDialog
-          event={opened}
-          onClose={() => {
-            setOpened(null);
-          }}
+          event={openedEvent}
+          events={events}
+          onShow={show}
+          onClose={close}
         />
       )}
     </>

@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box';
 import { PLATE_BACKGROUND } from '../common/detectionDisplay';
+import { FONT_MONO } from '../theme';
 
 /** A number plate styled like one, so it stands out from other text. */
 export function PlateText({
@@ -14,15 +15,18 @@ export function PlateText({
       component="span"
       aria-label={`Plate ${plate}`}
       sx={{
-        fontFamily: '"Roboto Mono", monospace',
-        fontWeight: 700,
-        fontSize: large ? '1.5rem' : '1rem',
-        letterSpacing: '0.08em',
-        lineHeight: 1.3,
-        px: 0.75,
-        borderRadius: 0.5,
+        display: 'inline-block',
+        fontFamily: FONT_MONO,
+        fontWeight: 650,
+        fontSize: large ? '1.25rem' : '0.8125rem',
+        letterSpacing: '0.05em',
+        lineHeight: 1.5,
+        px: large ? 1.25 : 0.75,
+        whiteSpace: 'nowrap',
+        border: '1px solid',
+        borderRadius: large ? '6px' : '4px',
         bgcolor: PLATE_BACKGROUND,
-        color: '#000',
+        color: 'text.primary',
       }}
     >
       {plate}

@@ -4,6 +4,7 @@ import {
   labelColor,
   PLATE_BACKGROUND,
 } from '../common/detectionDisplay';
+import { FONT_MONO, FONT_SANS } from '../theme';
 
 export interface Rect {
   x: number;
@@ -43,7 +44,37 @@ export function boxToCanvas(box: Box, image: Rect): Rect {
   };
 }
 
-const TAG_TEXT = '#000';
+/** Readable on any picture and next to any label colour. */
+const TAG_BACKGROUND = 'rgba(12, 13, 15, 0.88)';
+const TAG_TEXT = '#fff';
+const PLATE_TEXT = '#000';
+/** Around coloured lines, which would vanish in a picture of their colour. */
+const HALO = 'rgba(0, 0, 0, 0.45)';
+
+/** Pictures narrower than this, in CSS pixels, have no room for figures. */
+const NARROW_PICTURE = 360;
+
+/** Sizes in canvas pixels, chosen for the size the picture is shown at. */
+interface Style {
+  fontSize: number;
+  lineWidth: number;
+  haloWidth: number;
+  cornerRadius: number;
+  showConfidence: boolean;
+}
+
+function styleFor(image: Rect, pixelRatio: number): Style {
+  const shownWidth = image.width / pixelRatio;
+  return {
+    // Grows more slowly than the picture: small tiles stay readable and the
+    // large view is not cluttered.
+    fontSize: clamp(8 + shownWidth / 160, 11, 20) * pixelRatio,
+    lineWidth: clamp(shownWidth / 500, 1.5, 3) * pixelRatio,
+    haloWidth: pixelRatio,
+    cornerRadius: clamp(shownWidth / 200, 2, 5) * pixelRatio,
+    showConfidence: shownWidth >= NARROW_PICTURE,
+  };
+}
 
 export function drawDetections(
   context: CanvasRenderingContext2D,
@@ -51,15 +82,13 @@ export function drawDetections(
   image: Rect,
   pixelRatio: number,
 ): void {
-  // Text scales with the picture so tiles stay readable and the large view
-  // is not cluttered, within limits that keep both legible.
-  const fontSize = clamp(image.width / 45, 11 * pixelRatio, 18 * pixelRatio);
-  context.lineWidth = Math.max(2, 2 * pixelRatio);
-  context.textBaseline = 'top';
-  for (const detection of detections) drawBoxes(context, detection, image);
+  const style = styleFor(image, pixelRatio);
+  for (const detection of detections) {
+    drawBoxes(context, detection, image, style);
+  }
   // Text goes on top of every box, so no box line runs through a label.
   for (const detection of detections) {
-    drawTags(context, detection, image, fontSize);
+    drawTags(context, detection, image, style);
   }
 }
 
@@ -67,45 +96,75 @@ function drawBoxes(
   context: CanvasRenderingContext2D,
   detection: Detection,
   image: Rect,
+  style: Style,
 ): void {
-  context.strokeStyle = labelColor(detection.label);
-  strokeRect(context, boxToCanvas(detection.box, image));
+  const box = boxToCanvas(detection.box, image);
+  strokeBox(context, box, labelColor(detection.label), style);
   if (detection.plate_box) {
-    context.strokeStyle = PLATE_BACKGROUND;
-    strokeRect(context, boxToCanvas(detection.plate_box, image));
+    const plateBox = boxToCanvas(detection.plate_box, image);
+    strokeBox(context, plateBox, PLATE_BACKGROUND, style);
   }
 }
 
-function strokeRect(context: CanvasRenderingContext2D, rect: Rect): void {
-  context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+function strokeBox(
+  context: CanvasRenderingContext2D,
+  box: Rect,
+  color: string,
+  style: Style,
+): void {
+  // Drawn inside the box, so that lines at the edge of the picture show whole.
+  const inset = style.lineWidth / 2;
+  context.beginPath();
+  context.roundRect(
+    box.x + inset,
+    box.y + inset,
+    Math.max(0, box.width - style.lineWidth),
+    Math.max(0, box.height - style.lineWidth),
+    style.cornerRadius,
+  );
+  context.strokeStyle = HALO;
+  context.lineWidth = style.lineWidth + style.haloWidth * 2;
+  context.stroke();
+  context.strokeStyle = color;
+  context.lineWidth = style.lineWidth;
+  context.stroke();
 }
 
-/** The label above the detection's box and the plate, if read, below it. */
+/** The label above the detection's box and, if read, the plate below its own. */
 function drawTags(
   context: CanvasRenderingContext2D,
   detection: Detection,
   image: Rect,
-  fontSize: number,
+  style: Style,
 ): void {
   const box = boxToCanvas(detection.box, image);
   drawTag(context, image, {
-    text: `${detection.label} ${confidenceText(detection.confidence)}`,
-    font: `500 ${fontSize}px Roboto, sans-serif`,
-    fontSize,
-    background: labelColor(detection.label),
+    text: style.showConfidence
+      ? `${detection.label} ${confidenceText(detection.confidence)}`
+      : detection.label,
+    font: `500 ${style.fontSize}px ${FONT_SANS}`,
+    fontSize: style.fontSize,
+    color: TAG_TEXT,
+    background: TAG_BACKGROUND,
+    swatch: labelColor(detection.label),
     x: box.x,
     edgeY: box.y,
     side: 'above',
   });
   if (detection.plate) {
-    const plateSize = fontSize * 1.6;
+    const plateSize = style.fontSize * 1.3;
+    const plateBox = detection.plate_box
+      ? boxToCanvas(detection.plate_box, image)
+      : box;
     drawTag(context, image, {
       text: detection.plate,
-      font: `700 ${plateSize}px "Roboto Mono", monospace`,
+      font: `700 ${plateSize}px ${FONT_MONO}`,
       fontSize: plateSize,
+      color: PLATE_TEXT,
       background: PLATE_BACKGROUND,
-      x: box.x,
-      edgeY: box.y + box.height,
+      swatch: null,
+      x: plateBox.x,
+      edgeY: plateBox.y + plateBox.height,
       side: 'below',
     });
   }
@@ -115,9 +174,12 @@ interface Tag {
   text: string;
   font: string;
   fontSize: number;
+  color: string;
   background: string;
+  /** Colour of a bar before the text that ties the tag to its box. */
+  swatch: string | null;
   x: number;
-  /** The edge of the box that the tag touches, on the given side of it. */
+  /** The edge of the box next to the tag, on the given side of it. */
   edgeY: number;
   side: 'above' | 'below';
 }
@@ -129,16 +191,37 @@ function drawTag(
   tag: Tag,
 ): void {
   context.font = tag.font;
-  const padding = tag.fontSize * 0.25;
-  const width = context.measureText(tag.text).width + padding * 2;
-  const height = tag.fontSize + padding * 2;
-  const wantedY = tag.side === 'above' ? tag.edgeY - height : tag.edgeY;
+  context.textBaseline = 'middle';
+  const padding = tag.fontSize * 0.45;
+  const swatchWidth = tag.swatch ? tag.fontSize * 0.25 : 0;
+  const width = swatchWidth + context.measureText(tag.text).width + padding * 2;
+  const height = tag.fontSize * 1.55;
+  const gap = tag.fontSize * 0.2;
+  const wantedY =
+    tag.side === 'above' ? tag.edgeY - height - gap : tag.edgeY + gap;
   const left = clamp(tag.x, image.x, image.x + image.width - width);
   const top = clamp(wantedY, image.y, image.y + image.height - height);
+
+  context.save();
+  context.beginPath();
+  context.roundRect(left, top, width, height, tag.fontSize * 0.25);
+  context.clip();
   context.fillStyle = tag.background;
   context.fillRect(left, top, width, height);
-  context.fillStyle = TAG_TEXT;
-  context.fillText(tag.text, left + padding, top + padding);
+  if (tag.swatch) {
+    context.fillStyle = tag.swatch;
+    context.fillRect(left, top, swatchWidth, height);
+  }
+  context.restore();
+
+  context.fillStyle = tag.color;
+  // The middle of the em box is slightly above the middle of the letters.
+  const baselineShift = tag.fontSize * 0.06;
+  context.fillText(
+    tag.text,
+    left + swatchWidth + padding,
+    top + height / 2 + baselineShift,
+  );
 }
 
 function clamp(value: number, min: number, max: number): number {

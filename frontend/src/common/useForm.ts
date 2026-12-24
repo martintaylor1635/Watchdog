@@ -16,7 +16,8 @@ export function useForm<Values extends object, Saved>({
   onSaved,
   onClose,
 }: FormOptions<Values, Saved>) {
-  const [values, setValues] = useState<Values>(initialValues);
+  const [savedValues] = useState<Values>(initialValues);
+  const [values, setValues] = useState<Values>(savedValues);
   const [errors, setErrors] = useState<FormErrors>(noErrors);
   const [busy, setBusy] = useState(false);
 
@@ -40,5 +41,7 @@ export function useForm<Values extends object, Saved>({
     }
   };
 
-  return { values, field, message: errors.message, busy, submit };
+  // Form values are plain data, so their JSON tells whether they are the same.
+  const changed = JSON.stringify(values) !== JSON.stringify(savedValues);
+  return { values, field, message: errors.message, busy, changed, submit };
 }

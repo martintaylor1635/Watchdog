@@ -1,14 +1,16 @@
-import Stack from '@mui/material/Stack';
-import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
+import { api } from '../api/client';
 import type { AlertRule } from '../api/types';
 import { confidenceText } from '../common/detectionDisplay';
 import { EditableListItem } from '../common/EditableListItem';
+import { EnabledSwitch } from '../common/EnabledSwitch';
+import { RuleSentence } from './RuleSentence';
+import { durationText } from './ruleText';
 
 interface RuleRowProps {
   rule: AlertRule;
   cameraNames: ReadonlyMap<string, string>;
-  onToggle: (enabled: boolean) => void;
+  onChanged: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
@@ -16,49 +18,52 @@ interface RuleRowProps {
 export function RuleRow({
   rule,
   cameraNames,
-  onToggle,
+  onChanged,
   onEdit,
   onDelete,
 }: RuleRowProps) {
-  const cameras = rule.camera_ids.length
-    ? rule.camera_ids
-        .map((id) => cameraNames.get(id) ?? 'removed camera')
-        .join(', ')
-    : 'All cameras';
-  const conditions = [
-    cameras,
-    rule.labels.length ? rule.labels.join(', ') : 'any label',
-    rule.plates.length ? `plates ${rule.plates.join(', ')}` : null,
-    `≥ ${confidenceText(rule.min_confidence)}`,
-    `${rule.cooldown_seconds} s cooldown`,
-  ].filter(Boolean);
+  const camerasRemoved =
+    rule.camera_ids.length > 0 &&
+    !rule.camera_ids.some((id) => cameraNames.has(id));
   return (
-    <EditableListItem name={rule.name} onEdit={onEdit} onDelete={onDelete}>
-      <Switch
-        edge="start"
-        checked={rule.enabled}
-        onChange={(event) => {
-          onToggle(event.target.checked);
-        }}
-        slotProps={{
-          input: { 'aria-label': `${rule.name} enabled` },
-        }}
-        sx={{ mr: 1.5 }}
-      />
-      <Stack sx={{ minWidth: 0 }}>
-        <Typography variant="subtitle1">
-          {rule.name}
+    <EditableListItem
+      name={rule.name}
+      onEdit={onEdit}
+      onDelete={onDelete}
+      heading={
+        <>
+          <Typography variant="subtitle1" sx={{ overflowWrap: 'anywhere' }}>
+            {rule.name}
+          </Typography>
           {!rule.enabled && (
-            <Typography component="span" color="text.secondary">
-              {' '}
-              (off)
+            <Typography variant="body2" color="textSecondary">
+              Off, raises no alerts
             </Typography>
           )}
+        </>
+      }
+      enabledSwitch={
+        <EnabledSwitch
+          name={rule.name}
+          enabled={rule.enabled}
+          save={(enabled) => api.updateRule(rule.id, { enabled })}
+          onSettled={onChanged}
+        />
+      }
+    >
+      <RuleSentence rule={rule} cameraNames={cameraNames} />
+      <Typography variant="body2" color="textSecondary" sx={{ mt: 0.25 }}>
+        At least {confidenceText(rule.min_confidence)} sure,{' '}
+        {rule.cooldown_seconds
+          ? `at most every ${durationText(rule.cooldown_seconds)}`
+          : 'without a pause between alerts'}
+      </Typography>
+      {camerasRemoved && (
+        <Typography variant="body2" sx={{ mt: 0.5, color: 'warning.main' }}>
+          This rule cannot alert: its cameras were removed. Edit it to choose
+          others.
         </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {conditions.join(' · ')}
-        </Typography>
-      </Stack>
+      )}
     </EditableListItem>
   );
 }

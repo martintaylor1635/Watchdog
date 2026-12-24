@@ -1,16 +1,25 @@
 import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
 import { snapshotUrl } from '../api/client';
 import type { Event } from '../api/types';
+import { labelText } from '../common/detectionDisplay';
 import { SceneRenderer } from '../live/SceneRenderer';
 
-type Load = 'loading' | 'shown' | 'missing';
+interface Loaded {
+  eventId: string;
+  found: boolean;
+}
 
-/** The event's snapshot with the box of the detection that raised it. */
+/**
+ * The event's snapshot with the box of the detection that raised it. It takes
+ * the shape of the picture, as large as the width and the CSS variable
+ * `--snapshot-max-height` allow.
+ */
 export function SnapshotView({ event }: { event: Event }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [load, setLoad] = useState<Load>('loading');
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  /** Kept while the next one loads, which is often from a similar camera. */
+  const [ratio, setRatio] = useState(16 / 9);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -25,11 +34,12 @@ export function SnapshotView({ event }: { event: Event }) {
           bitmap.close();
           return;
         }
+        setRatio(bitmap.width / bitmap.height);
         renderer.show(bitmap, [event.detection]);
-        setLoad('shown');
+        setLoaded({ eventId: event.id, found: true });
       })
       .catch(() => {
-        if (current) setLoad('missing');
+        if (current) setLoaded({ eventId: event.id, found: false });
       });
     return () => {
       current = false;
@@ -37,39 +47,47 @@ export function SnapshotView({ event }: { event: Event }) {
     };
   }, [event]);
 
+  // Never show the previous event's picture next to this one's details.
+  const settled = loaded?.eventId === event.id;
+  const shown = settled && loaded.found;
   return (
     <Box
       sx={{
         position: 'relative',
-        aspectRatio: '16 / 9',
-        maxHeight: '70vh',
-        width: '100%',
-        bgcolor: 'common.black',
-        borderRadius: 1,
-        overflow: 'hidden',
+        width: `min(100%, var(--snapshot-max-height) * ${ratio})`,
+        aspectRatio: ratio,
+        bgcolor: 'action.hover',
       }}
     >
       <Box
         component="canvas"
         ref={canvasRef}
         role="img"
-        aria-label={`Snapshot of ${event.detection.label} at ${event.camera_name}`}
-        sx={{ display: 'block', width: '100%', height: '100%' }}
+        aria-label={`Snapshot of ${labelText(event.detection.label)} at ${event.camera_name}`}
+        sx={{
+          position: 'absolute',
+          width: '100%',
+          height: '100%',
+          visibility: shown ? 'visible' : 'hidden',
+        }}
       />
-      {load !== 'shown' && (
-        <Typography
-          color="text.secondary"
+      {!shown && (
+        <Box
+          role="status"
           sx={{
             position: 'absolute',
             inset: 0,
+            p: 2,
             display: 'grid',
             placeItems: 'center',
+            textAlign: 'center',
+            color: 'text.secondary',
           }}
         >
-          {load === 'loading'
-            ? 'Loading snapshot…'
-            : 'No snapshot is kept for this event.'}
-        </Typography>
+          {settled
+            ? 'No snapshot is kept for this event.'
+            : 'Loading snapshot…'}
+        </Box>
       )}
     </Box>
   );

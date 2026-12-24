@@ -22,6 +22,8 @@ interface SocketOptions {
   onMessage: (data: unknown) => void;
   onOpen?: () => void;
   onClose?: () => void;
+  /** Closed because the page is hidden; reopens when it is shown again. */
+  onPause?: () => void;
   onGone?: () => void;
 }
 
@@ -75,6 +77,7 @@ export function keepSocketOpen(options: SocketOptions): () => void {
   const onVisibilityChange = () => {
     if (document.hidden) {
       disconnect();
+      options.onPause?.();
     } else if (!stopped && !socket && retryTimer === undefined) {
       connect();
     }
