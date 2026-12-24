@@ -17,6 +17,9 @@ from watchdog_app.vision.capture import Image
 Rows = NDArray[np.float32]
 """Detections as rows of x1, y1, x2, y2, confidence, class in pixels."""
 
+PixelBox = tuple[float, float, float, float]
+"""Corners as x1, y1, x2, y2 in pixels."""
+
 TRACK_HIGH = 0.25
 TRACK_LOW = 0.1
 TRACK_BUFFER = 30
@@ -74,7 +77,7 @@ class Tracked:
 
     label: str
     confidence: float
-    box: tuple[float, float, float, float]
+    box: PixelBox
     track_id: int
     model: str
 
@@ -185,18 +188,13 @@ class TrackedDetector:
         tracked = self._tracker.update(rows, frame)
         found = [
             Tracked(
-                label=self._model.labels[int(row[6])],
-                confidence=float(row[5]),
-                box=(
-                    float(row[0]),
-                    float(row[1]),
-                    float(row[2]),
-                    float(row[3]),
-                ),
-                track_id=self._ids.public(int(row[4])),
+                label=self._model.labels[int(class_id)],
+                confidence=float(score),
+                box=(float(x1), float(y1), float(x2), float(y2)),
+                track_id=self._ids.public(int(track_id)),
                 model=self._model.name,
             )
-            for row in tracked
+            for x1, y1, x2, y2, track_id, score, class_id, _ in tracked
         ]
         self._ids.end_frame()
         return [item for item in found if item.confidence >= self._confidence]
@@ -214,6 +212,12 @@ def _class_ids(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _PublicId:
+    value: int
+    last_frame: int
+
+
 class _PublicIds:
     """Maps a tracker's own IDs to IDs unique across every tracker.
 
@@ -224,19 +228,19 @@ class _PublicIds:
     def __init__(self, source: Iterator[int]) -> None:
         self._source = source
         self._frame = 0
-        self._ids: dict[int, tuple[int, int]] = {}
+        self._ids: dict[int, _PublicId] = {}
 
     def public(self, raw: int) -> int:
-        entry = self._ids.get(raw)
-        public = entry[0] if entry else next(self._source)
-        self._ids[raw] = (public, self._frame)
-        return public
+        known = self._ids.get(raw)
+        value = known.value if known else next(self._source)
+        self._ids[raw] = _PublicId(value, self._frame)
+        return value
 
     def end_frame(self) -> None:
         self._frame += 1
         # The tracker forgets a lost track after TRACK_BUFFER frames.
         self._ids = {
-            raw: entry
-            for raw, entry in self._ids.items()
-            if self._frame - entry[1] <= TRACK_BUFFER + 1
+            raw: public
+            for raw, public in self._ids.items()
+            if self._frame - public.last_frame <= TRACK_BUFFER + 1
         }

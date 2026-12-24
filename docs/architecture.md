@@ -51,6 +51,7 @@ All of these are in `backend/src/watchdog_app`.
 | `vision/models.py` | Finds model files and loads each once |
 | `vision/detector.py` | YOLO and tracking |
 | `vision/plates.py` | Number plate reading and voting |
+| `vision/analyser.py` | Turns a frame into detections and a JPEG |
 | `vision/runner.py` | Runs the threads of each camera |
 
 Only `main.py` connects the web layer to the vision layer; everything else uses

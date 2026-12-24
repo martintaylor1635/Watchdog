@@ -112,10 +112,10 @@ def capture_frames(
     while not stopped.is_set():
         source = opener(url)
         if source is None:
-            message = (
+            problem = (
                 f"Cannot connect to the camera at {address}. Check the "
                 "address, user name and password, and that the camera is "
-                f"on the network. Retrying in {delay:g} s."
+                "on the network."
             )
         else:
             try:
@@ -124,13 +124,10 @@ def capture_frames(
                 source.release()
             if received:
                 delay = FIRST_RETRY_S
-            message = (
-                f"Lost the stream from the camera at {address}. "
-                f"Retrying in {delay:g} s."
-            )
+            problem = f"Lost the stream from the camera at {address}."
         if stopped.is_set():
             return
-        report(CameraState.ERROR, message)
+        report(CameraState.ERROR, f"{problem} Retrying in {delay:g} s.")
         stopped.wait(delay)
         delay = min(delay * 2, LAST_RETRY_S)
 

@@ -4,14 +4,12 @@ import re
 import statistics
 import threading
 from collections.abc import Callable, Collection, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from watchdog_app.config import Settings
 from watchdog_app.vision.capture import Image
-from watchdog_app.vision.detector import Tracked
-
-PixelBox = tuple[float, float, float, float]
+from watchdog_app.vision.detector import PixelBox, Tracked
 
 AGREEING_READS = 2
 """Reads of the same text needed before a plate is reported."""
@@ -154,6 +152,9 @@ class _TrackState:
     next_read: float = 0.0
     votes: PlateVotes = field(default_factory=PlateVotes)
 
+    def is_due(self, now: float) -> bool:
+        return not self.votes.settled and self.next_read <= now
+
 
 class PlateReader:
     """Reads the plates of one camera's tracked vehicles."""
@@ -194,18 +195,13 @@ class PlateReader:
         self, frame: Image, vehicles: list[Tracked], now: float
     ) -> dict[int, PixelBox]:
         """Read the vehicles waiting longest; return where plates were."""
+        tracks = [(self._tracks[v.track_id], v) for v in vehicles]
         due = sorted(
-            (
-                vehicle
-                for vehicle in vehicles
-                if not self._tracks[vehicle.track_id].votes.settled
-                and self._tracks[vehicle.track_id].next_read <= now
-            ),
-            key=lambda vehicle: self._tracks[vehicle.track_id].next_read,
+            ((state, v) for state, v in tracks if state.is_due(now)),
+            key=lambda track: track[0].next_read,
         )
         located = {}
-        for vehicle in due[:MAX_CROPS_PER_FRAME]:
-            state = self._tracks[vehicle.track_id]
+        for state, vehicle in due[:MAX_CROPS_PER_FRAME]:
             state.next_read = now + TRACK_READ_INTERVAL_S
             read = self._read_vehicle(frame, vehicle.box)
             if read:
@@ -225,12 +221,7 @@ class PlateReader:
             return None
         best = max(reads, key=lambda read: read.detector_confidence)
         x1, y1, x2, y2 = best.box
-        return PlateRead(
-            text=best.text,
-            confidence=best.confidence,
-            box=(x1 + left, y1 + top, x2 + left, y2 + top),
-            detector_confidence=best.detector_confidence,
-        )
+        return replace(best, box=(x1 + left, y1 + top, x2 + left, y2 + top))
 
     def _search_frame(self, frame: Image, now: float) -> list[PlateRead]:
         """Search the whole frame now and then, for close-up cameras."""
