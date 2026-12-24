@@ -136,12 +136,9 @@ class Storage:
 
     def events(self, query: EventQuery) -> EventPage:
         """Return one page of events, newest first."""
-        conditions, params = self._filters(query)
-        sql = "SELECT seq, occurred_us, body FROM events"
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
-        sql += " ORDER BY occurred_us DESC, seq DESC LIMIT ?"
-        rows = self._db.execute(sql, [*params, query.limit + 1]).fetchall()
+        # One row more than fits tells whether there is a next page.
+        sql, params = self._select_events(query, query.limit + 1)
+        rows = self._db.execute(sql, params).fetchall()
         page = rows[: query.limit]
         next_cursor = None
         if len(rows) > query.limit:
@@ -185,7 +182,10 @@ class Storage:
         return len(rows)
 
     @staticmethod
-    def _filters(query: EventQuery) -> tuple[list[str], list[object]]:
+    def _select_events(
+        query: EventQuery, max_rows: int
+    ) -> tuple[str, list[object]]:
+        """Return the statement for a query, and its parameters."""
         conditions: list[str] = []
         params: list[object] = []
         if query.camera_id is not None:
@@ -201,7 +201,11 @@ class Storage:
             occurred_us, seq = _parse_cursor(query.cursor)
             conditions.append("(occurred_us, seq) < (?, ?)")
             params += [occurred_us, seq]
-        return conditions, params
+        sql = "SELECT seq, occurred_us, body FROM events"
+        if conditions:
+            sql += " WHERE " + " AND ".join(conditions)
+        sql += " ORDER BY occurred_us DESC, seq DESC LIMIT ?"
+        return sql, [*params, max_rows]
 
     def _remove_orphan_snapshots(self) -> None:
         # A crash between deleting a row and its file leaves the file behind.

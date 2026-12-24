@@ -8,23 +8,25 @@ import logging
 from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
-from urllib.parse import urlsplit
+from typing import Protocol
 from uuid import uuid4
 
-from pydantic import BaseModel, ValidationError
 from tornado.ioloop import IOLoop
 
 from watchdog_app.alerts import AlertEngine, Match
 from watchdog_app.domain import (
     AlertRule,
-    AlertRuleInput,
     AnalysedFrame,
     Camera,
-    CameraInput,
     CameraState,
     CameraStatus,
     Event,
+)
+from watchdog_app.inputs import (
+    InvalidInputError,
+    parse_camera,
+    parse_rule,
+    with_changes,
 )
 from watchdog_app.messages import (
     camera_update,
@@ -47,19 +49,9 @@ from watchdog_app.storage import (
 
 log = logging.getLogger(__name__)
 
-REDACTED = "***"
-
 
 class NotFoundError(LookupError):
     """No camera, rule or event has the ID."""
-
-
-class InvalidInputError(ValueError):
-    """Input that fails validation, with a message per field."""
-
-    def __init__(self, fields: dict[str, str], message: str = "") -> None:
-        super().__init__(message or "Some fields are not valid.")
-        self.fields = fields
 
 
 class Publisher(Protocol):
@@ -102,39 +94,6 @@ class UpdateListener(Protocol):
 
 RunnerFactory = Callable[[FrameListener, StatusListener], CameraRunner]
 PublisherFactory = Callable[[Callable[[bool], None]], Publisher]
-
-
-def field_errors(error: ValidationError) -> dict[str, str]:
-    """Describe what is wrong with each top-level field, without values."""
-    fields: dict[str, str] = {}
-    for item in error.errors(include_url=False, include_input=False):
-        name = str(item["loc"][0]) if item["loc"] else "body"
-        fields.setdefault(name, _readable(item["type"], item["msg"]))
-    return fields
-
-
-def _readable(error_type: str, message: str) -> str:
-    if error_type == "missing":
-        return "This field is required."
-    if error_type == "extra_forbidden":
-        return "Unknown field."
-    message = message.removeprefix("Value error, ")
-    return message[:1].upper() + message[1:] + "."
-
-
-def _validated[M: BaseModel](model: type[M], data: object) -> M:
-    if not isinstance(data, dict):
-        raise InvalidInputError({}, "Send a JSON object.")
-    try:
-        return model.model_validate(data)
-    except ValidationError as error:
-        raise InvalidInputError(field_errors(error)) from None
-
-
-def _merged(stored: BaseModel, patch: object) -> dict[str, Any]:
-    if not isinstance(patch, dict):
-        raise InvalidInputError({}, "Send a JSON object.")
-    return stored.model_dump(exclude={"id"}) | patch
 
 
 class WatchdogService:
@@ -191,7 +150,7 @@ class WatchdogService:
 
     def create_camera(self, data: object) -> Camera:
         """Add a camera and start it if enabled."""
-        camera_input = self._camera_input(data)
+        camera_input = parse_camera(data, self._catalog)
         camera = Camera(id=uuid4().hex, **camera_input.model_dump())
         self._storage.save_camera(camera)
         self._cameras[camera.id] = camera
@@ -201,7 +160,7 @@ class WatchdogService:
     def update_camera(self, camera_id: str, patch: object) -> Camera:
         """Change some of a camera's settings and restart it."""
         stored = self._camera(camera_id)
-        camera_input = self._camera_input(_merged(stored, patch))
+        camera_input = parse_camera(with_changes(stored, patch), self._catalog)
         camera = Camera(id=camera_id, **camera_input.model_dump())
         if camera != stored:
             self._storage.save_camera(camera)
@@ -228,16 +187,14 @@ class WatchdogService:
 
     def create_rule(self, data: object) -> AlertRule:
         """Add a rule, which applies from the next frame."""
-        rule_input = _validated(AlertRuleInput, data)
+        rule_input = parse_rule(data)
         rule = AlertRule(id=uuid4().hex, **rule_input.model_dump())
         self._save_rule(rule)
         return rule
 
     def update_rule(self, rule_id: str, patch: object) -> AlertRule:
         """Change some of a rule's settings."""
-        rule_input = _validated(
-            AlertRuleInput, _merged(self._rule(rule_id), patch)
-        )
+        rule_input = parse_rule(with_changes(self._rule(rule_id), patch))
         rule = AlertRule(id=rule_id, **rule_input.model_dump())
         self._save_rule(rule)
         return rule
@@ -303,18 +260,6 @@ class WatchdogService:
             return self._rules[rule_id]
         except KeyError:
             raise NotFoundError(f"No rule {rule_id}.") from None
-
-    def _camera_input(self, data: object) -> CameraInput:
-        camera_input = _validated(CameraInput, data)
-        problems = {}
-        if urlsplit(camera_input.url).password == REDACTED:
-            problems["url"] = "Give the real password, or leave out the URL."
-        unknown = sorted(set(camera_input.models) - self._catalog.names())
-        if unknown:
-            problems["models"] = f"Unknown models: {', '.join(unknown)}."
-        if problems:
-            raise InvalidInputError(problems)
-        return camera_input
 
     def _save_rule(self, rule: AlertRule) -> None:
         self._storage.save_rule(rule)

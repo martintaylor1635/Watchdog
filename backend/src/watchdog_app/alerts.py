@@ -99,42 +99,39 @@ class AlertEngine:
         for detection in frame.detections:
             track = self._seen_track(frame.camera_id, detection, now)
             for compiled in self._rules:
-                if compiled.matches(frame.camera_id, detection) and self._fire(
-                    compiled.rule, frame.camera_id, detection, now, track
-                ):
-                    matches.append(Match(compiled.rule, detection))
+                if not compiled.matches(frame.camera_id, detection):
+                    continue
+                rule = compiled.rule
+                key = (
+                    rule.id,
+                    frame.camera_id,
+                    detection.label,
+                    detection.plate,
+                )
+                if self._may_fire(rule, key, track, now):
+                    self._last_fired[key] = now
+                    track.fired_rule_ids.add(rule.id)
+                    matches.append(Match(rule, detection))
         return matches
 
     def _seen_track(
         self, camera_id: str, detection: Detection, now: datetime
-    ) -> _Track | None:
+    ) -> _Track:
+        """Return the detection's track; an untracked one gets its own."""
         if detection.track_id is None:
-            return None
+            return _Track(now)
         key = (camera_id, detection.track_id)
-        track = self._tracks.get(key)
-        if track is None:
-            track = self._tracks[key] = _Track(now)
+        track = self._tracks.setdefault(key, _Track(now))
         track.last_seen = now
         return track
 
-    def _fire(
-        self,
-        rule: AlertRule,
-        camera_id: str,
-        detection: Detection,
-        now: datetime,
-        track: _Track | None,
+    def _may_fire(
+        self, rule: AlertRule, key: CooldownKey, track: _Track, now: datetime
     ) -> bool:
-        if track is not None and rule.id in track.fired_rule_ids:
+        if rule.id in track.fired_rule_ids:
             return False
-        key = (rule.id, camera_id, detection.label, detection.plate)
         last = self._last_fired.get(key)
-        if last is not None and self._cooling_down(rule, last, now):
-            return False
-        self._last_fired[key] = now
-        if track is not None:
-            track.fired_rule_ids.add(rule.id)
-        return True
+        return last is None or not self._cooling_down(rule, last, now)
 
     @staticmethod
     def _cooling_down(rule: AlertRule, last: datetime, now: datetime) -> bool:

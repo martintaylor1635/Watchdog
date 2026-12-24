@@ -17,12 +17,6 @@ MAX_UNSENT_UPDATES = 256
 """Updates a client may lag behind before it is disconnected."""
 
 
-def _retrieve_error(future: "Future[None]") -> None:
-    # A peer that went away fails its writes; on_close cleans up after it.
-    if not future.cancelled():
-        future.exception()
-
-
 class SessionSocket(WebSocketHandler):
     """Base for sockets that only serve people who are signed in."""
 
@@ -46,6 +40,30 @@ class SessionSocket(WebSocketHandler):
         self.close(SIGN_IN_REQUIRED, "Sign in first")
         return False
 
+    def on_message(self, message: str | bytes) -> None:
+        """Ignore anything the client sends."""
+
+    def start_write(self, message: str | bytes) -> "Future[None] | None":
+        """Start sending text or bytes; return None if the peer has gone.
+
+        A peer that goes away later fails the write. That needs no handling
+        either, because on_close cleans up.
+        """
+        try:
+            future = self.write_message(
+                message, binary=isinstance(message, bytes)
+            )
+        except WebSocketClosedError:
+            return None
+        future.add_done_callback(_retrieve_error)
+        return future
+
+
+def _retrieve_error(future: "Future[None]") -> None:
+    # Asyncio logs errors that nobody retrieves.
+    if not future.cancelled():
+        future.exception()
+
 
 class FrameSocket(SessionSocket):
     """Streams one camera's analysed frames, skipping what a client misses."""
@@ -68,9 +86,6 @@ class FrameSocket(SessionSocket):
         except NotFoundError:
             self.close(CAMERA_GONE, "Unknown camera")
 
-    def on_message(self, message: str | bytes) -> None:
-        """Ignore anything the client sends."""
-
     def on_close(self) -> None:
         """Stop sending frames."""
         self.service.remove_viewer(self.camera_id, self)
@@ -84,20 +99,17 @@ class FrameSocket(SessionSocket):
         """Send a frame; the next waits until this one is out."""
         if not self.check_session():
             return
-        try:
-            future = self.write_message(message, binary=True)
-        except WebSocketClosedError:
-            return
-        self._sending = True
-        future.add_done_callback(self._frame_sent)
+        future = self.start_write(message)
+        if future is not None:
+            self._sending = True
+            future.add_done_callback(self._frame_sent)
 
     def camera_deleted(self) -> None:
         """Close because the camera is gone."""
         self.close(CAMERA_GONE, "Camera deleted")
 
-    def _frame_sent(self, future: "Future[None]") -> None:
+    def _frame_sent(self, _future: "Future[None]") -> None:
         self._sending = False
-        _retrieve_error(future)
 
 
 class UpdatesSocket(SessionSocket):
@@ -115,9 +127,6 @@ class UpdatesSocket(SessionSocket):
         if self.check_session():
             self.service.add_listener(self)
 
-    def on_message(self, message: str | bytes) -> None:
-        """Ignore anything the client sends."""
-
     def on_close(self) -> None:
         """Stop sending updates."""
         self.service.remove_listener(self)
@@ -131,13 +140,10 @@ class UpdatesSocket(SessionSocket):
             self.service.remove_listener(self)
             self.close(TOO_FAR_BEHIND, "Too far behind")
             return
-        try:
-            future = self.write_message(message)
-        except WebSocketClosedError:
-            return
-        self._unsent += 1
-        future.add_done_callback(self._update_sent)
+        future = self.start_write(message)
+        if future is not None:
+            self._unsent += 1
+            future.add_done_callback(self._update_sent)
 
-    def _update_sent(self, future: "Future[None]") -> None:
+    def _update_sent(self, _future: "Future[None]") -> None:
         self._unsent -= 1
-        _retrieve_error(future)

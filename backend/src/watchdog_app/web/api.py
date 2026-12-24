@@ -13,13 +13,9 @@ from tornado.web import HTTPError, RequestHandler
 from watchdog_app.alerts import normalize_plate
 from watchdog_app.auth.authenticator import Authenticator
 from watchdog_app.domain import Camera, CameraStatus
+from watchdog_app.inputs import REDACTED, InvalidInputError
 from watchdog_app.ports import ModelCatalog
-from watchdog_app.service import (
-    REDACTED,
-    InvalidInputError,
-    NotFoundError,
-    WatchdogService,
-)
+from watchdog_app.service import NotFoundError, WatchdogService
 from watchdog_app.storage import EventQuery
 
 MAX_EVENTS_PER_PAGE = 200
@@ -27,11 +23,32 @@ DEFAULT_EVENTS_PER_PAGE = 50
 
 
 class RequestError(Exception):
-    """A request the API cannot read."""
+    """A request the API refuses, with the status that says why."""
 
-    def __init__(self, status: HTTPStatus, message: str) -> None:
+    def __init__(
+        self,
+        status: HTTPStatus,
+        message: str,
+        fields: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.status = status
+        self.fields = fields or {}
+
+
+def as_request_error(error: object) -> RequestError | None:
+    """Return the answer to a client's mistake; None for other errors."""
+    match error:
+        case RequestError():
+            return error
+        case NotFoundError():
+            return RequestError(HTTPStatus.NOT_FOUND, str(error))
+        case InvalidInputError():
+            return RequestError(
+                HTTPStatus.UNPROCESSABLE_ENTITY, str(error), error.fields
+            )
+        case _:
+            return None
 
 
 def masked_url(url: str) -> str:
@@ -102,17 +119,14 @@ class ApiHandler(RequestHandler):
 
     def write_error(self, status_code: int, **kwargs: Any) -> None:
         """Describe the error as JSON."""
-        error = kwargs.get("exc_info", (None, None, None))[1]
+        message = self._reason
         fields: dict[str, str] = {}
-        if isinstance(error, NotFoundError):
-            status_code, message = HTTPStatus.NOT_FOUND, str(error)
-        elif isinstance(error, InvalidInputError):
-            status_code, message = HTTPStatus.UNPROCESSABLE_ENTITY, str(error)
-            fields = error.fields
-        elif isinstance(error, RequestError):
-            status_code, message = error.status, str(error)
-        else:
-            message = self._reason
+        _, error, _ = kwargs.get("exc_info", (None, None, None))
+        refusal = as_request_error(error)
+        if refusal is not None:
+            status_code = refusal.status
+            message = str(refusal)
+            fields = refusal.fields
         self.send_json(
             {"error": {"message": message, "fields": fields}}, status_code
         )
@@ -124,9 +138,7 @@ class ApiHandler(RequestHandler):
         tb: TracebackType | None,
     ) -> None:
         """Log only errors that are not the client's."""
-        if not isinstance(
-            value, NotFoundError | InvalidInputError | RequestError
-        ):
+        if as_request_error(value) is None:
             super().log_exception(typ, value, tb)
 
 

@@ -41,6 +41,7 @@ All of these are in `backend/src/watchdog_app`.
 | `config.py` | Settings from environment variables |
 | `main.py` | Creates the parts, starts them, shuts them down |
 | `service.py` | Cameras, rules and events, and who hears about them |
+| `inputs.py` | Checks the camera and rule settings that clients send |
 | `alerts.py` | Decides which detections become events; does no input or output |
 | `storage.py` | SQLite database and event pictures |
 | `mqtt.py` | Publishes events and resends unconfirmed ones |

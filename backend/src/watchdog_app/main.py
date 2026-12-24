@@ -38,26 +38,8 @@ async def serve(settings: Settings) -> None:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     storage = Storage(settings.data_dir)
     models = ModelRegistry(settings)
-    service = WatchdogService(
-        storage,
-        models,
-        make_runner=lambda on_frame, on_status: CameraManager(
-            settings, models, on_frame, on_status
-        ),
-        make_publisher=lambda on_change: MqttPublisher(
-            settings, storage, on_change
-        ),
-    )
-
-    def purge() -> None:
-        retention = timedelta(days=settings.event_retention_days)
-        removed = storage.purge(datetime.now(UTC) - retention)
-        if removed:
-            log.info("Removed %d events past the retention period", removed)
-
-    purge()
-    purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)
-    purger.start()
+    service = _make_service(settings, storage, models)
+    purger = _start_purging(settings, storage)
     service.start()
     app = make_app(service, models, authenticator, settings.static_dir)
     server = app.listen(settings.port)
@@ -75,6 +57,37 @@ async def serve(settings: Settings) -> None:
     # record them before the database goes.
     await asyncio.sleep(0)
     storage.close()
+
+
+def _make_service(
+    settings: Settings, storage: Storage, models: ModelRegistry
+) -> WatchdogService:
+    """Connect the service to the real cameras and MQTT broker."""
+    return WatchdogService(
+        storage,
+        models,
+        make_runner=lambda on_frame, on_status: CameraManager(
+            settings, models, on_frame, on_status
+        ),
+        make_publisher=lambda on_change: MqttPublisher(
+            settings, storage, on_change
+        ),
+    )
+
+
+def _start_purging(settings: Settings, storage: Storage) -> PeriodicCallback:
+    """Remove expired events now, and regularly from then on."""
+
+    def purge() -> None:
+        retention = timedelta(days=settings.event_retention_days)
+        removed = storage.purge(datetime.now(UTC) - retention)
+        if removed:
+            log.info("Removed %d events past the retention period", removed)
+
+    purge()
+    purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)
+    purger.start()
+    return purger
 
 
 def _stop_on_signals(stopping: asyncio.Event) -> None:
