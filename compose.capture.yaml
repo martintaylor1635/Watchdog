@@ -1,0 +1,9 @@
+# Video capture card on a Linux machine, for analogue cameras:
+# docker compose -f compose.yaml -f compose.capture.yaml up --build
+services:
+  app:
+    devices:
+      - ${WATCHDOG_CAPTURE_DEVICE:-/dev/video0}
+    # The group that may use the card, as a number: stat -c %g /dev/video0
+    group_add:
+      - "${WATCHDOG_VIDEO_GROUP:-44}"

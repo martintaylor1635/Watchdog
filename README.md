@@ -1,9 +1,10 @@
 # Watchdog
 
-Watchdog watches RTSP cameras. It detects and tracks people, vehicles and other
-objects with YOLO, reads number plates, shows the live video with its detections
-in the browser, on phones as well as computers, and publishes an MQTT event when a detection matches one of your
-alert rules.
+Watchdog watches your cameras: network cameras through ONVIF or RTSP, and older
+analogue CCTV through a recorder, encoder or capture card. It detects and tracks
+people, vehicles and other objects with YOLO, reads number plates, shows the live
+video with its detections in the browser, on phones as well as computers, and
+publishes an MQTT event when a detection matches one of your alert rules.
 
 ![Live view with four cameras](docs/images/live.webp)
 
@@ -47,6 +48,7 @@ you open it to others.
 | Page | Read it to |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Add cameras, watch them, and set up alerts |
+| [Connect cameras](docs/cameras.md) | Connect ONVIF, RTSP and analogue cameras |
 | [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune detection, plates and rules |
 | [Deployment](docs/deployment.md) | Install, configure, secure, back up and update |
 | [Authentication](docs/authentication.md) | Require a login, or try it with a local WSO2 server |

@@ -11,6 +11,7 @@ import { EnabledSwitch } from '../common/EnabledSwitch';
 import { WordList } from '../common/WordList';
 import { useCameraStatus } from '../updates/UpdatesProvider';
 import { FONT_MONO } from '../theme';
+import { shortAddress } from './cameraAddress';
 
 interface CameraRowProps {
   camera: CameraView;
@@ -110,13 +111,8 @@ function CameraFacts({ camera }: { camera: CameraView }) {
         noWrap
         sx={{ fontFamily: FONT_MONO, lineHeight: { md: '1.40625rem' } }}
       >
-        {streamAddress(camera.url)}
+        {shortAddress(camera.url)}
       </Typography>
     </Box>
   );
-}
-
-/** The part of an RTSP URL that tells cameras apart. */
-function streamAddress(url: string): string {
-  return url.replace(/^rtsps?:\/\/([^/]*@)?/i, '');
 }

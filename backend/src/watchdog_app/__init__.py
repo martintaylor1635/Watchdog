@@ -1,1 +1,1 @@
-"""Watchdog: video analytics and alerting for RTSP cameras."""
+"""Watchdog: video analytics and alerting for cameras."""

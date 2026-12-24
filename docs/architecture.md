@@ -6,7 +6,7 @@ moves between them, and why they are built this way.
 ## Overview
 
 ```text
-RTSP camera
+Camera: RTSP, ONVIF or capture card
      │
      ▼
 ┌─ app container, one process ──────────────────────────────┐
@@ -41,6 +41,8 @@ All of these are in `backend/src/watchdog_app`.
 | `config.py` | Settings from environment variables |
 | `main.py` | Creates the parts, starts them, shuts them down |
 | `service.py` | Cameras, rules and events, and who hears about them |
+| `addresses.py` | The forms of camera addresses, and what they contain |
+| `finder.py` | Finds cameras to add: ONVIF devices and capture cards |
 | `inputs.py` | Checks the camera and rule settings that clients send |
 | `alerts.py` | Decides which detections become events; does no input or output |
 | `storage.py` | SQLite database and event pictures |
@@ -48,7 +50,11 @@ All of these are in `backend/src/watchdog_app`.
 | `messages.py` | Encodes WebSocket messages |
 | `auth/` | Decides whose request it is; one class per mechanism |
 | `web/` | HTTP handlers, WebSockets and the built front-end |
-| `vision/capture.py` | Reads RTSP, reconnects, keeps the newest frame |
+| `onvif/` | ONVIF Profile S: search, login, streams |
+| `vision/sources.py` | Opens a camera by the kind of its address |
+| `vision/capture.py` | Reads frames, reconnects, keeps the newest one |
+| `vision/capture_card.py` | Lists and opens capture cards |
+| `vision/analogue.py` | Corrects interlacing and shape of analogue video |
 | `vision/models.py` | Finds model files and loads each once |
 | `vision/detector.py` | YOLO and tracking |
 | `vision/plates.py` | Number plate reading and voting |

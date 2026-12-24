@@ -4,28 +4,21 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.functional_validators import AfterValidator
 
+from watchdog_app.addresses import require_camera_address
+
 PLATE_LABEL = "license_plate"
 """Label of a plate that was read without a surrounding vehicle."""
-
-
-def _require_rtsp(url: str) -> str:
-    """Reject anything OpenCV would open as a local file or web address."""
-    parts = urlsplit(url)
-    if parts.scheme not in {"rtsp", "rtsps"} or not parts.hostname:
-        raise ValueError("must be an rtsp:// or rtsps:// URL with a host")
-    return url
 
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
 ]
 Confidence = Annotated[float, Field(ge=0.0, le=1.0)]
-RtspUrl = Annotated[str, AfterValidator(_require_rtsp)]
+CameraUrl = Annotated[str, AfterValidator(require_camera_address)]
 
 
 class Model(BaseModel):
@@ -61,7 +54,7 @@ class CameraInput(Model):
     """Settings a user chooses for a camera."""
 
     name: Name
-    url: RtspUrl
+    url: CameraUrl
     enabled: bool = True
     models: Annotated[tuple[str, ...], Field(min_length=1)] = ("yolo26n.pt",)
     labels: tuple[str, ...] = ()
@@ -69,6 +62,8 @@ class CameraInput(Model):
     confidence: Confidence = 0.4
     anpr: bool = False
     max_fps: Annotated[float, Field(gt=0, le=60)] = 15.0
+    analogue: bool = False
+    """Correct the interlacing and the shape of analogue video."""
 
 
 class Camera(CameraInput):
@@ -133,6 +128,41 @@ class ModelInfo(Model):
     name: str
     labels: tuple[str, ...]
     builtin: bool
+
+
+class FoundDevice(Model):
+    """An ONVIF device that answered on the network."""
+
+    name: str
+    url: str
+    """Its `onvif://` address, without a login."""
+
+
+class OnvifStream(Model):
+    """A media profile: one picture size of one camera."""
+
+    profile: str
+    name: str
+    source: str
+    """The camera behind it; a recorder or encoder has several."""
+    encoding: str | None
+    width: int | None
+    height: int | None
+
+
+class OnvifDevice(Model):
+    """What an ONVIF device says about itself."""
+
+    manufacturer: str
+    model: str
+    streams: tuple[OnvifStream, ...]
+
+
+class CaptureDevice(Model):
+    """A video capture card of the machine that runs Watchdog."""
+
+    name: str
+    url: str
 
 
 @dataclass(frozen=True, slots=True)

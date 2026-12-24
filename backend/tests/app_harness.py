@@ -25,10 +25,13 @@ from watchdog_app.domain import (
     Box,
     Camera,
     CameraStatus,
+    CaptureDevice,
     Detection,
     Event,
+    FoundDevice,
     ModelInfo,
 )
+from watchdog_app.onvif.device import describe_device
 from watchdog_app.ports import FrameListener, StatusListener
 from watchdog_app.service import WatchdogService
 from watchdog_app.storage import Storage
@@ -153,6 +156,18 @@ class FakePublisher:
         pass
 
 
+class FakeFinder:
+    """Finds a camera and a card; asks real addresses for streams."""
+
+    describe = staticmethod(describe_device)
+
+    def network_devices(self) -> list[FoundDevice]:
+        return [FoundDevice(name="Gate", url="onvif://10.0.0.5")]
+
+    def capture_devices(self) -> list[CaptureDevice]:
+        return [CaptureDevice(name="Card", url="v4l2:///dev/video0")]
+
+
 @dataclass
 class Harness:
     """A running server and its fakes."""
@@ -241,6 +256,7 @@ async def running_app(
         make_app(
             service,
             catalog,
+            FakeFinder(),
             authenticator or NoAuthentication(),
             static_dir,
         )

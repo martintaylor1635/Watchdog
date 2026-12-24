@@ -47,18 +47,15 @@ stops and the login appears again.
 ![The live view before the first camera is added](images/start.webp)
 
 1. Open the app and choose **Add camera**.
-2. Give it a name and its RTSP URL, such as
-   `rtsp://user:password@192.168.1.20:554/stream1`. The path after the port
-   depends on the make of camera; its manual or web page shows it.
+2. Give it a name and connect it. For most network cameras, enter the address,
+   user name and password under **ONVIF**, then choose **Connect and list
+   streams**. [Connect cameras](cameras.md) explains this and the other ways,
+   also for analogue cameras.
 3. Save. The camera shows **Connecting**, then **Online**.
 4. Open **Rules**, choose **New rule** (**New** on a phone after the first one), name it, and add the label `person`.
 
 Walk in front of the camera. The event appears under **Events** and is sent to
 the MQTT broker.
-
-If the user name or password contains a character such as `@`, `/`, `:` or `#`,
-write it in percent-encoded form in the URL. For example, `p@ss` becomes
-`p%40ss`.
 
 ## Live view
 
@@ -209,7 +206,8 @@ not ask, and the changes are lost.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | Name | | Shown on the video and included in alerts |
-| RTSP URL | | Must start with `rtsp://` or `rtsps://` |
+| Address | | How to reach the camera; see [Connect cameras](cameras.md) |
+| Analogue picture | off; on for capture cards | Corrects [analogue video](cameras.md#analogue-cameras) |
 | Models | `yolo26n.pt` | Detection models to run; each extra model adds work |
 | Labels to detect | all | Objects to keep; everything else is ignored |
 | Minimum confidence | 40% | Detections below this are ignored |
@@ -217,8 +215,10 @@ not ask, and the changes are lost.
 | Read number plates | off | Reads the plates of detected vehicles |
 | Enabled | on | Switch off to stop the camera and keep its settings |
 
-The app never shows a saved password; it displays `***`. Leave the URL alone to
-keep the password. To change the URL, enter all of it, including the password.
+The app never shows a saved password; it displays `***`. Leave the address
+alone to keep the password. To change it, enter all of it, including the password.
+The address of an ONVIF camera has the form
+`onvif://user:password@192.168.1.20?profile=stream`.
 
 Saving a change restarts that camera, which interrupts it for a few seconds.
 

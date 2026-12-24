@@ -56,7 +56,7 @@ export function CamerasPage() {
         <EmptyState
           icon={<VideocamOutlinedIcon />}
           title="No cameras yet"
-          description="Add an RTSP camera to start watching and detecting."
+          description="Add a camera to start watching and detecting."
           action={<AddButton verb="Add" noun="camera" onClick={openNew} />}
         />
       ) : (

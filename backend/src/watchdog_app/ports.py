@@ -3,7 +3,16 @@
 from collections.abc import Callable
 from typing import Protocol
 
-from watchdog_app.domain import AnalysedFrame, Camera, CameraStatus, ModelInfo
+from watchdog_app.addresses import OnvifAddress
+from watchdog_app.domain import (
+    AnalysedFrame,
+    Camera,
+    CameraStatus,
+    CaptureDevice,
+    FoundDevice,
+    ModelInfo,
+    OnvifDevice,
+)
 
 FrameListener = Callable[[AnalysedFrame], None]
 StatusListener = Callable[[CameraStatus], None]
@@ -37,3 +46,16 @@ class ModelCatalog(Protocol):
 
         This loads models on first use, so call it off the event loop.
         """
+
+
+class CameraFinder(Protocol):
+    """Finds cameras to add. Every method may take seconds."""
+
+    def network_devices(self) -> list[FoundDevice]:
+        """Return the ONVIF devices on the local network."""
+
+    def describe(self, address: OnvifAddress) -> OnvifDevice:
+        """Return a device's streams, or raise `OnvifError`."""
+
+    def capture_devices(self) -> list[CaptureDevice]:
+        """Return the capture cards of this machine."""

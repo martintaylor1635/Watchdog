@@ -1,4 +1,4 @@
-"""Keep the newest frame of an RTSP stream, reconnecting when it fails."""
+"""Keep the newest frame of a camera, reconnecting when it fails."""
 
 import os
 import threading
@@ -35,7 +35,12 @@ class VideoSource(Protocol):
         ...
 
 
+class SourceError(Exception):
+    """A camera cannot be opened; the message tells people why."""
+
+
 StreamOpener = Callable[[str], VideoSource | None]
+"""Returns None, or raises `SourceError` if it knows the reason."""
 
 
 def open_stream(url: str) -> VideoSource | None:
@@ -62,6 +67,8 @@ def open_stream(url: str) -> VideoSource | None:
 def describe_address(url: str) -> str:
     """Name the camera's host and port without credentials or path."""
     parts = urlsplit(url)
+    if parts.scheme == "v4l2":
+        return parts.path
     host = parts.hostname or "unknown host"
     return f"{host}:{parts.port}" if parts.port else host
 
@@ -110,13 +117,10 @@ def capture_frames(
     address = describe_address(url)
     delay = FIRST_RETRY_S
     while not stopped.is_set():
-        source = opener(url)
-        if source is None:
-            problem = (
-                f"Cannot connect to the camera at {address}. Check the "
-                "address, user name and password, and that the camera is "
-                "on the network."
-            )
+        try:
+            source = _open(opener, url)
+        except SourceError as error:
+            problem = str(error)
         else:
             try:
                 received = _read_frames(source, latest, stopped, report)
@@ -130,6 +134,17 @@ def capture_frames(
         report(CameraState.ERROR, f"{problem} Retrying in {delay:g} s.")
         stopped.wait(delay)
         delay = min(delay * 2, LAST_RETRY_S)
+
+
+def _open(opener: StreamOpener, url: str) -> VideoSource:
+    source = opener(url)
+    if source is None:
+        raise SourceError(
+            f"Cannot connect to the camera at {describe_address(url)}. Check "
+            "the address, user name and password, and that the camera is "
+            "on the network."
+        )
+    return source
 
 
 def _read_frames(

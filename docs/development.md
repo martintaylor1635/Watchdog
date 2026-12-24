@@ -32,7 +32,8 @@ uv run --extra cpu watchdog-app
 
 In Windows PowerShell 5, write `curl.exe` instead of `curl`.
 
-The app listens on **all network interfaces** at port 8080, stores its data in
+The app listens on **all network interfaces** at port 8080 unless you set
+`WATCHDOG_LISTEN`, stores its data in
 `backend/data`, reads your own models from `backend/models`, and looks for a
 broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`. For
 the GPU, use `--extra gpu` and set `WATCHDOG_DEVICE=cuda:0`.
@@ -44,6 +45,7 @@ These variables matter only without Docker:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `WATCHDOG_LISTEN` | all | Address to listen on |
 | `WATCHDOG_PORT` | `8080` | Port to listen on |
 | `WATCHDOG_DATA_DIR` | `data` | Database and event pictures |
 | `WATCHDOG_MODELS_DIR` | `models` | Your own models |
@@ -77,11 +79,14 @@ gate camera is fine.
 | `test_auth.py` | Login, sign-out, forged tokens, what needs a session |
 | `test_api.py` | HTTP requests against a real server |
 | `test_sockets.py` | WebSockets, stale results, lost connections |
+| `test_addresses.py` | Which camera addresses are accepted |
+| `test_onvif.py` | Search, login and streams, against a fake device |
 | `test_storage.py` | Paging, retention, the event queue |
-| `vision/` | Reconnects, filters, plate voting, model files |
+| `vision/` | Reconnects, filters, plate voting, model files, analogue video |
 
 `app_harness.py` starts the real server with a fake camera runner, model list and
-publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave. `vision/vision_fakes.py` replaces models. Front-end tests are next to
+publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave, and
+`fake_onvif.py` an encoder with two cameras. `vision/vision_fakes.py` replaces models. Front-end tests are next to
 the code they test, in files ending in `.test.ts` or `.test.tsx`.
 
 ## Common changes

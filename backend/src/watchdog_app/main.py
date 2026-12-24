@@ -9,6 +9,7 @@ from tornado.ioloop import PeriodicCallback
 
 from watchdog_app.auth import make_authenticator
 from watchdog_app.config import Settings
+from watchdog_app.finder import LocalCameraFinder
 from watchdog_app.mqtt import MqttPublisher
 from watchdog_app.service import WatchdogService
 from watchdog_app.storage import Storage
@@ -41,8 +42,14 @@ async def serve(settings: Settings) -> None:
     service = _make_service(settings, storage, models)
     purger = _start_purging(settings, storage)
     service.start()
-    app = make_app(service, models, authenticator, settings.static_dir)
-    server = app.listen(settings.port)
+    app = make_app(
+        service,
+        models,
+        LocalCameraFinder(),
+        authenticator,
+        settings.static_dir,
+    )
+    server = app.listen(settings.port, settings.listen)
     log.info(
         "Serving on port %d, authentication: %s",
         settings.port,

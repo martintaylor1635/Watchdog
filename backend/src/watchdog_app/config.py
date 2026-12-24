@@ -26,6 +26,8 @@ class Settings(BaseSettings):
         env_prefix="WATCHDOG_", env_ignore_empty=True, frozen=True
     )
 
+    listen: str = ""
+    """Address to listen on; empty means every network interface."""
     port: int = 8080
     data_dir: Path = Path("data")
     """Holds the database and event snapshots."""

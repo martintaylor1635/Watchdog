@@ -8,6 +8,7 @@ import { TagsField } from '../common/TagsField';
 import { Toggle } from '../common/Toggle';
 import { useForm } from '../common/useForm';
 import { useLabelSuggestions, useModels } from '../common/useModels';
+import { ConnectionFields, StoredConnectionFields } from './ConnectionFields';
 
 interface CameraFormValues extends Omit<CameraInput, 'max_fps'> {
   /** Kept as typed so the field can be cleared while editing. */
@@ -23,6 +24,7 @@ const newCamera: CameraFormValues = {
   confidence: 0.4,
   anpr: false,
   max_fps: '15',
+  analogue: false,
 };
 
 function valuesOf(camera: CameraView): CameraFormValues {
@@ -35,6 +37,7 @@ function valuesOf(camera: CameraView): CameraFormValues {
     confidence: camera.confidence,
     anpr: camera.anpr,
     max_fps: String(camera.max_fps),
+    analogue: camera.analogue,
   };
 }
 
@@ -86,23 +89,21 @@ export function CameraFormDialog({
           {...field('name')}
           helperText="Shown on the video and in alerts."
         />
-        <FormTextField
-          label="RTSP URL"
-          required
-          {...field('url')}
-          helperText={
-            camera
-              ? 'The saved password shows as ***. Leave the URL unchanged to keep it, or enter the whole URL with the password.'
-              : 'For example rtsp://user:password@192.168.1.20:554/stream1'
-          }
-          slotProps={{
-            htmlInput: {
-              spellCheck: false,
-              autoCapitalize: 'off',
-              autoCorrect: 'off',
-              inputMode: 'url',
-            },
-          }}
+        {camera ? (
+          <StoredConnectionFields {...field('url')} />
+        ) : (
+          <ConnectionFields
+            {...field('url')}
+            onKindChange={(kind) => {
+              // A capture card always delivers analogue video.
+              field('analogue').onChange(kind === 'capture');
+            }}
+          />
+        )}
+        <Toggle
+          label="Analogue picture"
+          {...field('analogue')}
+          helperText="Removes the comb-like lines around moving objects and restores the 4:3 shape. For cameras on a capture card, recorder or encoder."
         />
         <Toggle
           label="Enabled"

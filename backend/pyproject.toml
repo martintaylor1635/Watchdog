@@ -5,11 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "watchdog-app"
 version = "0.1.0"
-description = "Video analytics and alerting for RTSP cameras"
+description = "Video analytics and alerting for network and analogue cameras"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "numpy>=2",
-    "opencv-python-headless>=4.10,<5",
+    # 4.13 and 4.14 show interlaced video, which analogue cameras send, as
+    # garbage. OpenCV 5.1 has the fix but is untested here.
+    "opencv-python-headless>=4.10,<4.13",
     "paho-mqtt>=2.1,<3",
     "pydantic>=2.11,<3",
     "pydantic-settings>=2.8,<3",
