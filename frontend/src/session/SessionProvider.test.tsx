@@ -29,7 +29,6 @@ function stubServer(session: object) {
     ),
   );
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('WebSocket', FakeWebSocket);
   return state;
 }
 
@@ -46,7 +45,6 @@ function renderApp() {
 
 describe('SessionProvider', () => {
   beforeEach(() => {
-    FakeWebSocket.instances = [];
     history.replaceState(null, '', '/events?label=car');
   });
 

@@ -5,7 +5,6 @@ import { useResource } from './useResource';
 
 describe('useResource', () => {
   it('loads again when the updates begin, as it may have changed', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     const load = vi
       .fn<() => Promise<string>>()
       .mockResolvedValueOnce('old')

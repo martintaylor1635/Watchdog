@@ -1,10 +1,7 @@
 import { vi } from 'vitest';
-import { FakeWebSocket } from './FakeWebSocket';
 
-/** Fakes what live pictures need and jsdom lacks, and forgets old sockets. */
+/** Fakes what live pictures need and jsdom lacks. */
 export function stubLivePictures(): void {
-  FakeWebSocket.instances = [];
-  vi.stubGlobal('WebSocket', FakeWebSocket);
   vi.stubGlobal(
     'ResizeObserver',
     vi.fn(function () {

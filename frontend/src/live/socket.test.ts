@@ -23,9 +23,7 @@ function closeFromServer(code: number) {
 
 describe('keepSocketOpen', () => {
   beforeEach(() => {
-    FakeWebSocket.instances = [];
     vi.useFakeTimers();
-    vi.stubGlobal('WebSocket', FakeWebSocket);
   });
 
   afterEach(() => {

@@ -8,7 +8,6 @@ import { useHeldBackEvents } from './useHeldBackEvents';
 
 describe('useEventFeed', () => {
   it('adds live events only when they match the filters', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     const fetchMock = vi.fn(() =>
       Promise.resolve(Response.json({ events: [], next_cursor: null })),
     );
@@ -62,8 +61,6 @@ describe('useEventFeed', () => {
   });
 
   it('keeps live events that overtake the answer with the first page', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
-    FakeWebSocket.instances = [];
     let answer: (response: Response) => void = () => undefined;
     vi.stubGlobal(
       'fetch',
@@ -105,7 +102,6 @@ describe('useEventFeed', () => {
   });
 
   it('misses no event around the first opening of the socket', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     const answers: ((ids: string[]) => void)[] = [];
     vi.stubGlobal(
       'fetch',
@@ -168,7 +164,6 @@ describe('useEventFeed', () => {
   });
 
   it('drops older events that arrive after the filter changed', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     const page = (id: string, label: string, cursor: string) =>
       Response.json({
         events: [testEvent(id, { cameraId: 'gate', label })],
@@ -218,7 +213,6 @@ describe('useEventFeed', () => {
   });
 
   it('keeps loaded older events when a reload continues the list', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     let firstPage = ['3', '2'];
     vi.stubGlobal(
       'fetch',
@@ -263,7 +257,6 @@ describe('useEventFeed', () => {
   });
 
   it('drops the oldest of too many live events and can load them', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     const at = (number: number) =>
       new Date(Date.UTC(2026, 11, 24) + number * 1000).toISOString();
     const numbered = (number: number) => ({
@@ -336,7 +329,6 @@ describe('useEventFeed', () => {
   });
 
   it('keeps what someone reads further down, and the order of time', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>

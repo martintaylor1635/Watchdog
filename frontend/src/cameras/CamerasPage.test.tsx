@@ -2,7 +2,6 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { SessionProvider } from '../session/SessionProvider';
-import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { ADD_CAMERA_PARAM, CamerasPage } from './CamerasPage';
 
@@ -20,7 +19,6 @@ function BackButton() {
 
 describe('CamerasPage', () => {
   it('leads back to the page whose link opened the form', async () => {
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('fetch', (path: string) =>
       Promise.resolve(Response.json(path === '/api/session' ? session : [])),
     );

@@ -5,7 +5,6 @@ import type { Role, User } from '../api/types';
 import { AppShell } from '../AppShell';
 import { AdminOnly } from '../session/AdminOnly';
 import { SessionProvider } from '../session/SessionProvider';
-import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { UsersPage } from './UsersPage';
 
@@ -35,7 +34,6 @@ function renderUsersPage(role: Role, users: User[] = [invited]) {
     ),
   );
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('WebSocket', FakeWebSocket);
   render(
     <SessionProvider>
       <UpdatesProvider>

@@ -1,7 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CameraView } from '../api/types';
-import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { CameraFormDialog } from './CameraFormDialog';
 
@@ -32,7 +31,6 @@ function serve(patchResponse: () => Response) {
     return Promise.reject(new Error(`unexpected ${path}`));
   });
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubGlobal('WebSocket', FakeWebSocket);
   return () => {
     const patch = fetchMock.mock.calls.find(
       ([, init]) => init?.method === 'PATCH',
@@ -126,7 +124,6 @@ describe('CameraFormDialog when editing', () => {
 describe('CameraFormDialog when adding', () => {
   function serveNewCamera(answers: Record<string, () => Response>) {
     const posts: Record<string, unknown> = {};
-    vi.stubGlobal('WebSocket', FakeWebSocket);
     vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
       if (typeof init?.body === 'string') posts[path] = JSON.parse(init.body);
       const answer = answers[path];
