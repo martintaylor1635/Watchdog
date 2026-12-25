@@ -193,7 +193,7 @@ export function ResetZoomButton({
         color: 'common.white',
         bgcolor: surface.overPicture,
         backdropFilter: 'blur(8px)',
-        '&:hover': { bgcolor: 'rgba(12, 13, 15, 0.85)' },
+        '&:hover': { bgcolor: surface.overPictureHover },
         '&:focus-visible': { outlineColor: 'white' },
       }}
     >

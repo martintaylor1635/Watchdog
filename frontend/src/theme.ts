@@ -12,6 +12,7 @@ export const surface = {
   picture: '#16181b',
   /** Behind white text and buttons that lie on top of a picture. */
   overPicture: 'rgba(12, 13, 15, 0.62)',
+  overPictureHover: 'rgba(12, 13, 15, 0.85)',
 } as const;
 
 export const FONT_SANS = '"Geist Variable", system-ui, sans-serif';
