@@ -51,7 +51,7 @@ log = logging.getLogger(__name__)
 
 
 class NotFoundError(LookupError):
-    """No camera, rule or event has the ID."""
+    """Nothing that Watchdog stores has the ID."""
 
 
 class Publisher(Protocol):

@@ -1,4 +1,4 @@
-"""Turns what clients send into valid camera and rule settings."""
+"""Checks what clients send and turns it into settings."""
 
 from typing import Any
 from urllib.parse import urlsplit
