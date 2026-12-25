@@ -39,8 +39,9 @@ instead, and in version 5 write `curl.exe` instead of `curl`.
 
 The app listens on `127.0.0.1` at port 8080, stores its data in
 `backend/data`, reads your own models from `backend/models`, and looks for a
-broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`. For
-the GPU, use `--extra gpu` and set `WATCHDOG_DEVICE=cuda:0`.
+broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`;
+`npm run dev` works only with port 8080. For the GPU, use `--extra gpu` and set
+`WATCHDOG_DEVICE=cuda:0`.
 
 Without `WATCHDOG_STATIC_DIR` the app serves only the API. Point the variable at
 `frontend/dist` after `npm run build`, or use `npm run dev` and set
@@ -81,6 +82,7 @@ the demo gate camera is fine.
 | File in `backend/tests` | Covers |
 | --- | --- |
 | `test_alerts.py` | A table of cases for when rules fire |
+| `test_config.py` | Settings that are lists |
 | `test_auth.py` | Login, sign-out, forged tokens, what needs a session |
 | `test_access.py` | Roles, and giving and taking away access |
 | `test_api.py` | HTTP requests against a real server |
