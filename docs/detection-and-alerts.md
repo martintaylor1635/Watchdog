@@ -17,7 +17,7 @@ when you get too many or too few.
 What the camera's settings remove never reaches a rule. A rule for `person` at
 30% has no effect below 40% on a camera whose own minimum is 40%.
 
-## Models
+## YOLO models
 
 The built-in model, `yolo26n.pt`, knows the 80 everyday objects of the
 [COCO dataset](https://docs.ultralytics.com/datasets/detect/coco), such as
@@ -37,7 +37,7 @@ alerts.
 After replacing a model file with another of the same name, restart the app;
 loaded models stay in memory.
 
-## Tracking
+## Object tracking
 
 Watchdog uses ByteTrack. It links boxes by position and movement, not by
 appearance. As a result:
@@ -49,10 +49,9 @@ appearance. As a result:
 - At very low frame rates, fast objects move too far between pictures and get new
   numbers.
 
-## Number plates
+## Number plate recognition (ANPR)
 
-Number plate recognition is also known as ANPR, ALPR or licence plate recognition.
-Reading happens in two steps: one model finds the plate inside a vehicle's box,
+ANPR is also called ALPR or licence plate recognition. Reading happens in two steps: one model finds the plate inside a vehicle's box,
 and another reads its characters. A plate is reported only after **two reads
 agree**. After three matching reads Watchdog stops reading that vehicle, which
 keeps the cost low.
@@ -111,7 +110,7 @@ because hyphens are removed first.
 Tracks and cooldowns are kept in memory. After the app restarts, objects in view
 count as new and alert again.
 
-## Tuning
+## Reduce false and missed alerts
 
 | Problem | Try |
 | --- | --- |

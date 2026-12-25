@@ -1,6 +1,7 @@
 # Troubleshooting cameras, GPU, MQTT and login
 
-Start with these three commands:
+Find out why a camera does not connect, a GPU is not used, alerts do not arrive or
+signing in fails. Start with these three commands:
 
 ```shell
 docker compose ps

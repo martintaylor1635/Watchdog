@@ -1,7 +1,8 @@
 # Authentication with OpenID Connect
 
-Everyone has to sign in to use Watchdog, through an OpenID Connect provider. It
-does not start until you connect one.
+Everyone has to sign in to use Watchdog, through an OpenID Connect provider that
+you choose, for single sign-on with your existing accounts. Watchdog does not
+start until you connect one.
 
 OpenID Connect (OIDC) is the login layer on top of OAuth 2.0. Keycloak, Microsoft
 Entra ID, Okta, Auth0, Google and WSO2 Identity Server all offer it. Watchdog

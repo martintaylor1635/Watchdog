@@ -1,6 +1,7 @@
 # Custom YOLO models
 
-Put YOLO detection models here as `.pt` or `.onnx` files. They appear in the
+To detect objects that the built-in model does not know, put your own YOLO
+detection models here as `.pt` or `.onnx` files. They appear in the
 camera form without a restart, and the labels come from the model itself. A
 file named `yolo26n.pt` replaces the built-in model.
 

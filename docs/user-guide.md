@@ -1,7 +1,8 @@
 # Watchdog user guide
 
-This guide covers the web app: adding cameras, watching them, and setting up
-alerts. To install Watchdog, see [Deployment](deployment.md).
+This guide covers the web app: adding security cameras, watching them live in the
+browser, and setting up alerts for people, vehicles and number plates. To install
+Watchdog, see [Deployment](deployment.md).
 
 - [Find your way around](#find-your-way-around)
 - [Sign in](#sign-in)
@@ -88,7 +89,7 @@ window, unless that would make them too small.
 **Full screen** shows nothing but the cameras, for example on a wall monitor.
 Leave it with the button in the corner or the Escape key.
 
-![The live view in full screen](images/live-full-screen.jpeg)
+![Live view of the security cameras in full screen](images/live-full-screen.jpeg)
 
 On a phone the pictures fill the width. **Two cameras per row** gives an overview,
 and your browser remembers that choice too.
@@ -124,7 +125,7 @@ A camera that somebody else adds appears after you reload the page.
 
 ## Single camera
 
-![A camera with a number plate and its recent events](images/camera.jpeg)
+![A live camera with detected cars, a recognised number plate and recent events](images/camera.jpeg)
 
 The strip of names switches to another camera, and so do the arrow keys and, on a
 touch screen, a swipe across the picture. A coloured dot marks a camera that is
@@ -132,7 +133,7 @@ not online. On a phone the picture stays in view while you scroll.
 
 | Picture and details | Zoomed in | Something is wrong |
 | --- | --- | --- |
-| <img src="images/camera-phone.jpeg" alt="A camera on a phone" width="240"> | <img src="images/camera-zoomed-phone.jpeg" alt="The picture zoomed to the number plate" width="240"> | <img src="images/camera-error-phone.jpeg" alt="A camera that cannot be reached" width="240"> |
+| <img src="images/camera-phone.jpeg" alt="Live camera with detected cars on a phone" width="240"> | <img src="images/camera-zoomed-phone.jpeg" alt="Live picture zoomed in on a recognised number plate" width="240"> | <img src="images/camera-error-phone.jpeg" alt="A camera that cannot be reached" width="240"> |
 
 Turn the phone sideways to give the picture the whole height. Scroll down for the
 details.
@@ -161,7 +162,7 @@ the latest ten events from this camera.
 
 ## Events
 
-![Events grouped by day](images/events.jpeg)
+![Detection events grouped by day](images/events.jpeg)
 
 An event is recorded when a detection matches a rule. Events are grouped by day,
 newest first, and new ones appear by themselves. If you have scrolled down, they
@@ -177,11 +178,11 @@ picture of the camera.
 
 | The list | One event |
 | --- | --- |
-| <img src="images/events-phone.jpeg" alt="Events on a phone" width="240"> | <img src="images/event-phone.jpeg" alt="One event on a phone" width="240"> |
+| <img src="images/events-phone.jpeg" alt="Detection events on a phone" width="240"> | <img src="images/event-phone.jpeg" alt="One detection event on a phone" width="240"> |
 
 ### Filter
 
-![Events of one camera with a part of a plate](images/events-filtered.jpeg)
+![Events filtered by camera and part of a number plate](images/events-filtered.jpeg)
 
 You can filter by camera, label, and part of a number plate. The filter is part
 of the page address, so you can bookmark it. Plate filters ignore case, spaces
@@ -237,7 +238,7 @@ Saving a change restarts that camera, which interrupts it for a few seconds.
 
 ## Alert rules
 
-![Alert rules](images/rules.jpeg)
+![Object detection alert rules](images/rules.jpeg)
 
 Each rule is described in a sentence, and the switch next to it turns it on or
 off.
@@ -246,7 +247,7 @@ off.
 
 ### Rule settings
 
-![The settings of a rule](images/rule-form.jpeg)
+![The settings of an alert rule](images/rule-form.jpeg)
 
 A detection must meet every condition in a rule.
 

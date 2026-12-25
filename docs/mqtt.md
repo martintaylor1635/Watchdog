@@ -60,7 +60,7 @@ docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 | `id` | Unique ID of the event; use it to ignore duplicates |
 | `occurred_at` | When the picture was received, in UTC |
 | `rule_name`, `camera_name` | Names at the time of the event |
-| `detection.label` | What was recognised; `license_plate` for a [plate without a vehicle](detection-and-alerts.md#number-plates) |
+| `detection.label` | What was recognised; `license_plate` for a [plate without a vehicle](detection-and-alerts.md#number-plate-recognition-anpr) |
 | `detection.confidence` | 0 to 1 |
 | `detection.box` | Corners as fractions of the picture; `x1`, `y1` is top left |
 | `detection.model` | Model that found the object or the plate |

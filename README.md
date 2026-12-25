@@ -22,7 +22,7 @@ The [user guide](docs/user-guide.md) shows every page.
 - **Real-time object detection:** YOLO finds 80 kinds of objects, such as people,
   cars and dogs, and ByteTrack follows them. You can add
   [your own YOLO models](models/README.md).
-- **Number plate recognition:** [reads plates](docs/detection-and-alerts.md#number-plates)
+- **Number plate recognition:** [reads plates](docs/detection-and-alerts.md#number-plate-recognition-anpr)
   and alerts on the ones that match a pattern.
 - **MQTT alerts:** connect [Home Assistant](docs/mqtt.md#home-assistant), or
   [your own software](docs/mqtt.md#example-subscriber).

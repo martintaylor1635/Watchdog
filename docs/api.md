@@ -1,6 +1,7 @@
 # Watchdog HTTP and WebSocket API
 
-The web app uses this API for everything, so your own software can do the same.
+Manage cameras and alert rules, read detection events, and receive live pictures
+from your own software. The web app uses this API for everything.
 The base address is `http://localhost:8080`.
 
 Every request and WebSocket, except `/api/health` and `/api/session`, needs an
