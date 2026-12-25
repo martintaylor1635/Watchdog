@@ -1,4 +1,8 @@
 import asyncio
+import threading
+
+import pytest
+from tornado.ioloop import IOLoop
 
 from app_harness import async_test, event
 from fake_broker import FakeBroker, Message, running_broker
@@ -87,3 +91,22 @@ async def test_unconfirmed_events_are_sent_again_after_a_restart() -> None:
     assert first == second
     assert confirmed == ["e1", "e2"]
     assert outbox.waiting == {}
+
+
+@async_test
+async def test_closing_survives_a_connection_lost_moments_ago(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with running_broker() as broker:
+        publisher = await connected_publisher(broker, FakeOutbox())
+        # Nothing runs on the loop from here to the close, so the publisher
+        # does not yet know what paho's thread is about to report.
+        reported = threading.Event()
+        monkeypatch.setattr(
+            IOLoop.current(), "add_callback", lambda *_: reported.set()
+        )
+        broker.lose_client()
+        assert reported.wait(5)
+        publisher.close()
+
+    assert not publisher.connected
