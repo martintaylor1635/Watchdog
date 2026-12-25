@@ -10,6 +10,10 @@ you add a camera.
 | Analogue cameras without a recorder, or one without a network port | A [capture card](#capture-card) |
 | Any other device with a video stream | [RTSP](#rtsp) |
 
+Pictures may have up to 67 megapixels (8192 × 8192), twice as many as 8K cameras
+send. Watchdog refuses larger ones, because they could use up the memory that all
+cameras share.
+
 ## ONVIF
 
 ONVIF is a common language of cameras, recorders and encoders. Watchdog uses the
@@ -84,7 +88,7 @@ has to turn it into digital video:
 a moment later, so moving objects get edges like a comb. Its pixels are also not
 square, so everything looks too wide or too narrow. Both make detection worse.
 Leave the setting off for digital cameras. It does nothing to pictures higher
-than 576 lines, such as those of HD analogue cameras.
+than 576 lines, such as those of HD analogue cameras, or wider than 1920 pixels.
 
 Expect less than from a network camera: at most 576 lines, of which moving
 objects use half. People and vehicles are detected well at a normal distance, but

@@ -14,6 +14,7 @@ from watchdog_app.vision.analogue import correct_analogue
         ((704, 288), (704, 528)),
         ((640, 480), (640, 480)),
         ((1280, 720), (1280, 720)),
+        ((4000, 16), (4000, 16)),
     ],
 )
 def test_analogue_picture_gets_its_shape_back(

@@ -161,6 +161,25 @@ def test_reconnects_after_failures_and_reports_without_address(
     )
 
 
+def test_pictures_that_become_huge_end_the_stream(
+    recorder: Recorder, make_manager: Callable[..., CameraManager]
+) -> None:
+    class GrowingSource(Source):
+        def read(self) -> tuple[bool, np.typing.NDArray[np.uint8] | None]:
+            ok, image = super().read()
+            if ok:
+                return ok, image
+            # Looks its size without taking the memory.
+            return True, np.broadcast_to(np.uint8(0), (16384, 8192, 3))
+
+    manager = make_manager(lambda _url: GrowingSource(frames=1))
+
+    manager.start(camera())
+    wait_until(lambda: CameraState.ERROR in recorder.states())
+
+    assert "8192 x 16384 pixels" in (recorder.statuses[-1].message or "")
+
+
 def test_no_listener_is_called_after_stop_returns(
     recorder: Recorder, make_manager: Callable[..., CameraManager]
 ) -> None:

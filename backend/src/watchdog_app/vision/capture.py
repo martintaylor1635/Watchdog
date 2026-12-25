@@ -20,6 +20,8 @@ OPEN_TIMEOUT_MS = 5_000
 READ_TIMEOUT_MS = 5_000
 FIRST_RETRY_S = 1.0
 LAST_RETRY_S = 30.0
+MAX_PIXELS = 8192 * 8192
+"""Twice what 8K cameras send; a decoded picture of it takes 200 MB."""
 
 
 class VideoSource(Protocol):
@@ -60,10 +62,28 @@ def open_stream(url: str) -> VideoSource | None:
             READ_TIMEOUT_MS,
         ],
     )
-    if capture.isOpened():
-        return capture
-    capture.release()
-    return None
+    if not capture.isOpened():
+        capture.release()
+        return None
+    try:
+        # Reading would decode the first picture before anyone can check it.
+        _require_acceptable_size(
+            int(capture.get(cv2.CAP_PROP_FRAME_WIDTH)),
+            int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT)),
+        )
+    except SourceError:
+        capture.release()
+        raise
+    return capture
+
+
+def _require_acceptable_size(width: int, height: int) -> None:
+    """Raise `SourceError` for pictures that would exhaust the memory."""
+    if width * height > MAX_PIXELS:
+        raise SourceError(
+            f"The camera sends pictures of {width} x {height} pixels, which "
+            "is more than Watchdog accepts. Choose a smaller stream."
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,13 +131,13 @@ def capture_frames(
     while not stopped.is_set():
         try:
             source = _open(opener, url)
-        except SourceError as error:
-            problem = str(error)
-        else:
             try:
                 received = _read_frames(source, latest, stopped, report)
             finally:
                 source.release()
+        except SourceError as error:
+            problem = str(error)
+        else:
             if received:
                 delay = FIRST_RETRY_S
             problem = "Lost the stream from the camera."
@@ -144,12 +164,17 @@ def _read_frames(
     stopped: threading.Event,
     report: StatusReport,
 ) -> bool:
-    """Read until the stream fails; return whether any frame arrived."""
+    """Read until the stream fails; return whether any frame arrived.
+
+    Raise `SourceError` if the pictures are or become too large.
+    """
     received = False
     while not stopped.is_set():
         ok, image = source.read()
         if not ok or image is None:
             break
+        height, width = image.shape[:2]
+        _require_acceptable_size(width, height)
         latest.put(np.asarray(image, dtype=np.uint8))
         if not received:
             received = True
