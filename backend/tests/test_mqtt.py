@@ -6,6 +6,7 @@ from tornado.ioloop import IOLoop
 
 from app_harness import async_test, event
 from fake_broker import FakeBroker, Message, running_broker
+from watchdog_app import mqtt
 from watchdog_app.config import Settings
 from watchdog_app.domain import Event
 from watchdog_app.mqtt import MqttPublisher
@@ -91,6 +92,33 @@ async def test_unconfirmed_events_are_sent_again_after_a_restart() -> None:
     assert first == second
     assert confirmed == ["e1", "e2"]
     assert outbox.waiting == {}
+
+
+@async_test
+async def test_only_so_many_events_wait_for_confirmation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(mqtt, "MAX_IN_FLIGHT", 2)
+    events = [event(f"e{number}") for number in range(5)]
+    outbox = FakeOutbox(*events)
+    with running_broker() as broker:
+        broker.confirms_events = False
+        publisher = await connected_publisher(broker, outbox)
+        late = event("late")
+        outbox.waiting[late.id] = late
+        publisher.publish(late)
+        publisher.close()
+        withheld = await received(broker, 4)
+
+        broker.confirms_events = True
+        publisher = await connected_publisher(broker, outbox)
+        async with asyncio.timeout(5):
+            confirmed = [await outbox.confirmed.get() for _ in range(6)]
+        publisher.close()
+
+    assert withheld[0] == ONLINE
+    assert withheld[3] == OFFLINE
+    assert confirmed == ["e0", "e1", "e2", "e3", "e4", "late"]
 
 
 @async_test

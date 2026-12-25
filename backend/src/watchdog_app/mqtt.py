@@ -18,6 +18,9 @@ log = logging.getLogger(__name__)
 
 KEEPALIVE_SECONDS = 30
 CLOSE_TIMEOUT_SECONDS = 2.0
+MAX_IN_FLIGHT = 10_000
+"""Unconfirmed events given to paho. Message IDs repeat after 65,535, and an
+event with a used ID would count as confirmed without having been sent."""
 UNSAFE_TOPIC_CHARACTERS = re.compile(r"[^A-Za-z0-9_-]")
 
 
@@ -60,6 +63,8 @@ class MqttPublisher:
         self._status_topic = f"{settings.mqtt_topic_prefix}/status"
         # Event IDs by message ID, from hand-over to acknowledgement.
         self._in_flight: dict[int, str] = {}
+        # Whether events wait in the outbox until the others are confirmed.
+        self._behind = False
         self._last_problem: str | None = None
         self._client = self._make_client()
 
@@ -73,8 +78,10 @@ class MqttPublisher:
         self._client.loop_start()
 
     def publish(self, event: Event) -> None:
-        """Send an event now if connected, else on the next connect."""
-        if self.connected:
+        """Send an event now if possible, else once the broker is ready."""
+        if len(self._in_flight) >= MAX_IN_FLIGHT:
+            self._behind = True
+        if self.connected and not self._behind:
             self._send(event)
 
     def close(self) -> None:
@@ -169,11 +176,21 @@ class MqttPublisher:
         )
         self._last_problem = None
         self._client.publish(self._status_topic, "online", qos=1, retain=True)
-        in_flight = set(self._in_flight.values())
-        for event in self._outbox.unpublished():
-            if event.id not in in_flight:
-                self._send(event)
+        self._send_waiting()
         self._set_connected(True)
+
+    def _send_waiting(self) -> None:
+        """Send unpublished events, as many as may be in flight."""
+        in_flight = set(self._in_flight.values())
+        waiting = [
+            event
+            for event in self._outbox.unpublished()
+            if event.id not in in_flight
+        ]
+        room = MAX_IN_FLIGHT - len(in_flight)
+        for event in waiting[:room]:
+            self._send(event)
+        self._behind = len(waiting) > room
 
     def _handle_disconnected(self, reason: str) -> None:
         if self.connected:
@@ -184,6 +201,8 @@ class MqttPublisher:
         event_id = self._in_flight.pop(mid, None)
         if event_id is not None:
             self._outbox.mark_published(event_id)
+        if self.connected and self._behind and not self._in_flight:
+            self._send_waiting()
 
     def _report_problem(self, problem: str) -> None:
         # Paho retries every few seconds; say each new problem once.
