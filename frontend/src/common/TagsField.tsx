@@ -42,7 +42,9 @@ export function TagsField({
       loading={loading}
       getOptionLabel={optionLabel}
       onChange={(_, next) => {
-        onChange(next.map((item) => item.trim()).filter(Boolean));
+        const values = next.map((item) => item.trim()).filter(Boolean);
+        // Autocomplete compares before trimming, so it misses "car" and "car ".
+        onChange([...new Set(values)]);
       }}
       renderInput={(params) => (
         <TextField
