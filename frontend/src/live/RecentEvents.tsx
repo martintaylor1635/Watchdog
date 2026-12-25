@@ -4,6 +4,7 @@ import Typography from '@mui/material/Typography';
 import { Link as RouterLink } from 'react-router';
 import type { CameraView } from '../api/types';
 import { LoadState } from '../common/LoadState';
+import { noFilter } from '../events/eventFilter';
 import { EventList } from '../events/EventList';
 import { useEventFeed } from '../events/useEventFeed';
 
@@ -12,7 +13,7 @@ const RECENT_EVENTS = 10;
 /** The camera's latest events, with a link to all of them. */
 export function RecentEvents({ camera }: { camera: CameraView }) {
   const feed = useEventFeed(
-    { cameraId: camera.id, label: '', plate: '' },
+    { ...noFilter, cameraId: camera.id },
     RECENT_EVENTS,
   );
   const events = feed.events.slice(0, RECENT_EVENTS);

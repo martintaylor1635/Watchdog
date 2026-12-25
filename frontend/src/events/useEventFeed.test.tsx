@@ -71,10 +71,9 @@ describe('useEventFeed', () => {
           }),
       ),
     );
-    const { result } = renderHook(
-      () => useEventFeed({ cameraId: '', label: '', plate: '' }, 50),
-      { wrapper: UpdatesProvider },
-    );
+    const { result } = renderHook(() => useEventFeed(noFilter, 50), {
+      wrapper: UpdatesProvider,
+    });
 
     const updates = FakeWebSocket.instances.at(-1);
     act(() => {
@@ -186,7 +185,7 @@ describe('useEventFeed', () => {
       }),
     );
     const { result, rerender } = renderHook(
-      ({ label }) => useEventFeed({ cameraId: '', label, plate: '' }, 1),
+      ({ label }) => useEventFeed({ ...noFilter, label }, 1),
       { wrapper: UpdatesProvider, initialProps: { label: '' } },
     );
     const ids = () => result.current.events.map((shown) => shown.id);
@@ -226,10 +225,9 @@ describe('useEventFeed', () => {
         );
       }),
     );
-    const { result } = renderHook(
-      () => useEventFeed({ cameraId: '', label: '', plate: '' }, 2),
-      { wrapper: UpdatesProvider },
-    );
+    const { result } = renderHook(() => useEventFeed(noFilter, 2), {
+      wrapper: UpdatesProvider,
+    });
     const ids = () => result.current.events.map((shown) => shown.id);
     await waitFor(() => {
       expect(ids()).toEqual(['3', '2']);
