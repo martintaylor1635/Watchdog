@@ -104,9 +104,66 @@ def test_a_camera_with_the_wrong_certificate_is_refused(
 
     with (
         camera(shown) as port,
-        pytest.raises(SourceError, match="certificate is not accepted"),
+        pytest.raises(SourceError, match="certificate is") as refusal,
     ):
         verified_address(f"rtsps://me:secret@127.0.0.1:{port}/", trusted)
+
+    # Viewers see this message, but may not see addresses.
+    assert "127.0.0.1" not in str(refusal.value)
+
+
+def test_a_camera_signed_by_a_simple_authority_is_accepted(
+    tmp_path: Path,
+) -> None:
+    # It lacks what RFC 5280 asks for, as many that are made by hand do.
+    now = datetime.now(UTC)
+    authority_key = ec.generate_private_key(ec.SECP256R1())
+    authority_name = x509.Name(
+        [x509.NameAttribute(NameOID.COMMON_NAME, "authority")]
+    )
+    key = ec.generate_private_key(ec.SECP256R1())
+
+    def unsigned(
+        name: x509.Name, public_key: ec.EllipticCurvePublicKey
+    ) -> x509.CertificateBuilder:
+        return (
+            x509.CertificateBuilder()
+            .subject_name(name)
+            .issuer_name(authority_name)
+            .public_key(public_key)
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - timedelta(days=1))
+            .not_valid_after(now + timedelta(days=1))
+        )
+
+    authority = (
+        unsigned(authority_name, authority_key.public_key())
+        .add_extension(x509.BasicConstraints(True, None), critical=True)
+        .sign(authority_key, SHA256())
+    )
+    names = x509.SubjectAlternativeName(
+        [x509.IPAddress(ip_address("127.0.0.1"))]
+    )
+    signed = (
+        unsigned(x509.Name([]), key.public_key())
+        .add_extension(names, critical=False)
+        .sign(authority_key, SHA256())
+    )
+    trusted = tmp_path / "authority.pem"
+    trusted.write_bytes(authority.public_bytes(Encoding.PEM))
+    shown = tmp_path / "camera.pem"
+    shown.write_bytes(
+        signed.public_bytes(Encoding.PEM)
+        + key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    )
+
+    with camera(shown) as port:
+        address = verified_address(f"rtsps://127.0.0.1:{port}/", trusted)
+        with socket.create_connection(
+            ("127.0.0.1", urlsplit(address).port or 0), 5
+        ) as player:
+            player.sendall(b"play")
+            assert player.recv(1024) == b"PLAY"
 
 
 def test_an_unreachable_camera_is_reported(tmp_path: Path) -> None:
