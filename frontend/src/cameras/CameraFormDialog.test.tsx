@@ -166,9 +166,9 @@ describe('CameraFormDialog when adding', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Search the network' }),
     );
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Recorder/ }),
-    );
+    const found = await screen.findByRole('button', { name: /Recorder/ });
+    expect(screen.getByText(/can learn the password/)).toBeVisible();
+    await userEvent.click(found);
     await userEvent.type(screen.getByLabelText(/^User name/), 'admin');
     await userEvent.type(screen.getByLabelText(/^Password/), 'a@b');
     await userEvent.click(

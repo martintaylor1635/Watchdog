@@ -5,6 +5,7 @@ import List from '@mui/material/List';
 import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
 import { useState } from 'react';
 import { api } from '../api/client';
 import type { FoundDevice, OnvifDevice, OnvifStream } from '../api/types';
@@ -143,32 +144,38 @@ function NetworkSearch({
         </Alert>
       )}
       {Boolean(search.data?.length) && (
-        <List
-          aria-label="Devices found"
-          disablePadding
-          sx={{
-            mt: 1.5,
-            border: 1,
-            borderColor: 'divider',
-            borderRadius: 1,
-            maxHeight: 240,
-            overflowY: 'auto',
-          }}
-        >
-          {search.data?.map((device) => (
-            <ListItemButton
-              key={device.url}
-              onClick={() => {
-                onChoose(device);
-              }}
-            >
-              <ListItemText
-                primary={device.name || 'Unnamed device'}
-                secondary={shortAddress(device.url)}
-              />
-            </ListItemButton>
-          ))}
-        </List>
+        <>
+          <Typography variant="body2" color="textSecondary" sx={{ mt: 1.5 }}>
+            Devices choose these names themselves. Check that the address is
+            your camera’s, as the device you choose can learn the password.
+          </Typography>
+          <List
+            aria-label="Devices found"
+            disablePadding
+            sx={{
+              mt: 1.5,
+              border: 1,
+              borderColor: 'divider',
+              borderRadius: 1,
+              maxHeight: 240,
+              overflowY: 'auto',
+            }}
+          >
+            {search.data?.map((device) => (
+              <ListItemButton
+                key={device.url}
+                onClick={() => {
+                  onChoose(device);
+                }}
+              >
+                <ListItemText
+                  primary={device.name || 'Unnamed device'}
+                  secondary={shortAddress(device.url)}
+                />
+              </ListItemButton>
+            ))}
+          </List>
+        </>
       )}
     </div>
   );

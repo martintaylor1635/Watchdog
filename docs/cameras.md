@@ -51,6 +51,19 @@ Devices that offer ONVIF only over HTTPS, or only Profile T, do not work. Use
 their RTSP address. The form refuses an `https://` address for ONVIF, because
 Watchdog would connect without encryption.
 
+### Protect the password
+
+ONVIF and RTSP do not prove that a device is the one you think it is. Names in
+the search come from the devices themselves, and any computer on the network can
+answer. Watchdog hands the ONVIF login over only in scrambled form, but the video
+login goes in clear text to a device that asks for it that way (RTSP Basic), as
+some real cameras do. Therefore:
+
+- check the address before you enter a password;
+- give the camera a **separate user** that can only view video, with a password
+  that you use nowhere else;
+- keep cameras in a network of their own if you can.
+
 ### Search from Docker
 
 The search does not pass Docker's own network. On Linux, add
