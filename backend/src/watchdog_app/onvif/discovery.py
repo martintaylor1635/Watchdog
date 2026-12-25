@@ -15,6 +15,10 @@ GROUP = ("239.255.255.250", 3702)
 WAIT_S = 3.0
 SCOPE = "onvif://www.onvif.org/"
 MAX_DATAGRAM_BYTES = 65_535
+MAX_DEVICES = 256
+"""Where a search stops, as one host can pretend to be any number."""
+MAX_NAME_LENGTH = 80
+MAX_URL_LENGTH = 255
 PROBE = (
     '<?xml version="1.0" encoding="utf-8"?>'
     '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"'
@@ -40,9 +44,15 @@ def discover(
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as connection:
         for interface in _interfaces():
             _send(connection, probe, group, interface)
-        for answer, sender in _answers(connection, wait):
-            for device in _devices(answer, sender):
-                found.setdefault(device.url, device)
+        devices = (
+            device
+            for answer, sender in _answers(connection, wait)
+            for device in _devices(answer, sender)
+        )
+        for device in devices:
+            found.setdefault(device.url, device)
+            if len(found) == MAX_DEVICES:
+                break
     return sorted(found.values(), key=lambda device: (device.name, device.url))
 
 
@@ -95,12 +105,10 @@ def _devices(answer: bytes, sender: str) -> Iterator[FoundDevice]:
         return
     for match in envelope.iterfind(".//{*}ProbeMatch"):
         url = _device_url(match.findtext("{*}XAddrs") or "", sender)
-        if url:
+        if url and len(url) <= MAX_URL_LENGTH:
             scopes = (match.findtext("{*}Scopes") or "").split()
-            yield FoundDevice(
-                name=_scope(scopes, "name") or _scope(scopes, "hardware"),
-                url=url,
-            )
+            name = _scope(scopes, "name") or _scope(scopes, "hardware")
+            yield FoundDevice(name=name[:MAX_NAME_LENGTH], url=url)
 
 
 def _device_url(service_urls: str, sender: str) -> str | None:

@@ -9,6 +9,7 @@ import pytest
 
 from fake_onvif import LOGIN, FakeOnvifDevice, onvif_device
 from watchdog_app.addresses import OnvifAddress
+from watchdog_app.domain import FoundDevice
 from watchdog_app.onvif import soap
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
@@ -193,17 +194,8 @@ MATCH = """<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
 </e:Body></e:Envelope>"""
 
 
-def test_discovery_returns_each_device_once() -> None:
-    addresses = (
-        "http://169.254.1.1/onvif/device_service "
-        "http://127.0.0.1:8000/onvif/device_service"
-    )
-    answers = [
-        b"junk",
-        MATCH.format(addresses).encode(),
-        MATCH.format(addresses).encode(),
-        MATCH.format("https://127.0.0.1/onvif/device_service").encode(),
-    ]
+def found_from(answers: list[bytes]) -> tuple[list[FoundDevice], bytes]:
+    """Return what a search makes of these answers, and its question."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as responder:
         responder.bind(("127.0.0.1", 0))
         responder.settimeout(5)
@@ -219,8 +211,43 @@ def test_discovery_returns_each_device_once() -> None:
         thread.start()
         found = discover(responder.getsockname(), wait=0.5)
         thread.join()
+    return found, probes[0]
+
+
+def test_discovery_returns_each_device_once() -> None:
+    addresses = (
+        "http://169.254.1.1/onvif/device_service "
+        "http://127.0.0.1:8000/onvif/device_service"
+    )
+    answers = [
+        b"junk",
+        MATCH.format(addresses).encode(),
+        MATCH.format(addresses).encode(),
+        MATCH.format("https://127.0.0.1/onvif/device_service").encode(),
+    ]
+
+    found, probe = found_from(answers)
 
     assert [(d.name, d.url) for d in found] == [
         ("Front Gate", "onvif://127.0.0.1:8000")
     ]
-    assert b"NetworkVideoTransmitter" in probes[0]
+    assert b"NetworkVideoTransmitter" in probe
+
+
+def test_discovery_bounds_what_one_host_can_announce() -> None:
+    match = MATCH.partition("<d:ProbeMatch>")[2].partition("</d:ProbeM")[0]
+    many = "".join(
+        f"<d:ProbeMatch>{match.format(f'http://10.0.{i // 250}.{i % 250}')}"
+        "</d:ProbeMatch>"
+        for i in range(300)
+    )
+    long_name = MATCH.replace("Front%20Gate", "x" * 5000)
+    long_url = MATCH.format(f"http://cam/{'x' * 5000}")
+
+    few, _ = found_from(
+        [long_name.format("http://cam").encode(), long_url.encode()]
+    )
+    flood, _ = found_from([MATCH.replace(match, many).encode()])
+
+    assert [(len(d.name), d.url) for d in few] == [(80, "onvif://cam")]
+    assert len(flood) == 256
