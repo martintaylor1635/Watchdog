@@ -6,11 +6,11 @@ people, vehicles and other objects with YOLO, reads number plates, shows the liv
 video with its detections in the browser, on phones as well as computers, and
 publishes an MQTT event when a detection matches one of your alert rules.
 
-![Live view with four cameras](docs/images/live.webp)
+![Live view with four cameras](docs/images/live.jpeg)
 
 | Watch | Zoom in | Look back | Set up alerts |
 | --- | --- | --- | --- |
-| <img src="docs/images/camera-phone.webp" alt="A camera on a phone" width="200"> | <img src="docs/images/camera-zoomed-phone.webp" alt="A number plate, zoomed in" width="200"> | <img src="docs/images/events-phone.webp" alt="Events on a phone" width="200"> | <img src="docs/images/rules-phone.webp" alt="Alert rules on a phone" width="200"> |
+| <img src="docs/images/camera-phone.jpeg" alt="A camera on a phone" width="200"> | <img src="docs/images/camera-zoomed-phone.jpeg" alt="A number plate, zoomed in" width="200"> | <img src="docs/images/events-phone.jpeg" alt="Events on a phone" width="200"> | <img src="docs/images/rules-phone.jpeg" alt="Alert rules on a phone" width="200"> |
 
 The [user guide](docs/user-guide.md) shows every page.
 

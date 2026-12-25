@@ -35,11 +35,11 @@ whatever your device is set to.
 
 | Sign in | First start |
 | --- | --- |
-| <img src="images/sign-in-phone.webp" alt="The sign-in page on a phone" width="240"> | <img src="images/start-phone.webp" alt="The app on a phone before the first camera is added" width="240"> |
+| <img src="images/sign-in-phone.jpeg" alt="The sign-in page on a phone" width="240"> | <img src="images/start-phone.jpeg" alt="The app on a phone before the first camera is added" width="240"> |
 
 ## Sign in
 
-![The sign-in page](images/sign-in.webp)
+![The sign-in page](images/sign-in.jpeg)
 
 Choose **Sign in** and use the account of your organisation. You then return to
 the page you wanted. The **Sign out** button is at the bottom left, or at the top
@@ -52,7 +52,7 @@ before and were deleted, choose **Sign out** instead, and sign in again.
 
 ## Start with one camera and one rule
 
-![The live view before the first camera is added](images/start.webp)
+![The live view before the first camera is added](images/start.jpeg)
 
 1. Open the app and choose **Add camera**.
 2. Give it a name and connect it. For most network cameras, enter the address,
@@ -68,7 +68,7 @@ the MQTT broker.
 
 ## Live view
 
-![Live view with four cameras](images/live.webp)
+![Live view with four cameras](images/live.jpeg)
 
 Every enabled camera has a tile with its name and frame rate. The dot is green
 while its picture is live. If a camera is not online, the top of the page says
@@ -83,23 +83,23 @@ after a reload.
 On a computer or tablet, the tiles are sized so that all cameras fit in the
 window, unless that would make them too small.
 
-<img src="images/live-tablet.webp" alt="The live view on an upright tablet" width="400">
+<img src="images/live-tablet.jpeg" alt="The live view on an upright tablet" width="400">
 
 **Full screen** shows nothing but the cameras, for example on a wall monitor.
 Leave it with the button in the corner or the Escape key.
 
-![The live view in full screen](images/live-full-screen.webp)
+![The live view in full screen](images/live-full-screen.jpeg)
 
 On a phone the pictures fill the width. **Two cameras per row** gives an overview,
 and your browser remembers that choice too.
 
 | One per row | Two per row |
 | --- | --- |
-| <img src="images/live-phone.webp" alt="One camera per row" width="240"> | <img src="images/live-two-per-row-phone.webp" alt="Two cameras per row" width="240"> |
+| <img src="images/live-phone.jpeg" alt="One camera per row" width="240"> | <img src="images/live-two-per-row-phone.jpeg" alt="Two cameras per row" width="240"> |
 
 ### When a camera is not live
 
-![A live view in which one camera has an error and one is connecting](images/live-states.webp)
+![A live view in which one camera has an error and one is connecting](images/live-states.jpeg)
 
 | State | Meaning |
 | --- | --- |
@@ -124,7 +124,7 @@ A camera that somebody else adds appears after you reload the page.
 
 ## Single camera
 
-![A camera with a number plate and its recent events](images/camera.webp)
+![A camera with a number plate and its recent events](images/camera.jpeg)
 
 The strip of names switches to another camera, and so do the arrow keys and, on a
 touch screen, a swipe across the picture. A coloured dot marks a camera that is
@@ -132,12 +132,12 @@ not online. On a phone the picture stays in view while you scroll.
 
 | Picture and details | Zoomed in | Something is wrong |
 | --- | --- | --- |
-| <img src="images/camera-phone.webp" alt="A camera on a phone" width="240"> | <img src="images/camera-zoomed-phone.webp" alt="The picture zoomed to the number plate" width="240"> | <img src="images/camera-error-phone.webp" alt="A camera that cannot be reached" width="240"> |
+| <img src="images/camera-phone.jpeg" alt="A camera on a phone" width="240"> | <img src="images/camera-zoomed-phone.jpeg" alt="The picture zoomed to the number plate" width="240"> | <img src="images/camera-error-phone.jpeg" alt="A camera that cannot be reached" width="240"> |
 
 Turn the phone sideways to give the picture the whole height. Scroll down for the
 details.
 
-![A camera on a phone held sideways](images/camera-sideways-phone.webp)
+![A camera on a phone held sideways](images/camera-sideways-phone.jpeg)
 
 ### Zoom
 
@@ -147,7 +147,7 @@ shows the magnification resets it.
 
 ### Full screen
 
-![One camera in full screen](images/camera-full-screen.webp)
+![One camera in full screen](images/camera-full-screen.jpeg)
 
 **Full screen**, or the `f` key, leaves only the picture. The controls fade after
 a few seconds; tap or move the mouse to bring them back. On an iPhone the browser
@@ -161,7 +161,7 @@ the latest ten events from this camera.
 
 ## Events
 
-![Events grouped by day](images/events.webp)
+![Events grouped by day](images/events.jpeg)
 
 An event is recorded when a detection matches a rule. Events are grouped by day,
 newest first, and new ones appear by themselves. If you have scrolled down, they
@@ -169,7 +169,7 @@ wait behind a button at the top so that the list does not move.
 
 ### Look at one event
 
-![An event with its picture, plate, time and rule](images/event.webp)
+![An event with its picture, plate, time and rule](images/event.jpeg)
 
 Select an event for its picture with the object marked. Go to the next one with
 **Newer** and **Older**, the arrow keys, or a swipe. A button there opens the live
@@ -177,11 +177,11 @@ picture of the camera.
 
 | The list | One event |
 | --- | --- |
-| <img src="images/events-phone.webp" alt="Events on a phone" width="240"> | <img src="images/event-phone.webp" alt="One event on a phone" width="240"> |
+| <img src="images/events-phone.jpeg" alt="Events on a phone" width="240"> | <img src="images/event-phone.jpeg" alt="One event on a phone" width="240"> |
 
 ### Filter
 
-![Events of one camera with a part of a plate](images/events-filtered.webp)
+![Events of one camera with a part of a plate](images/events-filtered.jpeg)
 
 You can filter by camera, label, and part of a number plate. The filter is part
 of the page address, so you can bookmark it. Plate filters ignore case, spaces
@@ -196,22 +196,22 @@ Deleting a camera or a rule keeps its events.
 
 ## Cameras
 
-![The list of cameras](images/cameras.webp)
+![The list of cameras](images/cameras.jpeg)
 
 The switch in the list turns a camera on or off. On a phone, the menu next to it
 has **Edit** and **Delete**.
 
 | The list | Edit or delete | Add a camera |
 | --- | --- | --- |
-| <img src="images/cameras-phone.webp" alt="The cameras on a phone" width="240"> | <img src="images/camera-menu-phone.webp" alt="The menu of a camera" width="240"> | <img src="images/camera-form-phone.webp" alt="The form for a new camera on a phone" width="240"> |
+| <img src="images/cameras-phone.jpeg" alt="The cameras on a phone" width="240"> | <img src="images/camera-menu-phone.jpeg" alt="The menu of a camera" width="240"> | <img src="images/camera-form-phone.jpeg" alt="The form for a new camera on a phone" width="240"> |
 
 Deleting asks first. Events that the camera recorded are kept.
 
-![The question before a camera is deleted](images/camera-delete.webp)
+![The question before a camera is deleted](images/camera-delete.jpeg)
 
 ### Camera settings
 
-![The settings of a camera](images/camera-form.webp)
+![The settings of a camera](images/camera-form.jpeg)
 
 Closing a form with unsaved changes asks first. On a phone, the Back gesture does
 not ask, and the changes are lost.
@@ -237,16 +237,16 @@ Saving a change restarts that camera, which interrupts it for a few seconds.
 
 ## Alert rules
 
-![Alert rules](images/rules.webp)
+![Alert rules](images/rules.jpeg)
 
 Each rule is described in a sentence, and the switch next to it turns it on or
 off.
 
-<img src="images/rules-phone.webp" alt="Alert rules on a phone" width="240">
+<img src="images/rules-phone.jpeg" alt="Alert rules on a phone" width="240">
 
 ### Rule settings
 
-![The settings of a rule](images/rule-form.webp)
+![The settings of a rule](images/rule-form.jpeg)
 
 A detection must meet every condition in a rule.
 
@@ -283,7 +283,7 @@ Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 ## Users
 
-![The users who have access](images/users.webp)
+![The users who have access](images/users.jpeg)
 
 Only administrators see this page. Choose **Add user**, enter the email address
 of the person's account at your login provider, and choose a role:
@@ -293,7 +293,7 @@ of the person's account at your login provider, and choose a role:
 | Viewer | Watch every camera, and look back at events |
 | Administrator | Everything, also change cameras, rules and users |
 
-<img src="images/users-phone.webp" alt="Users on a phone" width="240">
+<img src="images/users-phone.jpeg" alt="Users on a phone" width="240">
 
 Watchdog sends no invitation; tell them to sign in. If their address is not
 accepted, add them by the user ID that the app shows them.

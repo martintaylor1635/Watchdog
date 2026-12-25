@@ -21,7 +21,7 @@ part called **Profile S**, which nearly all of them speak.
 
 | On a computer | On a phone |
 | --- | --- |
-| <img src="images/camera-onvif.webp" alt="Adding a camera of an analogue recorder through ONVIF" width="560"> | <img src="images/camera-onvif-phone.webp" alt="The same form on a phone" width="240"> |
+| <img src="images/camera-onvif.jpeg" alt="Adding a camera of an analogue recorder through ONVIF" width="560"> | <img src="images/camera-onvif-phone.jpeg" alt="The same form on a phone" width="240"> |
 
 1. Switch ONVIF on in the device. Many makes have it off, and want a **separate
    ONVIF user** on the same page. That user only needs to view video.
@@ -136,7 +136,7 @@ but number plates only when they fill a good part of the picture.
 
 ### Capture card
 
-<img src="images/camera-capture.webp" alt="Adding an analogue camera on a capture card" width="560">
+<img src="images/camera-capture.jpeg" alt="Adding an analogue camera on a capture card" width="560">
 
 This needs Linux, and a card or adapter with a Video4Linux driver. Docker Desktop
 on Windows and macOS does not pass cards on.

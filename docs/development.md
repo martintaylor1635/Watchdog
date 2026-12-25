@@ -77,7 +77,7 @@ held sideways, on a tablet and on a computer.
 on a phone end in `-phone`. **Retake the ones that a change affects**, in their
 present size. Most use a browser window of 1440 × 900 or a phone of 390 × 844.
 Short pages use a window 700 high, long forms one 640 wide, and the tablet is
-820 × 1180. Take all at twice the pixel density, and save them as WebP. Show no
+820 × 1180. Take all at twice the pixel density, and save them as JPEG. Show no
 people, real addresses or real plates of others; the demo gate camera is fine.
 
 ## Tests
