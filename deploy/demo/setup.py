@@ -41,7 +41,7 @@ def call(
     """Send a GET, or a POST when there is a body, and decode the reply."""
     data = None if body is None else json.dumps(body).encode()
     headers = {"Content-Type": "application/json", **credentials}
-    # The address is fixed in compose.yaml, so it cannot be a file: URL.
+    # compose.identity.yaml fixes the address, so it cannot be a file: URL.
     request = Request(url, data, headers)  # noqa: S310
     with urlopen(request, timeout=10) as response:  # noqa: S310
         return json.load(response)

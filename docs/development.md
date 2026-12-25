@@ -42,8 +42,9 @@ The app listens on `127.0.0.1` at port 8080, stores its data in
 broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`. For
 the GPU, use `--extra gpu` and set `WATCHDOG_DEVICE=cuda:0`.
 
-Without `WATCHDOG_STATIC_DIR` the app serves only the API. Use `npm run dev`, or
-point the variable at `frontend/dist` after `npm run build`.
+Without `WATCHDOG_STATIC_DIR` the app serves only the API. Point the variable at
+`frontend/dist` after `npm run build`, or use `npm run dev` and set
+`WATCHDOG_PUBLIC_URL=http://localhost:5173`, so that the login returns there.
 
 These variables matter only without Docker:
 

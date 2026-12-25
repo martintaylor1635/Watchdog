@@ -331,20 +331,25 @@ The server sends one binary message for each analysed picture:
 - Close code 4401 means that nobody is signed in, or that the session or access
   token has expired. Reconnect with a new token.
 
-This Python client needs `pip install tornado`:
+This Python client needs `pip install tornado`, and an access token in
+`WATCHDOG_TOKEN`:
 
 ```python
 import asyncio
 import json
+import os
 import struct
 import sys
 
+from tornado.httpclient import HTTPRequest
 from tornado.websocket import websocket_connect
+
+HEADERS = {"Authorization": f"Bearer {os.environ['WATCHDOG_TOKEN']}"}
 
 
 async def main(camera_id):
     url = f"ws://localhost:8080/ws/cameras/{camera_id}"
-    socket = await websocket_connect(url)
+    socket = await websocket_connect(HTTPRequest(url, headers=HEADERS))
     while (message := await socket.read_message()) is not None:
         (length,) = struct.unpack(">I", message[:4])
         header = json.loads(message[4 : 4 + length])
