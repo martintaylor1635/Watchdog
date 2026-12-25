@@ -157,6 +157,8 @@ These changes follow a security audit of the whole app.
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or
   query. ([#15])
+- A deleted user whose login is still open no longer gets the access of the next
+  person who is added with the same email address.
 - A camera password is also masked if the user name contains an `@`, as email
   addresses do.
 - The image builds only with the known file of the built-in detection model, as

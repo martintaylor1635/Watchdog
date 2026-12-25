@@ -1,6 +1,7 @@
 """Who may use Watchdog once the provider has said who they are."""
 
 from collections.abc import Iterable
+from datetime import UTC, datetime
 from uuid import uuid4
 
 from watchdog_app.auth.authenticator import User
@@ -20,6 +21,9 @@ class Accounts:
     An account that was added by email belongs to the first person who uses
     Watchdog with that address. From then on only their user ID counts, so
     access does not pass to somebody who is given the address later.
+
+    Nor does it pass back: someone who was removed has to sign in again before
+    their address counts, as it may belong to somebody else by now.
     """
 
     def __init__(
@@ -32,6 +36,8 @@ class Accounts:
         self.admin_emails = frozenset(admin_emails)
         self.admin_ids = frozenset(admin_ids)
         self._accounts = {a.id: a for a in storage.accounts()}
+        # In memory like the sessions, which are what it guards against.
+        self._removed_at: dict[str, datetime] = {}
 
     def all(self) -> list[Account]:
         """Return the added accounts, without the configured ones."""
@@ -75,17 +81,20 @@ class Accounts:
 
     def delete(self, account_id: str) -> None:
         """Take away someone's access, also from sessions that are open."""
-        self._account(account_id)
+        account = self._account(account_id)
         self._storage.delete_account(account_id)
         del self._accounts[account_id]
+        if account.user_id is not None:
+            self._removed_at[account.user_id] = datetime.now(UTC)
 
     def _claimed_account(self, user: User) -> Account | None:
         """Return the user's account, after tying an invitation to them."""
+        email = self._current_email(user)
         own = invited = None
         for account in self._accounts.values():
             if account.user_id == user.id:
                 own = account
-            elif account.user_id is None and account.email == user.email:
+            elif account.user_id is None and account.email == email:
                 invited = account
         if invited is None:
             return own
@@ -100,6 +109,13 @@ class Accounts:
             claimed = own.model_copy(update={"email": invited.email})
         self._save(claimed)
         return claimed
+
+    def _current_email(self, user: User) -> str | None:
+        """Return the user's address, unless they were removed since."""
+        removed_at = self._removed_at.get(user.id)
+        if removed_at is not None and user.vouched_at <= removed_at:
+            return None
+        return user.email
 
     def _account(self, account_id: str) -> Account:
         try:

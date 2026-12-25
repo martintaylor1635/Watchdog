@@ -1,6 +1,7 @@
 import json
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -253,6 +254,26 @@ def test_accounts_survive_a_restart(tmp_path: Path) -> None:
     assert accounts.role_of(User("any", "Boss")) is None
 
 
+def test_an_old_access_token_does_not_count_after_a_removal(
+    tmp_path: Path,
+) -> None:
+    now = datetime.now(UTC)
+    old, new = [
+        User("ada", "Ada", "ada@b.c", vouched_at=now + timedelta(hours=hours))
+        for hours in (-1, 1)
+    ]
+    with closing(Storage(tmp_path)) as storage:
+        accounts = Accounts(storage, [], [])
+        accounts.create({"email": "ada@b.c"})
+        roles = [accounts.role_of(old)]
+        (account,) = accounts.all()
+        accounts.delete(account.id)
+        accounts.create({"email": "ada@b.c"})
+        roles += [accounts.role_of(old), accounts.role_of(new)]
+
+    assert roles == [Role.VIEWER, None, Role.VIEWER]
+
+
 def test_lookalike_letters_do_not_make_emails_equal() -> None:
     kelvin_sign = "\N{KELVIN SIGN}"
     assert normalize_email(f"{kelvin_sign}im@b.c") != "kim@b.c"
@@ -315,3 +336,36 @@ async def test_someone_added_twice_loses_all_access_at_once(
         (by_id["id"], "ada@b.c")
     ]
     assert role_after is None
+
+
+@async_test
+async def test_a_removed_user_cannot_claim_the_address_of_the_next(
+    tmp_path: Path,
+) -> None:
+    async with app_with_admin(tmp_path) as (app, provider, admin):
+        claims = {"email": "desk@b.c", "email_verified": True}
+        account = await admin.add_user(email="desk@b.c")
+        former = await sign_in_as(app, provider, "former", **claims)
+        await admin.status(f"/api/users/{account['id']}", "DELETE")
+        await admin.add_user(email="desk@b.c", role="admin")
+        roles = [await former.role()]
+        successor = await sign_in_as(app, provider, "successor", **claims)
+        roles += [await successor.role(), await former.role()]
+
+    assert roles == [None, "admin", None]
+
+
+@async_test
+async def test_a_removed_user_who_is_added_again_signs_in_again(
+    tmp_path: Path,
+) -> None:
+    async with app_with_admin(tmp_path) as (app, provider, admin):
+        claims = {"email": "ada@b.c", "email_verified": True}
+        account = await admin.add_user(email="ada@b.c")
+        await sign_in_as(app, provider, "ada", **claims)
+        await admin.status(f"/api/users/{account['id']}", "DELETE")
+        await admin.add_user(email="ada@b.c")
+        ada = await sign_in_as(app, provider, "ada", **claims)
+        role = await ada.role()
+
+    assert role == "viewer"
