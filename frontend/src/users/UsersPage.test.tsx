@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { Role, User } from '../api/types';
@@ -17,7 +17,7 @@ const invited: User = {
   role: 'viewer',
 };
 
-function renderUsersPage(role: Role) {
+function renderUsersPage(role: Role, users: User[] = [invited]) {
   const fetchMock = vi.fn<
     (path: string, init?: RequestInit) => Promise<Response>
   >((path) =>
@@ -30,7 +30,7 @@ function renderUsersPage(role: Role) {
               login_url: '/auth/login',
               logout_url: '/auth/logout',
             }
-          : { users: [invited], configured_admins: ['boss@example.com'] },
+          : { users, configured_admins: ['boss@example.com'] },
       ),
     ),
   );
@@ -81,6 +81,31 @@ describe('UsersPage', () => {
     expect(added?.[1]?.body).toBe(
       JSON.stringify({ user_id: 'bob', role: 'viewer' }),
     );
+  });
+
+  it('names people by their address, as they can choose their name', async () => {
+    const user = userEvent.setup();
+    const ada = { ...invited, user_id: 'a1', name: 'Ada' };
+    renderUsersPage('admin', [
+      ada,
+      { ...ada, id: 'u2', email: 'eve@example.com', user_id: 'e1' },
+      { ...ada, id: 'u3', email: null, user_id: 'x1' },
+    ]);
+    await user.click(
+      await screen.findByRole('button', { name: 'Edit eve@example.com (Ada)' }),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Edit eve@example.com (Ada)' }),
+    ).toBeVisible();
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Delete x1 (Ada)' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Delete user “x1 (Ada)”?' }),
+    ).toBeVisible();
   });
 
   it('shows viewers only what they can use', async () => {
