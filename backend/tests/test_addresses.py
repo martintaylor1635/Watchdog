@@ -71,6 +71,9 @@ def test_capture_address_is_taken_apart() -> None:
         ("rtsp://admin:pw@cam:554/a?b=1", "rtsp://admin:***@cam:554/a?b=1"),
         ("rtsp://admin:p@ss/w#o?rd@cam/a", "rtsp://admin:***@cam/a"),
         ("rtsp://admin:1234/5@cam/a", "rtsp://admin:***@cam/a"),
+        ("rtsp://ada@b.c:pw@cam/a", "rtsp://ada@b.c:***@cam/a"),
+        ("rtsp://ada@b.c:1p@s:s/w@cam:554/a", "rtsp://ada@b.c:***@cam:554/a"),
+        ("onvif://a@b@c:pw@[fe80::1]", "onvif://a@b@c:***@[fe80::1]"),
         (
             "rtsp://cam/user=admin&password=pw&channel=1",
             "rtsp://cam/user=admin&password=***&channel=1",
@@ -94,6 +97,8 @@ def test_passwords_are_masked_wherever_they_are(url: str, shown: str) -> None:
         "rtsp://cam:554/stream1",
         "rtsp://[fe80::1]:554/stream1",
         "rtsp://viewer@cam/a:b",
+        "rtsp://viewer@cam:554/a@b",
+        "rtsp://viewer@[fe80::1]:554/a@b",
         "v4l2:///dev/video0?input=1",
     ],
 )

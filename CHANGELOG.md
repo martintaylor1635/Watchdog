@@ -157,6 +157,8 @@ These changes follow a security audit of the whole app.
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or
   query. ([#15])
+- A camera password is also masked if the user name contains an `@`, as email
+  addresses do.
 - The image builds only with the known file of the built-in detection model, as
   loading a model can run code hidden in it. ([#18])
 - The example MQTT subscriber checks event IDs before it uses them as file names.

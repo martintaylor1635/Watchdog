@@ -12,9 +12,12 @@ STANDARDS = frozenset({"pal", "ntsc"})
 
 REDACTED = "***"
 """What clients see instead of a camera's password."""
-LOGIN = re.compile(r"(://[^:@]*:)(.*)@", re.DOTALL)
+LOGIN = re.compile(
+    r"(://(?:[^:@]*|[^:@/?#]*@[^:/?#\[]*(?!:\d+[/?#])):)(.*)@", re.DOTALL
+)
 """A user name and password, up to the last `@`: people forget to encode
-characters in the password that normally end the host."""
+characters in the password that normally end the host. The user name can be an
+email address, but what follows an `@` can also be the host and its port."""
 PASSWORD_OPTION = re.compile(
     r"((?:pass(?:word|wd)?|pwd?|psw)=)(.*?)(?=&|_(?:channel|stream)=|$)",
     re.IGNORECASE | re.DOTALL,
