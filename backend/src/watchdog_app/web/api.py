@@ -127,6 +127,7 @@ class ApiHandler(RequestHandler):
     def _require_role(self, session: Session | None) -> None:
         if session is None:
             raise RequestError(HTTPStatus.UNAUTHORIZED, "Sign in first.")
+        self.user = session.user
         self.role = session.role
         if self.role is None:
             raise RequestError(
@@ -437,13 +438,7 @@ class ManagingHandler(ApiHandler):
 
     def log_change(self, change: str, account_id: str) -> None:
         """Note who changed whose access."""
-        user = self.session.user if self.session else None
-        log.info(
-            "User %r %s account %s",
-            user.id if user else "",
-            change,
-            account_id,
-        )
+        log.info("User %r %s account %s", self.user.id, change, account_id)
 
 
 class AccountsHandler(ManagingHandler):
