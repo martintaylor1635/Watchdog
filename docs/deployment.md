@@ -160,7 +160,8 @@ watchdog.example.com {
 Other websites cannot show Watchdog in a frame.
 
 Watchdog keeps at most 500 connections open, so that a flood of them does not
-stop the cameras. It does not divide them among visitors: if Watchdog is on the
+stop the cameras. Live pictures and updates have another 500, of which one user
+can have 200. The others are not divided among visitors: if Watchdog is on the
 internet, limit the connections and requests of each address in the proxy.
 
 A VPN to the machine's network does not help by itself while Watchdog listens

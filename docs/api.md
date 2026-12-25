@@ -330,6 +330,8 @@ The server sends one binary message for each analysed picture:
   reconnect.
 - Close code 4401 means that nobody is signed in, or that the session or access
   token has expired. Reconnect with a new token.
+- Close code 1013 means that too many WebSockets are open: 200 of the same user,
+  or 500 in total. Try again later.
 
 This Python client needs `pip install tornado`, and an access token in
 `WATCHDOG_TOKEN`:
@@ -384,7 +386,7 @@ read `/api/events` to fill the gap. No message announces that a camera was
 deleted or that its settings changed.
 
 A client that falls more than 256 messages behind is disconnected with code 1008.
-Code 4401 has the same meaning as for live pictures.
+Codes 1013, 4401 and 4403 have the same meaning as for live pictures.
 
 ## Calls from web pages
 

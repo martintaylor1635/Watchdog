@@ -29,7 +29,7 @@ from watchdog_app.web.api import (
     SnapshotHandler,
 )
 from watchdog_app.web.frontend import FrontendHandler
-from watchdog_app.web.sockets import FrameSocket, UpdatesSocket
+from watchdog_app.web.sockets import FrameSocket, OpenSockets, UpdatesSocket
 
 PING_INTERVAL_SECONDS = 15
 """Pings let dead peers time out instead of keeping their sockets."""
@@ -38,8 +38,9 @@ BODY_TIMEOUT_SECONDS = 30
 IDLE_TIMEOUT_SECONDS = 120
 """Also how long a client may take to send its headers."""
 MAX_CONNECTIONS = 500
-"""Apart from WebSockets. Each may hold a whole body, so without a limit
-anybody could use up the memory that the cameras need."""
+"""Apart from WebSockets, which have limits of their own. Each may hold a whole
+body, so without a limit anybody could use up the memory that the cameras
+need."""
 MAX_SOCKET_MESSAGE_BYTES = 1024
 """Clients have nothing to say on the sockets."""
 
@@ -84,11 +85,12 @@ def make_app(
     static_dir: Path | None,
 ) -> Application:
     """Return the application serving the API, sockets and front-end."""
-    sockets: dict[str, object] = {
+    shared: dict[str, object] = {
         "service": service,
         "authenticator": authenticator,
     }
-    api = {**sockets, "catalog": catalog}
+    sockets = {**shared, "open_sockets": OpenSockets()}
+    api = {**shared, "catalog": catalog}
     finding = {**api, "finder": finder}
     managing = {**api, "accounts": authenticator.accounts}
     routes: list[Route] = [

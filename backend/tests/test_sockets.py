@@ -10,6 +10,7 @@ from tornado.websocket import WebSocketClientConnection
 
 from app_harness import (
     JPEG,
+    USER_HEADER,
     Harness,
     async_test,
     detection,
@@ -18,6 +19,7 @@ from app_harness import (
     settle,
 )
 from watchdog_app.domain import CameraState, CameraStatus
+from watchdog_app.web import sockets as web_sockets
 from watchdog_app.web.app import MAX_SOCKET_MESSAGE_BYTES
 from watchdog_app.web.sockets import MAX_UNSENT_UPDATES
 
@@ -136,6 +138,35 @@ async def test_a_client_that_falls_behind_is_disconnected(
 
     assert received == MAX_UNSENT_UPDATES
     assert socket.close_code == 1008
+
+
+@async_test
+async def test_sockets_beyond_the_limits_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(web_sockets, "MAX_SOCKETS", 3)
+    monkeypatch.setattr(web_sockets, "MAX_SOCKETS_PER_USER", 2)
+
+    async def is_served(socket: WebSocketClientConnection) -> bool:
+        message = await socket.read_message()
+        assert message is not None or socket.close_code == 1013
+        return message is not None
+
+    async with running_app(tmp_path) as app:
+
+        async def open_as(user_id: str) -> WebSocketClientConnection:
+            return await app.connect("/ws/updates", {USER_HEADER: user_id})
+
+        first = await open_as("ada")
+        served = [await is_served(first)]
+        for user_id in ("ada", "ada", "bob", "eve"):
+            served.append(await is_served(await open_as(user_id)))
+        first.close()
+        async with asyncio.timeout(5):
+            while not await is_served(await open_as("eve")):
+                await asyncio.sleep(0.01)
+
+    assert served == [True, True, False, True, False]
 
 
 @async_test
