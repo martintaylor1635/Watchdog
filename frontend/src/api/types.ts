@@ -17,7 +17,7 @@ export interface Detection {
   confidence: number;
   box: Box;
   model: string;
-  /** Stable while the object stays in view; unique per camera. */
+  /** Stable while the object stays in view; not reused until a restart. */
   track_id: number | null;
   /** Upper-case letters and digits only, set once the read is stable. */
   plate: string | null;
