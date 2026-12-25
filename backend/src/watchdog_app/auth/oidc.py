@@ -183,8 +183,12 @@ class OidcProvider:
                     self._metadata_tried_at, METADATA_RETRY_SECONDS
                 ):
                     raise OidcError("The provider failed a moment ago.")
-                self._metadata_tried_at = time.monotonic()
-                self._metadata = await self._download_metadata()
+                try:
+                    self._metadata = await self._download_metadata()
+                finally:
+                    # Noted afterwards, or those who waited for an attempt
+                    # that took long would each make another one.
+                    self._metadata_tried_at = time.monotonic()
             return self._metadata
 
     async def _download_metadata(self) -> dict[str, Any]:

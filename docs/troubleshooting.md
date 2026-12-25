@@ -74,9 +74,9 @@ Wi-Fi signal.
 
 ### "Model … was not found" or "cannot be loaded"
 
-The file is missing from `models`, has another name, or is damaged. Correct the
-file, then restart the app with `docker compose restart app`. This error does not
-go away by itself.
+The file is missing from `models`, has another name, or is damaged, or the GPU is
+full. The log says more. Correct the cause, then switch the camera off and on
+under **Cameras**. This error does not go away by itself.
 
 ### "Unexpected … while processing video"
 

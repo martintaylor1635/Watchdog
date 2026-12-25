@@ -163,6 +163,10 @@ in other containers that use a name such as `app` need the header
 
 Other websites cannot show Watchdog in a frame.
 
+Watchdog keeps at most 500 connections open, so that a flood of them does not
+stop the cameras. It does not divide them among visitors: if Watchdog is on the
+internet, limit the connections and requests of each address in the proxy.
+
 A VPN to the machine's network does not help by itself while Watchdog listens
 only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.
 

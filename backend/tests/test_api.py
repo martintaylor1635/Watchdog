@@ -20,8 +20,9 @@ from fake_onvif import onvif_device
 from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
 from watchdog_app.storage import EventPage, EventQuery, Storage
+from watchdog_app.web import app as web_app
 from watchdog_app.web.api import MAX_WAITING_SEARCHES
-from watchdog_app.web.app import MAX_BODY_BYTES, MAX_CONNECTIONS
+from watchdog_app.web.app import MAX_BODY_BYTES
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
 
@@ -453,13 +454,14 @@ async def test_onvif_streams_are_listed_or_the_problem(tmp_path: Path) -> None:
 
 @async_test
 async def test_connections_beyond_the_limit_are_closed(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(web_app, "MAX_CONNECTIONS", 3)
     async with running_app(tmp_path) as app:
-        sockets = [await app.connect("/ws/updates") for _ in range(3)]
+        sockets = [await app.connect("/ws/updates") for _ in range(4)]
         idle = [
             await asyncio.open_connection("127.0.0.1", app.port)
-            for _ in range(MAX_CONNECTIONS)
+            for _ in range(3)
         ]
         async with asyncio.timeout(5):
             reader, extra = await asyncio.open_connection(
@@ -473,7 +475,7 @@ async def test_connections_beyond_the_limit_are_closed(
             while (await app.fetch("/api/health")).code != 200:
                 await asyncio.sleep(0.01)
 
-    assert len(sockets) == 3
+    assert len(sockets) == 4
 
 
 @async_test

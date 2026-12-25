@@ -235,10 +235,11 @@ async def test_logins_that_wait_for_the_provider_are_limited(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 1)
-    release = asyncio.Event()
+    started, release = asyncio.Event(), asyncio.Event()
     redeem = OidcProvider.redeem
 
     async def slow_redeem(*args: Any) -> oidc.Login:
+        started.set()
         await release.wait()
         return await redeem(*args)
 
@@ -246,10 +247,14 @@ async def test_logins_that_wait_for_the_provider_are_limited(
     async with app_with_login(tmp_path) as (app, provider):
         monkeypatch.setattr(login, "LOGIN_QUEUE_SECONDS", 0.1)
         first = asyncio.create_task(sign_in(app, provider))
-        await asyncio.sleep(0.1)
+        await started.wait()
         await assert_refused(app, await sign_in(app, provider))
 
         monkeypatch.setattr(login, "LOGIN_QUEUE_SECONDS", 5)
+        monkeypatch.setattr(login, "MAX_LOGINS_UNFINISHED", 1)
+        async with asyncio.timeout(3):
+            await assert_refused(app, await sign_in(app, provider))
+        monkeypatch.setattr(login, "MAX_LOGINS_UNFINISHED", 2)
         patient = asyncio.create_task(sign_in(app, provider))
         await asyncio.sleep(0.1)
         release.set()
@@ -412,7 +417,8 @@ async def test_a_missing_provider_does_not_break_the_app(
         provider.issuer += "/renamed"
         await assert_refused(app, await visit(app, "/auth/login"))
         provider.issuer = provider.issuer.removesuffix("/renamed")
-        # Not every visitor makes Watchdog ask the provider again.
+        # Not every visitor makes Watchdog ask the provider again, not even
+        # those who waited for an answer that took long.
         await assert_refused(app, await visit(app, "/auth/login"))
         monkeypatch.setattr(oidc, "METADATA_RETRY_SECONDS", 0)
         recovered = await sign_in(app, provider)
@@ -601,3 +607,28 @@ def test_a_forgotten_login_setting_is_noticed(
         make_authenticator(Settings(auth="none"), storage)
 
     assert ("There is no login" in caplog.text) == bool(issuer)
+
+
+@async_test
+async def test_visitors_share_one_long_wait_for_the_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts = 0
+
+    async def time_out(_url: str) -> Claims:
+        nonlocal attempts
+        attempts += 1
+        await asyncio.sleep(0.2)
+        raise oidc.OidcError("timeout")
+
+    monkeypatch.setattr(oidc, "_fetch_json", time_out)
+    monkeypatch.setattr(oidc, "METADATA_RETRY_SECONDS", 0.1)
+    provider = OidcProvider("https://id.example", "id", "secret", "openid")
+
+    results = await asyncio.gather(
+        *(provider.logout_url("token", PUBLIC_URL) for _ in range(5)),
+        return_exceptions=True,
+    )
+
+    assert all(isinstance(result, oidc.OidcError) for result in results)
+    assert attempts == 1

@@ -14,6 +14,9 @@ import {
  */
 const MAX_KEPT_EVENTS = 500;
 
+/** How many more it keeps while someone reads further down. */
+const EXTRA_WHILE_READING = 2000;
+
 /** Where the events after the last one in the list begin. */
 type OlderEvents = Pick<EventQuery, 'cursor'> | Pick<EventQuery, 'until'>;
 
@@ -61,9 +64,9 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     const unsubscribe = subscribeToEvents((event) => {
       if (!matchesEventFilter(event, { cameraId, label, plate })) return;
       if (loading) arrived = [event, ...arrived].slice(0, MAX_KEPT_EVENTS);
-      const limited = isReadingBelow() ? unchanged : withinLimit;
+      const extra = isReadingBelow() ? EXTRA_WHILE_READING : 0;
       setFeed((shown) =>
-        limited({ ...shown, events: withLive(event, shown.events) }),
+        withinLimit({ ...shown, events: withLive(event, shown.events) }, extra),
       );
     });
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
@@ -71,8 +74,11 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         loading = false;
         if (!current) return;
         // The server may have read the page before the newest of these.
-        const events = [...withoutKnown(arrived, page.events), ...page.events];
-        setFeed((shown) => withFirstPage(shown, query, { ...page, events }));
+        const events = arrived.reduceRight(
+          (known, event) => withLive(event, known),
+          page.events,
+        );
+        setFeed((shown) => withFirstPage(shown, query, page, events));
         setError(null);
       },
       (failure: unknown) => {
@@ -97,7 +103,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
 
   useEffect(() => {
     const onScroll = () => {
-      if (!isReadingBelow()) setFeed(withinLimit);
+      if (!isReadingBelow()) setFeed((shown) => withinLimit(shown));
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -175,10 +181,6 @@ function isReadingBelow(): boolean {
   return window.scrollY > 0;
 }
 
-function unchanged(feed: Feed): Feed {
-  return feed;
-}
-
 /**
  * Adds a live event at its time. Cameras differ in speed, so events do not
  * always arrive in order, and loading older ones relies on the order.
@@ -193,9 +195,10 @@ function withLive(event: Event, events: Event[]): Event[] {
 }
 
 /** Drops the oldest events beyond the limit; they can be loaded again. */
-function withinLimit(feed: Feed): Feed {
-  if (feed.events.length <= feed.maxEvents) return feed;
-  const events = feed.events.slice(0, feed.maxEvents);
+function withinLimit(feed: Feed, extra = 0): Feed {
+  const limit = feed.maxEvents + extra;
+  if (feed.events.length <= limit) return feed;
+  const events = feed.events.slice(0, limit);
   const oldest = events.at(-1);
   return {
     ...feed,
@@ -212,19 +215,26 @@ function withoutKnown(events: Event[], known: Event[]): Event[] {
 /**
  * Keeps the older events that were already loaded when a refetch continues the
  * same list, so that a reconnect does not cut the page short under a reader.
+ * `events` are those of the page and the live ones that arrived meanwhile; the
+ * latter say nothing about a gap before the page.
  */
-function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
+function withFirstPage(
+  shown: Feed,
+  query: string,
+  page: EventPage,
+  events: Event[],
+): Feed {
   const refetched = new Set(page.events.map((event) => event.id));
   const oldestKept = shown.events.findLastIndex(({ id }) => refetched.has(id));
   if (shown.query === query && oldestKept >= 0) {
     return {
       ...shown,
-      events: [...page.events, ...shown.events.slice(oldestKept + 1)],
+      events: [...events, ...shown.events.slice(oldestKept + 1)],
     };
   }
   return {
     query,
-    events: page.events,
+    events,
     older: olderThan(page),
     maxEvents: MAX_KEPT_EVENTS,
     loaded: true,

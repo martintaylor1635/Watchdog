@@ -33,6 +33,8 @@ MAX_LOGINS_FINISHING = 20
 """Logins that may wait for the provider's answer at the same time."""
 LOGIN_QUEUE_SECONDS = 15
 """How long further logins wait for their turn."""
+MAX_LOGINS_UNFINISHED = 120
+"""Those that wait included; each can hold a request of 1 MiB."""
 
 
 @dataclass
@@ -94,6 +96,7 @@ class OidcAuthenticator:
         self._api_audience = api_audience
         self._sessions: dict[str, BrowserSession] = {}
         self._finishing = asyncio.Semaphore(MAX_LOGINS_FINISHING)
+        self._unfinished = 0
 
     async def session(self, request: HTTPServerRequest) -> Session | None:
         """Return the session of a bearer token or else of the cookie."""
@@ -141,20 +144,29 @@ class OidcAuthenticator:
         """Let the provider say who signed in, a few people at a time.
 
         Anyone can send made-up codes, and each costs a request to the
-        provider. Real logins wait in line with them, as refusing at once
-        would let whoever sends the most keep everyone else out.
+        provider. Waiting in line lets real logins get through a burst of
+        them, though not through a flood that never ends.
         """
+        if self._unfinished >= MAX_LOGINS_UNFINISHED:
+            raise OidcError("Too many logins are waiting.")
+        self._unfinished += 1
+        try:
+            await self._wait_for_turn()
+            try:
+                return await self.provider.redeem(
+                    code, self.redirect_uri, attempt.nonce, attempt.verifier
+                )
+            finally:
+                self._finishing.release()
+        finally:
+            self._unfinished -= 1
+
+    async def _wait_for_turn(self) -> None:
         try:
             async with asyncio.timeout(LOGIN_QUEUE_SECONDS):
                 await self._finishing.acquire()
         except TimeoutError:
             raise OidcError("Too many logins are finishing at once.") from None
-        try:
-            return await self.provider.redeem(
-                code, self.redirect_uri, attempt.nonce, attempt.verifier
-            )
-        finally:
-            self._finishing.release()
 
     def _make_room(self, user: User) -> None:
         """End the oldest sessions of someone who has too many."""

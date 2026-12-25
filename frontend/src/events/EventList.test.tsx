@@ -64,4 +64,35 @@ describe('EventList', () => {
     ).toBeVisible();
     expect(state).toEqual({ openedEventId: '1' });
   });
+
+  it('does not open an event by itself when the list gets it later', () => {
+    const entry = { pathname: '/', state: { openedEventId: '9' } };
+    const list = (shown: typeof events) => (
+      <MemoryRouter initialEntries={[entry]}>
+        <EventList events={shown} showCamera />
+      </MemoryRouter>
+    );
+    const { rerender } = render(list(events));
+    rerender(list([...events, testEvent('9')]));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows an event again that the list no longer has', () => {
+    const [newest, older] = events;
+    if (!newest || !older) throw new Error('There are no events.');
+    const page = (state: unknown, shown: typeof events) => (
+      <MemoryRouter initialEntries={[{ pathname: '/', state }]}>
+        <EventList events={shown} showCamera />
+      </MemoryRouter>
+    );
+    const { unmount } = render(page(null, events));
+    fireEvent.click(screen.getAllByRole('button')[1] ?? document.body);
+    unmount();
+    render(page({ openedEventId: older.id }, [newest]));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Person at yard' }),
+    ).toBeVisible();
+  });
 });

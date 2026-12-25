@@ -141,6 +141,18 @@ describe('useEventFeed', () => {
     await waitFor(() => {
       expect(ids()).toEqual(['3', '2', '1']);
     });
+
+    // The last event does not hide that others are missing before it.
+    act(() => {
+      result.current.reload();
+    });
+    act(() => {
+      updates?.receiveJson({ type: 'event', event: testEvent('9') });
+    });
+    answers[2]?.(['8', '7']);
+    await waitFor(() => {
+      expect(ids()).toEqual(['9', '8', '7']);
+    });
   });
 
   it('drops older events that arrive after the filter changed', async () => {
