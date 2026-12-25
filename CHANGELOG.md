@@ -65,6 +65,7 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   5,000 for each day of the retention period by default. ([#14], [#16])
 - `WATCHDOG_MQTT_TLS` and `WATCHDOG_MQTT_CA_FILE`, which encrypt the connection
   to your own broker and check its certificate. ([#18])
+- `WATCHDOG_RTSPS_CA_FILE`, the certificates that `rtsps://` cameras must have.
 - `WATCHDOG_MQTT_BIND`, the address the bundled broker listens on. ([#18])
 - The parameter `until` of `GET /api/events`. ([#14])
 - API paths for the session, users, ONVIF devices and capture cards. ([#1],
@@ -158,6 +159,10 @@ These changes follow a security audit of the whole app.
   ([#17])
 - At most 10 of them can be of the same person, whose further ones get status
   429, so that nobody can keep the others from searching.
+- One network address can finish at most 40 of the 120 logins that wait at a time,
+  so that it cannot keep everyone else from signing in.
+- Decoding video takes a limited amount of memory, also when a camera changes to
+  a far larger picture while it streams.
 - Streams above 8192 × 8192 pixels are refused, and pictures for viewers are at
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or
@@ -174,8 +179,8 @@ These changes follow a security audit of the whole app.
   ([#18])
 
 Some risks remain, and the documentation explains them: `rtsps://`
-[does not check certificates](docs/cameras.md#rtsp), and a hostile camera can ask
-for its password in clear text.
+[checks certificates only if you set it up](docs/cameras.md#rtsp), and a hostile
+camera can ask for its password in clear text.
 
 ## [0.1.0] - 2026-12-24
 

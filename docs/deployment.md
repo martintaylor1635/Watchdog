@@ -122,6 +122,7 @@ Compose reads that file by itself only when you use neither `-f` nor
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
 | `WATCHDOG_MQTT_CA_FILE` | public authorities | File with the certificate that [your broker's](#use-your-own-broker) is signed with |
+| `WATCHDOG_RTSPS_CA_FILE` | not checked | File with the certificates that [`rtsps://` cameras](cameras.md#rtsp) must have |
 | `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, separated by commas |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
@@ -161,7 +162,9 @@ Other websites cannot show Watchdog in a frame.
 
 Watchdog keeps at most 500 connections open, so that a flood of them does not
 stop the cameras. Live pictures and updates have another 500, of which one user
-can have 200. The others are not divided among visitors: if Watchdog is on the
+can have 200. One address can finish 40 logins at a time, a third of all; for this
+Watchdog uses the last address in the header `X-Forwarded-For` of your proxy. The
+other connections are not divided among visitors: if Watchdog is on the
 internet, limit the connections and requests of each address in the proxy.
 
 A VPN to the machine's network does not help by itself while Watchdog listens
