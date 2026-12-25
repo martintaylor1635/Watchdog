@@ -34,13 +34,12 @@ export function PageHeader({
         mx: 'calc(-1 * var(--page-gutter))',
         px: 'var(--page-gutter)',
         pt: 'env(safe-area-inset-top)',
-        minHeight: 'calc(56px + env(safe-area-inset-top))',
+        minHeight: { xs: 'calc(56px + env(safe-area-inset-top))', md: 72 },
         display: 'flex',
         alignItems: 'center',
         gap: 1,
         bgcolor: surface.page,
         [WITH_SIDE_NAV]: { position: 'static' },
-        '@media (min-width: 900px)': { minHeight: 72 },
       }}
     >
       {leading}

@@ -34,7 +34,7 @@ export function SignedInUser() {
         sx={{
           maxWidth: 64,
           // Phones have no room for it next to the page title.
-          '@media (max-width: 899.95px)': { display: 'none' },
+          display: { xs: 'none', md: 'block' },
         }}
       >
         {user.name}

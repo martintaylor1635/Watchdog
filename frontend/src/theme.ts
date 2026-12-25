@@ -1,13 +1,13 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * Watchdog has a light theme only. The surfaces are neutral so that the pictures, the detection colours and the
- * state colours are the only colour on the screen.
+ * Watchdog has a light theme only. The surfaces are neutral so that the
+ * pictures, the detection colours and the state colours are the only colour on
+ * the screen.
  */
 export const surface = {
   page: '#f5f6f7',
   card: '#ffffff',
-  raised: '#ffffff',
   /** Around a picture that does not fill its box, and while there is none. */
   picture: '#16181b',
   /** Behind white text and buttons that lie on top of a picture. */
@@ -27,22 +27,28 @@ export const WITH_SIDE_NAV =
 /** Smallest size of anything people press with a finger. */
 export const TOUCH_TARGET = 44;
 
+const INK = '#17191c';
+const BLUE = '#2563eb';
+const GREEN = '#15803d';
+const DIVIDER = 'rgba(23, 25, 28, 0.1)';
+const CONTROL_OUTLINE = 'rgba(23, 25, 28, 0.2)';
+
 const focusRing = {
-  outline: '2px solid #2563eb',
+  outline: `2px solid ${BLUE}`,
   outlineOffset: 2,
 } as const;
 
 export const theme = createTheme({
   palette: {
     mode: 'light',
-    primary: { main: '#17191c', dark: '#33373d', contrastText: '#ffffff' },
-    success: { main: '#15803d' },
+    primary: { main: INK, dark: '#33373d', contrastText: '#ffffff' },
+    success: { main: GREEN },
     warning: { main: '#b45309' },
     error: { main: '#c62828' },
-    info: { main: '#2563eb' },
+    info: { main: BLUE },
     background: { default: surface.page, paper: surface.card },
-    text: { primary: '#17191c', secondary: '#5a616a' },
-    divider: 'rgba(23, 25, 28, 0.1)',
+    text: { primary: INK, secondary: '#5a616a' },
+    divider: DIVIDER,
   },
   shape: { borderRadius: 10 },
   typography: {
@@ -92,7 +98,7 @@ export const theme = createTheme({
       styleOverrides: {
         root: { minHeight: 40, paddingInline: 16, borderRadius: 8 },
         sizeSmall: { minHeight: 32, paddingInline: 12 },
-        outlined: { borderColor: 'rgba(23, 25, 28, 0.2)' },
+        outlined: { borderColor: CONTROL_OUTLINE },
       },
     },
     MuiIconButton: {
@@ -104,7 +110,7 @@ export const theme = createTheme({
     MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
     MuiDialog: {
       styleOverrides: {
-        paper: { backgroundColor: surface.card, borderRadius: 14 },
+        paper: { borderRadius: 14 },
         paperFullScreen: { borderRadius: 0 },
       },
     },
@@ -113,10 +119,7 @@ export const theme = createTheme({
     },
     MuiMenu: {
       styleOverrides: {
-        paper: {
-          backgroundColor: surface.raised,
-          border: '1px solid rgba(23, 25, 28, 0.1)',
-        },
+        paper: { border: `1px solid ${DIVIDER}` },
       },
     },
     MuiMenuItem: {
@@ -127,7 +130,7 @@ export const theme = createTheme({
     },
     MuiTooltip: {
       styleOverrides: {
-        tooltip: { backgroundColor: '#17191c', fontSize: '0.75rem' },
+        tooltip: { backgroundColor: INK, fontSize: '0.75rem' },
       },
     },
     MuiChip: { styleOverrides: { root: { borderRadius: 6 } } },
@@ -135,7 +138,7 @@ export const theme = createTheme({
       styleOverrides: {
         // iOS zooms the page when a field with smaller text gets the focus.
         input: { '@media (pointer: coarse)': { fontSize: '1rem' } },
-        notchedOutline: { borderColor: 'rgba(23, 25, 28, 0.2)' },
+        notchedOutline: { borderColor: CONTROL_OUTLINE },
       },
     },
     MuiSwitch: {
@@ -147,7 +150,7 @@ export const theme = createTheme({
           '&.Mui-checked': {
             transform: 'translateX(18px)',
             color: '#fff',
-            '& + .MuiSwitch-track': { backgroundColor: '#15803d', opacity: 1 },
+            '& + .MuiSwitch-track': { backgroundColor: GREEN, opacity: 1 },
           },
           '&.Mui-focusVisible + .MuiSwitch-track': focusRing,
         },
