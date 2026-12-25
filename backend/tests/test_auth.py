@@ -27,7 +27,7 @@ from fake_provider import (
     new_key,
     running_provider,
 )
-from watchdog_app.auth import oidc
+from watchdog_app.auth import login, oidc
 from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.login import OidcAuthenticator
 from watchdog_app.auth.oidc import OidcProvider
@@ -206,6 +206,43 @@ async def test_signing_out_ends_the_session_and_its_sockets(
 
 
 @async_test
+async def test_another_site_cannot_sign_people_out(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        # Browsers keep the cookie to themselves on a cross-site POST.
+        left = await visit(app, "/auth/logout", method="POST")
+
+    assert left.headers.get_list("Set-Cookie") == []
+
+
+@async_test
+async def test_only_the_newest_sessions_of_a_user_stay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(login, "MAX_SESSIONS_PER_USER", 2)
+    async with app_with_login(tmp_path) as (app, provider):
+        browsers = [cookies_of(await sign_in(app, provider)) for _ in range(3)]
+        codes = [
+            (await visit(app, "/api/cameras", cookies)).code
+            for cookies in browsers
+        ]
+
+    assert codes == [401, 200, 200]
+
+
+@async_test
+async def test_logins_that_wait_for_the_provider_are_limited(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 0)
+    async with app_with_login(tmp_path) as (app, provider):
+        await assert_refused(app, await sign_in(app, provider))
+        monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 1)
+        for _ in range(2):
+            cookies = cookies_of(await sign_in(app, provider))
+            assert await session_user(app, cookies) is not None
+
+
+@async_test
 async def test_sessions_expire(tmp_path: Path) -> None:
     async with app_with_login(tmp_path, timedelta(seconds=0.5)) as (
         app,
@@ -220,7 +257,13 @@ async def test_sessions_expire(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "after", ["https://evil.example/", "//evil.example/", "evil.example"]
+    "after",
+    [
+        "https://evil.example/",
+        "//evil.example/",
+        "evil.example",
+        "/\n/evil.example",
+    ],
 )
 @async_test
 async def test_a_login_never_leads_to_another_site(
@@ -478,6 +521,19 @@ async def test_new_signing_keys_are_picked_up(
         provider.published = provider.jwk()
         cookies = cookies_of(await sign_in(app, provider))
         assert await session_user(app, cookies) is not None
+
+
+@async_test
+async def test_withdrawn_signing_keys_are_forgotten(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0)
+    async with app_with_login(tmp_path) as (app, provider):
+        await sign_in(app, provider)
+        provider.published = {**provider.jwk(), "kid": "second"}
+        monkeypatch.setattr(oidc, "KEY_LIFETIME_SECONDS", 0.05)
+        await asyncio.sleep(0.1)
+        await assert_refused(app, await sign_in(app, provider))
 
 
 @async_test

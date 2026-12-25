@@ -37,6 +37,8 @@ ALGORITHMS = frozenset(
 """Public-key signatures only; `none` and shared secrets are refused."""
 CLOCK_SKEW_SECONDS = 60
 KEY_REFRESH_SECONDS = 30
+KEY_LIFETIME_SECONDS = 60 * 60
+"""How long a key is trusted without asking the provider again."""
 """Least time between downloads of the keys, whatever tokens ask for."""
 NAME_CLAIMS = ("name", "preferred_username", "username", "email")
 
@@ -288,7 +290,7 @@ class SigningKeys:
             # Requests that need the same download wait for its result.
             async with self._refreshing:
                 key = self._known(key_id)
-                if key is None and self._may_refresh():
+                if key is None and self._older_than(KEY_REFRESH_SECONDS):
                     await self._refresh()
                     key = self._known(key_id)
         if key is None:
@@ -296,15 +298,17 @@ class SigningKeys:
         return key
 
     def _known(self, key_id: str | None) -> dict[str, Any] | None:
+        if self._older_than(KEY_LIFETIME_SECONDS):
+            return None
         for key in self._keys:
             if key.get("use") != "enc" and key_id in (None, key.get("kid")):
                 return key
         return None
 
-    def _may_refresh(self) -> bool:
+    def _older_than(self, seconds: float) -> bool:
         return (
             self._refreshed_at is None
-            or time.monotonic() - self._refreshed_at > KEY_REFRESH_SECONDS
+            or time.monotonic() - self._refreshed_at > seconds
         )
 
     async def _refresh(self) -> None:

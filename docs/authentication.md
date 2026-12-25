@@ -74,7 +74,8 @@ cannot choose their own address at the provider.** An address that the provider
 says is not verified is refused in any case.
 
 Someone added on the Users page by email is tied to their user ID when they first
-sign in. After that a new address does not matter, and whoever gets the old
+use Watchdog. If they were also added by user ID, both become one user, with the
+role of the user ID. After that a new address does not matter, and whoever gets the old
 address later has no access. If user IDs change, for example because you move to
 another provider, delete those users and add them again. Addresses in
 `WATCHDOG_OIDC_ADMIN_EMAILS` are not tied to an ID: remove them when they pass to
@@ -114,6 +115,7 @@ authority's certificate into the container and point `SSL_CERT_FILE` at it, as
 - A session ends after `WATCHDOG_SESSION_HOURS`, at sign-out, or when Watchdog
   restarts. After a restart the provider usually lets people back in without a
   password.
+- A person can have 20 sessions. Another one ends their oldest.
 - Signing out also ends the session at the provider, if the provider supports it.
 - Live video stops as soon as the session ends.
 - Removing someone at the provider does not end a session they already have.
@@ -224,6 +226,8 @@ Browser                     Watchdog                      Provider
 - PKCE, `state` and `nonce` tie the answer to the browser that asked.
 - Watchdog checks the ID token's signature, issuer, audience and expiry. It
   accepts only public-key signatures.
+- It downloads the provider's keys again after an hour, so that withdrawn ones
+  stop working.
 - The tokens stay on the server. The browser gets a random session ID in a cookie
   that scripts cannot read. Other sites cannot use it, and over HTTPS it is
   marked `Secure`.
@@ -239,11 +243,12 @@ Every mechanism implements `Authenticator` in
 | --- | --- |
 | `session(request)` | Returns whose request this is, or `None` to refuse it |
 | `accounts` | Who has access, for the Users page; `None` if that is decided elsewhere |
+| `serves(host)` | Tells whether to answer requests for a host name |
 | `routes()` | Adds the paths that signing in needs, if any |
 | `login_url`, `logout_url` | Tell the web app where to send people |
 
 1. Write the class in `auth/`. A proxy that already identifies people, for
-   example, needs only `session`, which reads a header.
+   example, needs only `session`, which reads a header; `serves` can return `True`.
 2. Add its name to `Settings.auth` in `config.py`, and a settings class if it
    needs its own variables.
 3. Create it in `make_authenticator` in `auth/__init__.py`.

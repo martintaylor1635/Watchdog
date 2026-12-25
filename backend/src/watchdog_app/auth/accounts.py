@@ -17,9 +17,9 @@ from watchdog_app.storage import Storage
 class Accounts:
     """The administrators from the settings and the people they added.
 
-    An account that was added by email belongs to the first person who signs
-    in with that address. From then on only their user ID counts, so access
-    does not pass to somebody who is given the address later.
+    An account that was added by email belongs to the first person who uses
+    Watchdog with that address. From then on only their user ID counts, so
+    access does not pass to somebody who is given the address later.
     """
 
     def __init__(
@@ -41,18 +41,14 @@ class Accounts:
         """Return what a user may do now; None if they have no access."""
         if user.id in self.admin_ids or user.email in self.admin_emails:
             return Role.ADMIN
-        account = self._account_of(user)
+        account = self._claimed_account(user)
         return account.role if account else None
 
     def record_login(self, user: User) -> None:
-        """Tie the user's account, if any, to their ID and name."""
-        account = self._account_of(user)
+        """Note the name of the user on their account, if they have one."""
+        account = self._claimed_account(user)
         if account:
-            self._save(
-                account.model_copy(
-                    update={"user_id": user.id, "name": user.name}
-                )
-            )
+            self._save(account.model_copy(update={"name": user.name}))
 
     def create(self, data: object) -> Account:
         """Give someone access."""
@@ -83,14 +79,27 @@ class Accounts:
         self._storage.delete_account(account_id)
         del self._accounts[account_id]
 
-    def _account_of(self, user: User) -> Account | None:
-        invited = None
+    def _claimed_account(self, user: User) -> Account | None:
+        """Return the user's account, after tying an invitation to them."""
+        own = invited = None
         for account in self._accounts.values():
             if account.user_id == user.id:
-                return account
-            if account.user_id is None and account.email == user.email:
+                own = account
+            elif account.user_id is None and account.email == user.email:
                 invited = account
-        return invited
+        if invited is None:
+            return own
+        if own is None:
+            claimed = invited.model_copy(
+                update={"user_id": user.id, "name": user.name}
+            )
+        else:
+            # Someone added twice has one account, so that removing it takes
+            # all their access away.
+            self.delete(invited.id)
+            claimed = own.model_copy(update={"email": invited.email})
+        self._save(claimed)
+        return claimed
 
     def _account(self, account_id: str) -> Account:
         try:
