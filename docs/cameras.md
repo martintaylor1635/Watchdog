@@ -89,6 +89,13 @@ have the number of the camera in it.
 If the user name or password contains a character such as `@`, `/`, `:` or `#`,
 write it in percent-encoded form. For example, `p@ss` becomes `p%40ss`.
 
+**`rtsps://` encrypts, but does not check the camera's certificate.** The video
+library in Watchdog cannot verify it, whatever the certificate is. This protects
+against somebody who only listens. Somebody who can redirect the traffic in your
+network can still pose as the camera, see or replace the video, and learn the
+password. If that matters, reach the camera over a network that you trust, such
+as a separate one or a VPN.
+
 ## Analogue cameras
 
 Older CCTV cameras send a television signal through a coaxial cable. Something
