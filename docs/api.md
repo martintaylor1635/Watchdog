@@ -45,6 +45,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | 405 | The path does not support this method |
 | 415 | The `Content-Type` is not `application/json` |
 | 422 | A value is not valid; see `fields` |
+| 429 | Ten of your searches for events are waiting; try again later |
 | 503 | Too many searches for events are waiting; try again later |
 
 ## Overview

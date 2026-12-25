@@ -153,6 +153,8 @@ These changes follow a security audit of the whole app.
 - One camera can no longer fill the disk with events. ([#14])
 - At most 50 searches for events wait at once. Further ones get status 503.
   ([#17])
+- At most 10 of them can be of the same person, whose further ones get status
+  429, so that nobody can keep the others from searching.
 - Streams above 8192 × 8192 pixels are refused, and pictures for viewers are at
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or

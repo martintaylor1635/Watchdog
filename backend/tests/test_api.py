@@ -9,6 +9,7 @@ import pytest
 from app_harness import (
     JPEG,
     MODEL,
+    USER_HEADER,
     FakeCatalog,
     async_test,
     detection,
@@ -19,8 +20,12 @@ from app_harness import (
 from fake_onvif import onvif_device
 from watchdog_app.domain import Camera
 from watchdog_app.storage import EventPage, EventQuery, Storage
+from watchdog_app.web import api as web_api
 from watchdog_app.web import app as web_app
-from watchdog_app.web.api import MAX_WAITING_SEARCHES
+from watchdog_app.web.api import (
+    MAX_WAITING_SEARCHES,
+    MAX_WAITING_SEARCHES_PER_USER,
+)
 from watchdog_app.web.app import MAX_BODY_BYTES
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
@@ -458,6 +463,7 @@ async def test_searches_beyond_the_limit_are_refused(
         return EventPage([], None)
 
     monkeypatch.setattr(Storage, "events", slow_search)
+    monkeypatch.setattr(web_api, "MAX_WAITING_SEARCHES_PER_USER", 100)
     async with running_app(tmp_path) as app:
         clients = [
             asyncio.create_task(get_status(app.port, "/api/events"))
@@ -476,10 +482,45 @@ async def test_searches_beyond_the_limit_are_refused(
     assert later == 200
 
 
-async def get_status(port: int, path: str) -> int:
+@async_test
+async def test_one_user_cannot_take_all_places_for_searches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+
+    def slow_search(_storage: Storage, _query: EventQuery) -> EventPage:
+        release.wait(5)
+        return EventPage([], None)
+
+    monkeypatch.setattr(Storage, "events", slow_search)
+    async with running_app(tmp_path) as app:
+        greedy = [
+            asyncio.create_task(get_status(app.port, "/api/events", "greedy"))
+            for _ in range(MAX_WAITING_SEARCHES_PER_USER + 1)
+        ]
+        async with asyncio.timeout(5):
+            done, waiting = await asyncio.wait(
+                greedy, return_when=asyncio.FIRST_COMPLETED
+            )
+            other = asyncio.create_task(
+                get_status(app.port, "/api/events", "other")
+            )
+            release.set()
+            answers = await asyncio.gather(*waiting, other)
+            later = await get_status(app.port, "/api/events", "greedy")
+
+    assert [task.result() for task in done] == [429]
+    assert set(answers) == {200}
+    assert later == 200
+
+
+async def get_status(port: int, path: str, user_id: str = "1") -> int:
     """Send a request of its own; the usual client allows ten at a time."""
     reader, writer = await asyncio.open_connection("127.0.0.1", port)
-    writer.write(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
+    writer.write(
+        f"GET {path} HTTP/1.1\r\nHost: localhost\r\n"
+        f"{USER_HEADER}: {user_id}\r\n\r\n".encode()
+    )
     status_line = await reader.readline()
     writer.close()
     return int(status_line.split()[1])
