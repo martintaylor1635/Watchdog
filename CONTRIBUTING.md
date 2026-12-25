@@ -48,7 +48,7 @@ Every change has to pass these. In `backend`:
 | `uv run ruff format . ../deploy` | Formatting |
 | `uv run flake8 . ../deploy` | PEP 8 and complexity |
 | `uv run mypy` | Types, in strict mode |
-| `uv run pytest` | Tests, in a few seconds |
+| `uv run pytest` | Tests, in under a minute |
 
 In `frontend`:
 

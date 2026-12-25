@@ -15,7 +15,8 @@ Mosquitto MQTT broker. Run every command here in the project folder.
   usually 554, and for ONVIF also its web port, usually 80.
 - For analogue cameras on a [capture card](cameras.md#capture-card): Linux.
 
-After the images are built, Watchdog needs no internet connection.
+After the images are built, Watchdog needs no internet connection, except to
+reach your login provider if that is on the internet.
 
 ## Start and stop
 
@@ -73,7 +74,7 @@ Put these in `.env`, then run `docker compose up -d`.
 | --- | --- | --- |
 | `WATCHDOG_BIND` | `127.0.0.1` | Address the app listens on |
 | `WATCHDOG_HTTP_PORT` | `8080` | Port of the web app |
-| `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | [Where browsers open Watchdog](#access-from-other-devices); no path |
+| `WATCHDOG_PUBLIC_URL` | `http://localhost:` and the port above | [Where browsers open Watchdog](#access-from-other-devices); no path |
 | `WATCHDOG_MQTT_HOST` | `mqtt` | Broker to publish to |
 | `WATCHDOG_MQTT_PORT` | `1883` | Broker port |
 | `WATCHDOG_MQTT_USERNAME` | none | Broker user |
@@ -122,7 +123,7 @@ Compose reads that file by itself only when you use neither `-f` nor
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
 | `WATCHDOG_MQTT_CA_FILE` | public authorities | File with the certificate that [your broker's](#use-your-own-broker) is signed with |
-| `WATCHDOG_RTSPS_CA_FILE` | not checked | File with the certificates that [`rtsps://` cameras](cameras.md#rtsp) must have |
+| `WATCHDOG_RTSPS_CA_FILE` | not checked | File with the certificates that [`rtsps://` cameras](cameras.md#rtsp) must have or be signed with |
 | `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, separated by commas |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
@@ -162,10 +163,15 @@ Other websites cannot show Watchdog in a frame.
 
 Watchdog keeps at most 500 connections open, so that a flood of them does not
 stop the cameras. Live pictures and updates have another 500, of which one user
-can have 200. One address can finish 40 logins at a time, a third of all; for this
-Watchdog uses the last address in the header `X-Forwarded-For` of your proxy. The
-other connections are not divided among visitors: if Watchdog is on the
-internet, limit the connections and requests of each address in the proxy.
+can have 200. One user can also have 10 of the 50
+[event searches](api.md#errors) that may wait at a time.
+
+One address can finish 40 logins at a time, a third of all; an IPv6 network of
+size /64 counts as one address. For this Watchdog uses the last address in the
+header `X-Forwarded-For` of your proxy. Without that header everyone behind the
+proxy counts as one address. The other connections are not divided among
+visitors: if Watchdog is on the internet, limit the connections and requests of
+each address in the proxy.
 
 A VPN to the machine's network does not help by itself while Watchdog listens
 only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.
@@ -212,7 +218,7 @@ set `allow_anonymous false`, add a `password_file`, and mount that file in
 
 | Where | What |
 | --- | --- |
-| Volume `watchdog_data` | Cameras, rules, events and event pictures |
+| Volume `watchdog_data` | Cameras, rules, users, events and event pictures |
 | Volume `watchdog_mqtt-data` | Messages the broker holds for its subscribers |
 | Folder `models` | Your own detection models |
 

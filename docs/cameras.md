@@ -38,8 +38,8 @@ Most cameras offer a large and a small stream. Take the large one for number
 plates and distant objects, and the small one if the processor is busy.
 
 Watchdog asks the device for the stream's address at every connection, so
-changes in the device do not break the camera. A device that takes longer than
-15 seconds for one answer counts as unreachable.
+changes in the device do not break the camera. A device that is silent for 5
+seconds, or takes longer than 15 seconds for one answer, counts as unreachable.
 
 ### What is supported
 
@@ -55,9 +55,9 @@ Watchdog would connect without encryption.
 
 ONVIF and RTSP do not prove that a device is the one you think it is. Names in
 the search come from the devices themselves, and any computer on the network can
-answer. Watchdog hands the ONVIF login over only in scrambled form, but the video
-login goes in clear text to a device that asks for it that way (RTSP Basic), as
-some real cameras do. Therefore:
+answer. Watchdog hands the ONVIF password over only in scrambled form, but the
+video login goes in clear text to a device that asks for it that way (RTSP
+Basic), as some real cameras do. Therefore:
 
 - check the address before you enter a password;
 - add only devices that you trust: a camera can also send Watchdog on to another
@@ -99,7 +99,8 @@ camera, see or replace the video, and learn the password.
 
 To check it, put the certificates of all your `rtsps://` cameras, or of the
 authority that signed them, one after the other in a file in PEM format. Then
-mount the file and name it in `compose.override.yaml`:
+mount the file and name it in `compose.override.yaml`, which Compose
+[does not always read by itself](deployment.md#less-common-settings):
 
 ```yaml
 services:
@@ -129,9 +130,9 @@ square, so everything looks too wide or too narrow. Both make detection worse.
 Leave the setting off for digital cameras. It does nothing to pictures higher
 than 576 lines, such as those of HD analogue cameras, or wider than 1920 pixels.
 
-Expect less than from a network camera: at most 576 lines, of which moving
-objects use half. People and vehicles are detected well at a normal distance, but
-number plates only when they fill a good part of the picture.
+Expect less than from a network camera: at most 576 lines, of which **Analogue
+picture** keeps half. People and vehicles are detected well at a normal distance,
+but number plates only when they fill a good part of the picture.
 
 ### Capture card
 
