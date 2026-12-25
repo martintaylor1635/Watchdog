@@ -28,7 +28,9 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-project --extra "$COMPUTE"
 
+# Loading a model can run code hidden in it, so only this very file will do.
 ADD --chmod=644 \
+    --checksum=sha256:9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef \
     https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt \
     builtin-models/
 
