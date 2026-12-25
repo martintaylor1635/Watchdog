@@ -75,14 +75,6 @@ user IDs change, for example because you move to another provider, delete those
 users and add them again. Addresses in `WATCHDOG_OIDC_ADMIN_EMAILS` are not tied
 to an ID: remove them when they pass to somebody else.
 
-### Update from a version without a login
-
-Older versions could run without a login. This one does not start until you have
-[connected a provider](#connect-your-provider), also if `.env` still says
-`WATCHDOG_AUTH=none`: remove that line. Programs that use the API need an
-[access token](#programs-that-use-the-api) from now on. Your cameras, rules and
-events stay.
-
 ### Update from a version without roles
 
 Watchdog does not start until you name an administrator in `.env`. Everyone else
@@ -201,9 +193,8 @@ Chrome, Edge and Firefox send every `*.localhost` name to your own machine, and
 Docker resolves the same name to the container. If another program cannot resolve
 it, add `127.0.0.1 identity.localhost` to your hosts file.
 
-To use it with the front-end's live reload, set
-`WATCHDOG_PUBLIC_URL=http://localhost:5173` in `.env`, start Compose again, and
-open that address.
+[Run the front-end with live reload](development.md#run-the-front-end-with-live-reload)
+explains how to use it with Vite.
 
 ## How a login works
 

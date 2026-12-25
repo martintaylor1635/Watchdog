@@ -6,9 +6,9 @@ Read [Architecture](architecture.md) first for the threading rules.
 
 ## Run the front-end with live reload
 
-Start the app in Docker with the
-[local login server](authentication.md#local-development-with-wso2) and
-`WATCHDOG_PUBLIC_URL=http://localhost:5173`, then:
+Set `WATCHDOG_PUBLIC_URL=http://localhost:5173` in `.env`, start the app in Docker
+with the [local login server](authentication.md#local-development-with-wso2), and
+then run:
 
 ```shell
 cd frontend

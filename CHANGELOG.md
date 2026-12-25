@@ -16,14 +16,17 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
 - **Watchdog no longer runs without a login.** It does not start until you
   [connect an OpenID Connect provider](docs/authentication.md#connect-your-provider)
   and name an administrator. Remove `WATCHDOG_AUTH=none` from `.env`. Programs
-  that use the API need an access token.
+  that use the API need an
+  [access token](docs/authentication.md#programs-that-use-the-api). Your cameras,
+  rules and events stay.
 - **The first start deletes the oldest events of a camera that has more than the
-  new limit**, 150,000 with the default settings. To keep more, raise
-  `WATCHDOG_MAX_EVENTS_PER_DAY` first.
+  [new limit](docs/deployment.md#disk-space-for-events)**, 150,000 with the
+  default settings. To keep more, raise `WATCHDOG_MAX_EVENTS_PER_DAY` first.
 - Unless you open Watchdog at `http://localhost:8080`, set `WATCHDOG_PUBLIC_URL`
   to the address in the browser. People return there after they sign in.
-- If other devices use the bundled MQTT broker, set `WATCHDOG_MQTT_BIND`.
-  `WATCHDOG_BIND` no longer opens it.
+- If other devices use the
+  [bundled MQTT broker](docs/deployment.md#open-the-bundled-broker), set
+  `WATCHDOG_MQTT_BIND`. `WATCHDOG_BIND` no longer opens it.
 - If you run Watchdog without Docker and open it from other devices, set
   `WATCHDOG_LISTEN=0.0.0.0`.
 

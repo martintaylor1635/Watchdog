@@ -241,18 +241,8 @@ docker compose up --build -d
 Include the GPU file as usual. Data stays in the volumes. Make a backup first:
 there are no automatic database migrations or downgrades.
 
-The [changelog](../CHANGELOG.md) lists what has changed. Check these settings in
-`.env` before you update from a version without them:
-
-- **`WATCHDOG_MAX_EVENTS_PER_DAY`**: the first start deletes the oldest events of
-  a camera that has more than [this allows](#disk-space-for-events).
-- **`WATCHDOG_OIDC_…`**: Watchdog does not start
-  [without a login](authentication.md#update-from-a-version-without-a-login) any
-  more.
-- **`WATCHDOG_PUBLIC_URL`**: people [return to this address](#access-from-other-devices)
-  after they sign in.
-- **`WATCHDOG_MQTT_BIND`**: `WATCHDOG_BIND` no longer opens the
-  [bundled broker](#open-the-bundled-broker) to other devices.
+The changelog lists what has changed, and
+[what to check before you update](../CHANGELOG.md#before-you-update).
 
 `docker system prune --all` deletes the images of a stopped Watchdog, and the
 next start has to build them again. Without `--volumes` it keeps volumes.
