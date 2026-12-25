@@ -56,6 +56,7 @@ ON CONFLICT (id) DO UPDATE SET body = excluded.body
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 MAX_INTEGER = 2**63 - 1
 """The largest number that SQLite can compare with a column."""
+DEFAULT_EVENTS_PER_PAGE = 50
 
 
 class InvalidCursorError(ValueError):
@@ -70,7 +71,7 @@ class EventQuery:
     label: str | None = None
     plate: str | None = None
     """Substring of the plate, in its normalized form."""
-    limit: int = 50
+    limit: int = DEFAULT_EVENTS_PER_PAGE
     cursor: str | None = None
 
 
