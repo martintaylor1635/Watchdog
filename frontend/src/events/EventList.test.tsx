@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { testEvent } from './eventFixture';
 import { EventList } from './EventList';
 
@@ -39,5 +39,29 @@ describe('EventList', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps an open event that the list drops, but only its ID in the history', () => {
+    let state: unknown;
+    function History() {
+      state = useLocation().state;
+      return null;
+    }
+    const list = (shown: typeof events) => (
+      <MemoryRouter>
+        <EventList events={shown} showCamera />
+        <History />
+      </MemoryRouter>
+    );
+    const { rerender } = render(list(events));
+    const oldest = screen.getAllByRole('button').at(-1);
+    if (!oldest) throw new Error('The list is empty.');
+    fireEvent.click(oldest);
+    rerender(list(events.slice(0, 1)));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Person at yard' }),
+    ).toBeVisible();
+    expect(state).toEqual({ openedEventId: '1' });
   });
 });

@@ -12,7 +12,7 @@ interface EventListProps {
 
 /** Events newest first in a compact list; one opens large when clicked. */
 export function EventList({ events, showCamera }: EventListProps) {
-  const { openedEvent, show, close } = useOpenedEvent();
+  const { openedEvent, show, close } = useOpenedEvent(events);
   return (
     <>
       <Box

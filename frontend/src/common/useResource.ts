@@ -12,12 +12,12 @@ interface Resource<T> {
 
 /**
  * Loads data when `load` changes (keep it stable with useCallback), when
- * `reload` is called and after the update socket reconnects, since the data
- * may have changed while the connection was down. Answers to superseded
+ * `reload` is called and whenever the update socket opens, since the data
+ * may have changed before. Answers to superseded
  * loads are ignored.
  */
 export function useResource<T>(load: () => Promise<T>): Resource<T> {
-  const { reconnects } = useUpdates();
+  const { openings } = useUpdates();
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -37,7 +37,7 @@ export function useResource<T>(load: () => Promise<T>): Resource<T> {
     return () => {
       current = false;
     };
-  }, [load, reloads, reconnects]);
+  }, [load, reloads, openings]);
 
   const reload = useCallback(() => {
     setReloads((count) => count + 1);

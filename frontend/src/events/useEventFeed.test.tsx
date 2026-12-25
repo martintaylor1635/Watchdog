@@ -4,6 +4,7 @@ import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { testEvent } from './eventFixture';
 import { noFilter } from './eventFilter';
 import { useEventFeed } from './useEventFeed';
+import { useHeldBackEvents } from './useHeldBackEvents';
 
 describe('useEventFeed', () => {
   it('adds live events only when they match the filters', async () => {
@@ -308,5 +309,61 @@ describe('useEventFeed', () => {
     receive(1);
     await act(() => older);
     expect(ids()).toEqual(countdown(505, 0));
+  });
+
+  it('keeps what someone reads further down, and the order of time', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          Response.json({ events: [testEvent('0')], next_cursor: null }),
+        ),
+      ),
+    );
+    const { result } = renderHook(
+      () => {
+        const feed = useEventFeed(noFilter, 2);
+        return { feed, ...useHeldBackEvents(feed.events) };
+      },
+      { wrapper: UpdatesProvider },
+    );
+    await waitFor(() => {
+      expect(result.current.feed.loaded).toBe(true);
+    });
+    const updates = FakeWebSocket.instances.at(-1);
+    const start = Date.parse(testEvent('0').occurred_at);
+    const receive = (seconds: number) => {
+      const live = {
+        ...testEvent(String(seconds)),
+        occurred_at: new Date(start + seconds * 1000).toISOString(),
+      };
+      updates?.receiveJson({ type: 'event', event: live });
+    };
+    const scrollTo = (position: number) => {
+      vi.stubGlobal('scrollY', position);
+      act(() => {
+        window.dispatchEvent(new window.Event('scroll'));
+      });
+    };
+
+    scrollTo(900);
+    act(() => {
+      for (let second = 1; second <= 600; second += 1) receive(second);
+    });
+    expect(result.current.shown.map(({ id }) => id)).toEqual(['0']);
+    expect(result.current.heldBack).toBe(600);
+
+    scrollTo(0);
+    expect(result.current.shown).toHaveLength(500);
+    act(() => {
+      receive(602);
+      receive(601);
+    });
+    expect(result.current.shown.slice(0, 3).map(({ id }) => id)).toEqual([
+      '602',
+      '601',
+      '600',
+    ]);
   });
 });

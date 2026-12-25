@@ -61,11 +61,9 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     const unsubscribe = subscribeToEvents((event) => {
       if (!matchesEventFilter(event, { cameraId, label, plate })) return;
       if (loading) arrived = [event, ...arrived].slice(0, MAX_KEPT_EVENTS);
+      const limited = isReadingBelow() ? unchanged : withinLimit;
       setFeed((shown) =>
-        withinLimit({
-          ...shown,
-          events: [...withoutKnown([event], shown.events), ...shown.events],
-        }),
+        limited({ ...shown, events: withLive(event, shown.events) }),
       );
     });
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
@@ -96,6 +94,16 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     openings,
     reloads,
   ]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (!isReadingBelow()) setFeed(withinLimit);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
 
   const { older } = feed;
   const loadMore = useCallback(async () => {
@@ -130,7 +138,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
       if (generation.current === startedIn) setError(errorMessage(failure));
     } finally {
       setLoadingMore(false);
-      // Nothing that someone asked for goes until as much has arrived.
+      // What someone asked for only makes room for as many new events.
       setFeed((current) => ({
         ...current,
         maxEvents: Math.max(MAX_KEPT_EVENTS, current.events.length),
@@ -159,6 +167,31 @@ function olderThan(page: EventPage): OlderEvents | null {
   return page.next_cursor ? { cursor: page.next_cursor } : null;
 }
 
+/**
+ * Whether the page is scrolled down. New events are held back then, and the
+ * oldest must stay as well: somebody may be looking at them.
+ */
+function isReadingBelow(): boolean {
+  return window.scrollY > 0;
+}
+
+function unchanged(feed: Feed): Feed {
+  return feed;
+}
+
+/**
+ * Adds a live event at its time. Cameras differ in speed, so events do not
+ * always arrive in order, and loading older ones relies on the order.
+ */
+function withLive(event: Event, events: Event[]): Event[] {
+  if (events.some(({ id }) => id === event.id)) return events;
+  const time = Date.parse(event.occurred_at);
+  const next = events.findIndex(
+    ({ occurred_at }) => Date.parse(occurred_at) <= time,
+  );
+  return events.toSpliced(next < 0 ? events.length : next, 0, event);
+}
+
 /** Drops the oldest events beyond the limit; they can be loaded again. */
 function withinLimit(feed: Feed): Feed {
   if (feed.events.length <= feed.maxEvents) return feed;
@@ -184,10 +217,10 @@ function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
   const refetched = new Set(page.events.map((event) => event.id));
   const oldestKept = shown.events.findLastIndex(({ id }) => refetched.has(id));
   if (shown.query === query && oldestKept >= 0) {
-    return withinLimit({
+    return {
       ...shown,
       events: [...page.events, ...shown.events.slice(oldestKept + 1)],
-    });
+    };
   }
   return {
     query,

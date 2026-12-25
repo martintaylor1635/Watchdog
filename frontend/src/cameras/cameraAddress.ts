@@ -30,7 +30,10 @@ const usableScheme = /^(http|onvif):\/\//i;
 export function onvifAddressProblem(address: string): string | undefined {
   const typed = address.trim();
   if (usableScheme.test(typed)) return undefined;
-  const scheme = /^\w+:\/\//.exec(typed)?.[0];
+  const scheme = /^\w+:\/\//.exec(typed)?.[0].toLowerCase();
+  if (scheme?.startsWith('rtsp')) {
+    return 'This is the address of a video stream. Choose RTSP above to use it.';
+  }
   return (
     scheme &&
     `ONVIF does not work with ${scheme} here. Watchdog connects without encryption; leave out ${scheme} if you accept that.`
