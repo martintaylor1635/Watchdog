@@ -2,7 +2,12 @@ import numpy as np
 
 from watchdog_app.vision.capture import Image
 from watchdog_app.vision.detector import Tracked
-from watchdog_app.vision.plates import PlateRead, PlateReader, normalise
+from watchdog_app.vision.plates import (
+    PlateRead,
+    PlateReader,
+    PlateVotes,
+    normalise,
+)
 
 FRAME = np.zeros((400, 600, 3), dtype=np.uint8)
 VEHICLES = frozenset({"car"})
@@ -128,3 +133,17 @@ def test_frame_votes_reset_when_the_plate_leaves() -> None:
     ]
 
     assert results == [[], [], []]
+
+
+def test_votes_forget_texts_that_were_not_read_for_long() -> None:
+    votes = PlateVotes()
+    votes.add("LEFT", 0.9)
+    votes.add("STAYS", 0.9)
+    for number in range(200):
+        votes.add(f"NOISE{number}", 0.9)
+        votes.add("STAYS", 0.9)
+
+    assert votes.reads("LEFT") == 0
+    assert votes.reads("NOISE199") == 1
+    assert votes.plate == "STAYS"
+    assert votes.reads("STAYS") == 201
