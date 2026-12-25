@@ -53,6 +53,7 @@ All of these are in `backend/src/watchdog_app`.
 | `web/` | HTTP handlers, WebSockets and the built front-end |
 | `onvif/` | ONVIF Profile S: search, login, streams |
 | `vision/sources.py` | Opens a camera by the kind of its address |
+| `vision/tls_relay.py` | Checks the certificates of `rtsps://` cameras |
 | `vision/capture.py` | Reads frames, reconnects, keeps the newest one |
 | `vision/capture_card.py` | Lists and opens capture cards |
 | `vision/analogue.py` | Corrects interlacing and shape of analogue video |
@@ -208,6 +209,10 @@ cards.
 OpenID Connect provider checks them. There is no way to switch the login off, so
 nobody can do so by mistake. The Compose files publish the ports only on the local
 machine, as HTTPS belongs in the reverse proxy.
+
+**A relay checks the certificates of `rtsps://` cameras.** FFmpeg offers no way to
+do it for RTSP. `vision/tls_relay.py` makes the encrypted connection instead, and
+FFmpeg reads from it on this machine.
 
 **Sessions are in memory.** That needs no storage or clean-up and lets sign-out
 take effect at once, also for open WebSockets. The price is that a restart ends

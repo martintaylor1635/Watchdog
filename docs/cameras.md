@@ -91,12 +91,28 @@ have the number of the camera in it.
 If the user name or password contains a character such as `@`, `/`, `:` or `#`,
 write it in percent-encoded form. For example, `p@ss` becomes `p%40ss`.
 
-**`rtsps://` encrypts, but does not check the camera's certificate.** The video
-library in Watchdog cannot verify it, whatever the certificate is. This protects
-against somebody who only listens. Somebody who can redirect the traffic in your
-network can still pose as the camera, see or replace the video, and learn the
-password. If that matters, reach the camera over a network that you trust, such
-as a separate one or a VPN.
+**`rtsps://` encrypts, but checks the camera's certificate only if you say which
+to trust.** Most cameras make their own certificate, which nobody can check
+otherwise. Without the check you are protected against somebody who only listens.
+Somebody who can redirect the traffic in your network can still pose as the
+camera, see or replace the video, and learn the password.
+
+To check it, put the certificates of all your `rtsps://` cameras, or of the
+authority that signed them, one after the other in a file in PEM format. Then
+mount the file and name it in `compose.override.yaml`:
+
+```yaml
+services:
+  app:
+    environment:
+      WATCHDOG_RTSPS_CA_FILE: /camera-certificates.pem
+    volumes:
+      - ./camera-certificates.pem:/camera-certificates.pem:ro
+```
+
+Watchdog then refuses every `rtsps://` camera whose certificate is not in the file
+or signed by one in it, has expired, or does not name the IP address or host name
+that you entered for the camera.
 
 ## Analogue cameras
 

@@ -6,6 +6,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
+from functools import partial
 
 from watchdog_app.config import Settings
 from watchdog_app.domain import Camera, CameraState, CameraStatus
@@ -39,13 +40,14 @@ class CameraManager:
         on_frame: FrameListener,
         on_status: StatusListener,
         *,
-        open_stream: capture.StreamOpener = open_source,
+        open_stream: capture.StreamOpener | None = None,
     ) -> None:
         self._shared = _Shared(
             settings=settings,
             models=models,
             plates=PlateEngine(settings),
-            open_stream=open_stream,
+            open_stream=open_stream
+            or partial(open_source, rtsps_ca_file=settings.rtsps_ca_file),
             track_ids=itertools.count(1),
             on_frame=on_frame,
             on_status=on_status,

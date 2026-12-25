@@ -164,7 +164,7 @@ its live connections, and keeps its events.
 
 | Form | Meaning |
 | --- | --- |
-| `rtsp://user:password@host:port/path` | A stream; also `rtsps://`, which [does not check the certificate](cameras.md#rtsp) |
+| `rtsp://user:password@host:port/path` | A stream; also `rtsps://`, which [checks the certificate only if you set it up](cameras.md#rtsp) |
 | `onvif://user:password@host:port?profile=token` | A stream of an ONVIF device; without `profile` its first one |
 | `v4l2:///dev/video0?input=0&standard=pal` | A capture card; `standard` is `pal` or `ntsc`, and both options may be left out |
 

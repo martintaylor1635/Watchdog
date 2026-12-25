@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     plate_detector: str = "yolo-v9-t-384-license-plate-end2end"
     plate_ocr: str = "cct-xs-v2-global-model"
 
+    rtsps_ca_file: FilePath | None = None
+    """Certificates that `rtsps://` cameras must have or be signed with;
+    without it nobody checks them."""
+
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     mqtt_username: str | None = None
