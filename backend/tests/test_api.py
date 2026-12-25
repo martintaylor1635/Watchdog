@@ -1,3 +1,4 @@
+import asyncio
 import json
 import threading
 from pathlib import Path
@@ -16,8 +17,10 @@ from app_harness import (
     settle,
 )
 from fake_onvif import onvif_device
+from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
 from watchdog_app.storage import Storage
+from watchdog_app.web.app import MAX_BODY_BYTES
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
 
@@ -287,6 +290,75 @@ async def test_front_end_routes_fall_back_to_index(tmp_path: Path) -> None:
     assert missing_asset.code == 404
     assert api.code == 404
     assert "error" in body(api)
+
+
+@async_test
+async def test_other_sites_cannot_show_the_app(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text("<p>app</p>")
+    async with running_app(tmp_path / "data", static_dir=tmp_path) as app:
+        page = await app.fetch("/")
+
+    assert page.headers["X-Frame-Options"] == "DENY"
+    assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
+
+
+@async_test
+async def test_files_beside_the_front_end_stay_unknown(tmp_path: Path) -> None:
+    static = tmp_path / "static"
+    static.mkdir()
+    (static / "index.html").write_text("<p>app</p>")
+    (tmp_path / "secret").write_text("secret")
+    async with running_app(tmp_path / "data", static_dir=static) as app:
+        answers = [
+            await app.fetch(path)
+            for path in ("/%2e%2e/secret", "/%2e%2e/nothing")
+        ]
+
+    assert [answer.body for answer in answers] == [b"<p>app</p>"] * 2
+
+
+@pytest.mark.parametrize(
+    ("host", "code"),
+    [
+        ("localhost:8080", 200),
+        ("watchdog", 200),
+        ("Garage.local.", 200),
+        ("192.168.1.20:8080", 200),
+        ("[::1]:8080", 200),
+        ("watchdog.example.com", 200),
+        ("evil.example", 421),
+        ("127.0.0.1.evil.example", 421),
+        ("localhost.evil.example:8080", 421),
+    ],
+)
+@async_test
+async def test_without_a_login_only_own_names_are_served(
+    tmp_path: Path, host: str, code: int
+) -> None:
+    own = NoAuthentication("https://watchdog.example.com")
+    async with running_app(tmp_path, authenticator=own) as app:
+        cameras = await app.fetch("/api/cameras", headers={"Host": host})
+        deleted = await app.fetch(
+            "/api/cameras/any", "DELETE", headers={"Host": host}
+        )
+
+    assert cameras.code == code
+    assert deleted.code == (404 if code == 200 else 421)
+
+
+@async_test
+async def test_oversized_bodies_are_refused(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        reader, writer = await asyncio.open_connection("127.0.0.1", app.port)
+        writer.write(
+            b"POST /api/cameras HTTP/1.1\r\nHost: localhost\r\n"
+            b"Content-Length: %d\r\n\r\n" % (MAX_BODY_BYTES + 1)
+        )
+        async with asyncio.timeout(5):
+            answer = await reader.read()
+        writer.close()
+
+    assert b" 400 " in answer.splitlines()[0]
 
 
 @async_test

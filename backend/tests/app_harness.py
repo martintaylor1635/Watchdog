@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest, HTTPResponse
-from tornado.httpserver import HTTPServer
 from tornado.netutil import bind_sockets
 from tornado.websocket import WebSocketClientConnection, websocket_connect
 
@@ -35,7 +34,7 @@ from watchdog_app.onvif.device import describe_device
 from watchdog_app.ports import FrameListener, StatusListener
 from watchdog_app.service import WatchdogService
 from watchdog_app.storage import Storage
-from watchdog_app.web.app import make_app
+from watchdog_app.web.app import make_app, make_server
 
 JPEG = b"\xff\xd8 not really a picture \xff\xd9"
 MODEL = "yolo26n.pt"
@@ -272,12 +271,12 @@ async def running_app(
     service = WatchdogService(storage, catalog, make_runner, make_publisher)
     service.start()
     sockets = bind_sockets(0, "127.0.0.1")
-    server = HTTPServer(
+    server = make_server(
         make_app(
             service,
             catalog,
             FakeFinder(),
-            authenticator or NoAuthentication(),
+            authenticator or NoAuthentication("http://localhost:8080"),
             static_dir,
         )
     )

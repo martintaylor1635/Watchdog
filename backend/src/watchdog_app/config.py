@@ -45,8 +45,8 @@ class Settings(BaseSettings):
         env_prefix="WATCHDOG_", env_ignore_empty=True, frozen=True
     )
 
-    listen: str = ""
-    """Address to listen on; empty means every network interface."""
+    listen: str = "127.0.0.1"
+    """Address to listen on; `0.0.0.0` means every network interface."""
     port: int = 8080
     data_dir: Path = Path("data")
     """Holds the database and event snapshots."""
@@ -59,7 +59,8 @@ class Settings(BaseSettings):
     public_url: Annotated[str, AfterValidator(_origin)] = (
         "http://localhost:8080"
     )
-    """Where browsers reach Watchdog; they return here after signing in."""
+    """Where browsers reach Watchdog; they return here after signing in.
+    Without a login, this name and local ones are the only ones served."""
     session_hours: float = Field(default=12, gt=0)
     """How long people stay signed in."""
 

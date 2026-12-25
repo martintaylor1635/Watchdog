@@ -152,6 +152,12 @@ make tracking steadier.
 This is intended. See
 [Access from other devices](deployment.md#access-from-other-devices).
 
+### "Watchdog has no login and does not know the name …"
+
+Watchdog has no login of its own and the browser opened it by a name that a
+website could have. Set `WATCHDOG_PUBLIC_URL` to that address, as in
+[Access from other devices](deployment.md#access-from-other-devices).
+
 ### "Signing in did not work"
 
 `docker compose logs app` says why. Common reasons:

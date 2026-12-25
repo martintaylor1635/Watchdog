@@ -1,3 +1,4 @@
+import asyncio
 import json
 import struct
 from pathlib import Path
@@ -17,6 +18,7 @@ from app_harness import (
     settle,
 )
 from watchdog_app.domain import CameraState, CameraStatus
+from watchdog_app.web.app import MAX_SOCKET_MESSAGE_BYTES
 from watchdog_app.web.sockets import MAX_UNSENT_UPDATES
 
 
@@ -134,6 +136,18 @@ async def test_a_client_that_falls_behind_is_disconnected(
 
     assert received == MAX_UNSENT_UPDATES
     assert socket.close_code == 1008
+
+
+@async_test
+async def test_clients_cannot_send_long_messages(tmp_path: Path) -> None:
+    async with running_app(tmp_path) as app:
+        socket = await follow_updates(app)
+        await socket.write_message(b"x" * (MAX_SOCKET_MESSAGE_BYTES + 1))
+        async with asyncio.timeout(5):
+            while await socket.read_message() is not None:
+                pass
+
+    assert socket.close_code is not None
 
 
 @async_test

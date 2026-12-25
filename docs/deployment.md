@@ -65,6 +65,7 @@ Put these in `.env`, then run `docker compose up -d`.
 | --- | --- | --- |
 | `WATCHDOG_BIND` | `127.0.0.1` | Address the app and the broker listen on |
 | `WATCHDOG_HTTP_PORT` | `8080` | Port of the web app |
+| `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | [Where browsers open Watchdog](#access-from-other-devices); no path |
 | `WATCHDOG_MQTT_HOST` | `mqtt` | Broker to publish to |
 | `WATCHDOG_MQTT_PORT` | `1883` | Broker port |
 | `WATCHDOG_MQTT_USERNAME` | none | Broker user |
@@ -139,6 +140,15 @@ watchdog.example.com {
     reverse_proxy 127.0.0.1:8080
 }
 ```
+
+If Watchdog itself has no login, also set `WATCHDOG_PUBLIC_URL` to the address in
+the browser, such as `https://watchdog.example.com`. **Without a login, Watchdog
+answers only to names that no website can have**: that address, IP addresses, names
+without a dot, and names that end in `.local`, `.lan`, `.internal`, `.home.arpa`
+or `.localhost`. Otherwise a website could point its own name at Watchdog and
+control it through the browser of anyone who visits.
+
+Other websites cannot show Watchdog in a frame.
 
 A VPN to the machine's network does not help by itself while Watchdog listens
 only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.

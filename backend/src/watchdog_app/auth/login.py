@@ -27,6 +27,9 @@ FAILED_PATH = "/?sign_in=failed"
 SESSION_COOKIE = "watchdog_session"
 ATTEMPT_COOKIE = "watchdog_login"
 ATTEMPT_LIFETIME = timedelta(minutes=10)
+MAX_SESSIONS_PER_USER = 20
+MAX_LOGINS_FINISHING = 20
+"""Logins that may wait for the provider's answer at the same time."""
 
 
 @dataclass
@@ -55,7 +58,9 @@ class LoginAttempt:
             nonce=secrets.token_urlsafe(32),
             verifier=secrets.token_urlsafe(48),
             # Starting with a slash, it cannot name another host.
-            next=after if after.startswith("/") else "/",
+            next=after
+            if after.startswith("/") and after.isprintable()
+            else "/",
         )
 
 
@@ -85,6 +90,7 @@ class OidcAuthenticator:
         self.session_lifetime = session_lifetime
         self._api_audience = api_audience
         self._sessions: dict[str, BrowserSession] = {}
+        self._finishing = 0
 
     async def session(self, request: HTTPServerRequest) -> Session | None:
         """Return the session of a bearer token or else of the cookie."""
@@ -96,6 +102,10 @@ class OidcAuthenticator:
         cookie = request.cookies.get(SESSION_COOKIE)
         session = self._sessions.get(cookie.value) if cookie else None
         return session if session and session.active else None
+
+    def serves(self, _host: str) -> bool:
+        """Accept every name: a session is only sent to the one it is for."""
+        return True
 
     def routes(self) -> list[Route]:
         """Return the routes that the browser visits to sign in and out."""
@@ -113,6 +123,7 @@ class OidcAuthenticator:
             for key, session in self._sessions.items()
             if session.active
         }
+        self._make_room(login.user)
         self.accounts.record_login(login.user)
         key = secrets.token_urlsafe(32)
         self._sessions[key] = BrowserSession(
@@ -122,6 +133,31 @@ class OidcAuthenticator:
             id_token=login.id_token,
         )
         return key
+
+    async def finish_login(self, code: str, attempt: LoginAttempt) -> Login:
+        """Let the provider say who signed in, unless too many are waiting.
+
+        Anyone can send codes, and each costs a request to the provider.
+        """
+        if self._finishing >= MAX_LOGINS_FINISHING:
+            raise OidcError("Too many logins are finishing at once.")
+        self._finishing += 1
+        try:
+            return await self.provider.redeem(
+                code, self.redirect_uri, attempt.nonce, attempt.verifier
+            )
+        finally:
+            self._finishing -= 1
+
+    def _make_room(self, user: User) -> None:
+        """End the oldest sessions of someone who has too many."""
+        keys = [
+            key
+            for key, session in self._sessions.items()
+            if session.user and session.user.id == user.id
+        ]
+        for key in keys[: len(keys) - MAX_SESSIONS_PER_USER + 1]:
+            self.end_session(key)
 
     def end_session(self, key: str) -> BrowserSession | None:
         """End a session, also for the sockets that it opened."""
@@ -209,11 +245,8 @@ class CallbackHandler(OidcHandler):
         """Start a session if this browser asked for this login."""
         try:
             attempt = self._take_attempt()
-            login = await self.authenticator.provider.redeem(
-                self._code(),
-                self.authenticator.redirect_uri,
-                attempt.nonce,
-                attempt.verifier,
+            login = await self.authenticator.finish_login(
+                self._code(), attempt
             )
         except OidcError as error:
             log.warning("A login failed: %s", error)
@@ -257,8 +290,13 @@ class LogoutHandler(OidcHandler):
         session = self.authenticator.end_session(
             self.get_cookie(SESSION_COOKIE, "")
         )
+        if session is None:
+            # Browsers send no cookie along when another site posts here.
+            # Clearing it would let that site sign people out.
+            self.go("/")
+            return
         self.clear_cookie(SESSION_COOKIE)
-        url = await self._provider_logout_url(session) if session else None
+        url = await self._provider_logout_url(session)
         if url:
             self.redirect(url, status=HTTPStatus.SEE_OTHER)
         else:

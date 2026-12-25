@@ -286,3 +286,44 @@ async def test_without_a_login_everyone_is_administrator(
 
     assert json.loads(session.body)["role"] == "admin"
     assert users.code == 404
+
+
+@async_test
+async def test_an_open_session_claims_an_invitation(tmp_path: Path) -> None:
+    async with app_with_admin(tmp_path) as (app, provider, admin):
+        first, second = [
+            await sign_in_as(
+                app, provider, name, email="ada@b.c", email_verified=True
+            )
+            for name in ("first", "second")
+        ]
+        await admin.add_user(email="ada@b.c")
+        roles = [await first.role(), await second.role()]
+        (account,) = json.loads((await admin.fetch("/api/users")).body)[
+            "users"
+        ]
+
+    assert roles == ["viewer", None]
+    assert account["user_id"] == "first"
+
+
+@async_test
+async def test_someone_added_twice_loses_all_access_at_once(
+    tmp_path: Path,
+) -> None:
+    async with app_with_admin(tmp_path) as (app, provider, admin):
+        by_id = await admin.add_user(user_id="ada")
+        await admin.add_user(email="ada@b.c", role="admin")
+        ada = await sign_in_as(
+            app, provider, "ada", email="ada@b.c", email_verified=True
+        )
+        role = await ada.role()
+        listed = json.loads((await admin.fetch("/api/users")).body)["users"]
+        await admin.status(f"/api/users/{by_id['id']}", "DELETE")
+        role_after = await ada.role()
+
+    assert role == "viewer"
+    assert [(user["id"], user["email"]) for user in listed] == [
+        (by_id["id"], "ada@b.c")
+    ]
+    assert role_after is None

@@ -44,7 +44,9 @@ s = Settings(); \
 ALPR(detector_model=s.plate_detector, ocr_model=s.plate_ocr)"
 
 COPY --from=frontend /frontend/dist ./static
-ENV WATCHDOG_STATIC_DIR=/app/static
+# Which addresses can reach the container is up to the published port.
+ENV WATCHDOG_STATIC_DIR=/app/static \
+    WATCHDOG_LISTEN=0.0.0.0
 
 EXPOSE 8080
 VOLUME /app/data
