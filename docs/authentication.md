@@ -1,4 +1,4 @@
-# Authentication
+# Authentication with OpenID Connect
 
 Everyone has to sign in to use Watchdog, through an OpenID Connect provider. It
 does not start until you connect one.

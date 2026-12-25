@@ -1,6 +1,6 @@
-# Connect cameras
+# Connect ONVIF, RTSP and analogue CCTV cameras
 
-Watchdog reaches cameras in three ways. Choose one under **Connect through** when
+Watchdog reaches security cameras in three ways: ONVIF, RTSP or a capture card. Choose one under **Connect through** when
 you add a camera.
 
 | You have | Connect through |
@@ -21,7 +21,7 @@ part called **Profile S**, which nearly all of them speak.
 
 | On a computer | On a phone |
 | --- | --- |
-| <img src="images/camera-onvif.jpeg" alt="Adding a camera of an analogue recorder through ONVIF" width="560"> | <img src="images/camera-onvif-phone.jpeg" alt="The same form on a phone" width="240"> |
+| <img src="images/camera-onvif.jpeg" alt="Adding a camera of an analogue recorder through ONVIF" width="560"> | <img src="images/camera-onvif-phone.jpeg" alt="Adding an ONVIF camera on a phone" width="240"> |
 
 1. Switch ONVIF on in the device. Many makes have it off, and want a **separate
    ONVIF user** on the same page. That user only needs to view video.

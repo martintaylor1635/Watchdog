@@ -1,4 +1,4 @@
-# Architecture
+# Watchdog architecture
 
 This page is for people who change the code. It describes the parts, how data
 moves between them, and why they are built this way.

@@ -1,4 +1,4 @@
-# HTTP and WebSocket API
+# Watchdog HTTP and WebSocket API
 
 The web app uses this API for everything, so your own software can do the same.
 The base address is `http://localhost:8080`.

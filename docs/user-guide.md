@@ -1,4 +1,4 @@
-# User guide
+# Watchdog user guide
 
 This guide covers the web app: adding cameras, watching them, and setting up
 alerts. To install Watchdog, see [Deployment](deployment.md).
@@ -68,7 +68,7 @@ the MQTT broker.
 
 ## Live view
 
-![Live view with four cameras](images/live.jpeg)
+![Live view with four cameras and their detected objects](images/live.jpeg)
 
 Every enabled camera has a tile with its name and frame rate. The dot is green
 while its picture is live. If a camera is not online, the top of the page says

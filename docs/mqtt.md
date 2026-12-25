@@ -1,7 +1,7 @@
-# MQTT events
+# MQTT events for Home Assistant and other software
 
-Watchdog publishes one message for each alert. This page is for people who
-connect other software to it.
+Watchdog publishes one MQTT message for each alert, such as a detected person or
+a number plate. This page is for people who connect other software to it.
 
 ## Topics
 
@@ -95,6 +95,32 @@ clean session, and subscribe with QoS 1.
 
 `watchdog/status` becomes `offline` when Watchdog stops. If it crashes or loses
 its connection, the broker sets it within about 45 seconds.
+
+## Home Assistant
+
+There is no Watchdog integration for Home Assistant, but its
+[MQTT integration](https://www.home-assistant.io/integrations/mqtt/) can receive
+the events. Both have to use the same broker: either point Watchdog at
+[the one Home Assistant uses](deployment.md#use-your-own-broker), or
+[open the bundled one](deployment.md#open-the-bundled-broker).
+
+This automation shows a notification in Home Assistant when an alert rule finds a
+person:
+
+```yaml
+alias: Watchdog saw a person
+triggers:
+  - trigger: mqtt
+    topic: watchdog/events/+/person
+actions:
+  - action: persistent_notification.create
+    data:
+      title: "{{ trigger.payload_json.rule_name }}"
+      message: "Person at {{ trigger.payload_json.camera_name }}"
+```
+
+For number plates, listen to `watchdog/events/#` and use
+`trigger.payload_json.detection.plate`. It is `null` if no plate was read.
 
 ## Example subscriber
 

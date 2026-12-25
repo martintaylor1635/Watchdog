@@ -1,6 +1,6 @@
-# Detection and alerts
+# Object detection, number plate recognition and alerts
 
-This page explains how a picture becomes an alert, and which setting to change
+This page explains how a camera's picture becomes an alert, and which setting to change
 when you get too many or too few.
 
 ## The path of a frame
@@ -51,6 +51,7 @@ appearance. As a result:
 
 ## Number plates
 
+Number plate recognition is also known as ANPR, ALPR or licence plate recognition.
 Reading happens in two steps: one model finds the plate inside a vehicle's box,
 and another reads its characters. A plate is reported only after **two reads
 agree**. After three matching reads Watchdog stops reading that vehicle, which

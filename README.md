@@ -1,18 +1,39 @@
-# Watchdog
+# Watchdog: self-hosted camera monitoring with YOLO object detection and MQTT alerts
 
-Watchdog watches your cameras: network cameras through ONVIF or RTSP, and older
-analogue CCTV through a recorder, encoder or capture card. It detects and tracks
-people, vehicles and other objects with YOLO, reads number plates, shows the live
-video with its detections in the browser, on phones as well as computers, and
-publishes an MQTT event when a detection matches one of your alert rules.
+Watchdog is self-hosted video analytics for security cameras and CCTV. It detects
+and tracks people, vehicles and other objects with YOLO, reads number plates
+(ANPR, also called ALPR or licence plate recognition), shows the live video with
+its detections in the browser, and publishes an MQTT event when a detection
+matches one of your alert rules.
 
-![Live view with four cameras](docs/images/live.jpeg)
+![Watchdog live view: four security cameras with YOLO object detection in the browser](docs/images/live.jpeg)
 
 | Watch | Zoom in | Look back | Set up alerts |
 | --- | --- | --- | --- |
-| <img src="docs/images/camera-phone.jpeg" alt="A camera on a phone" width="200"> | <img src="docs/images/camera-zoomed-phone.jpeg" alt="A number plate, zoomed in" width="200"> | <img src="docs/images/events-phone.jpeg" alt="Events on a phone" width="200"> | <img src="docs/images/rules-phone.jpeg" alt="Alert rules on a phone" width="200"> |
+| <img src="docs/images/camera-phone.jpeg" alt="Live camera with detected objects on a phone" width="200"> | <img src="docs/images/camera-zoomed-phone.jpeg" alt="Number plate recognition, zoomed in on a phone" width="200"> | <img src="docs/images/events-phone.jpeg" alt="List of detection events on a phone" width="200"> | <img src="docs/images/rules-phone.jpeg" alt="Object detection alert rules on a phone" width="200"> |
 
 The [user guide](docs/user-guide.md) shows every page.
+
+## Features
+
+- **Works with the cameras you have:** [ONVIF and RTSP](docs/cameras.md) network
+  cameras, and [analogue CCTV](docs/cameras.md#analogue-cameras) through a DVR,
+  encoder or capture card.
+- **Real-time object detection:** YOLO finds 80 kinds of objects, such as people,
+  cars and dogs, and ByteTrack follows them. You can add
+  [your own YOLO models](models/README.md).
+- **Number plate recognition:** [reads plates](docs/detection-and-alerts.md#number-plates)
+  and alerts on the ones that match a pattern.
+- **MQTT alerts:** connect [Home Assistant](docs/mqtt.md#home-assistant), or
+  [your own software](docs/mqtt.md#example-subscriber).
+- **Live view in the browser:** on phones, tablets and computers.
+- **Runs on your own hardware:** in Docker, on a CPU or an NVIDIA GPU. The video
+  is analysed on your machine, not in a cloud service.
+- **Single sign-on:** through [OpenID Connect](docs/authentication.md), with
+  separate rights for viewers and administrators.
+
+Watchdog keeps a picture of each event, but does not record video. If you need
+continuous recording, run it next to a network video recorder (NVR).
 
 ## Quick start
 
@@ -55,14 +76,14 @@ you open it to others.
 | Page | Read it to |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Add cameras, watch them, and set up alerts |
-| [Connect cameras](docs/cameras.md) | Connect ONVIF, RTSP and analogue cameras |
-| [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune detection, plates and rules |
+| [Connect cameras](docs/cameras.md) | Connect ONVIF and RTSP cameras, and analogue CCTV |
+| [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune object detection, number plates and rules |
 | [Deployment](docs/deployment.md) | Install, configure, secure, back up and update |
 | [Authentication](docs/authentication.md) | Connect your login provider, or try it with a local WSO2 server |
 | [Troubleshooting](docs/troubleshooting.md) | Find out why something does not work |
-| [MQTT events](docs/mqtt.md) | Receive alerts in other software |
+| [MQTT events](docs/mqtt.md) | Receive alerts in Home Assistant and other software |
 | [HTTP and WebSocket API](docs/api.md) | Control Watchdog from other software |
-| [Custom models](models/README.md) | Add your own detection models |
+| [Custom models](models/README.md) | Add your own YOLO detection models |
 | [Architecture](docs/architecture.md) | Learn how it is built, and why |
 | [Development](docs/development.md) | Run the parts and make common changes |
 | [Changelog](CHANGELOG.md) | See what changed, and what to check before you update |

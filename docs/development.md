@@ -1,4 +1,4 @@
-# Development
+# Watchdog development
 
 [Contributing](../CONTRIBUTING.md) covers the set-up, the checks and the code
 style. This page explains how to run the parts and how to make common changes.

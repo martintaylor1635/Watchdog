@@ -1,4 +1,4 @@
-# Custom models
+# Custom YOLO models
 
 Put YOLO detection models here as `.pt` or `.onnx` files. They appear in the
 camera form without a restart, and the labels come from the model itself. A

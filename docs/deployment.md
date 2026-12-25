@@ -1,4 +1,4 @@
-# Deployment
+# Deploy Watchdog with Docker
 
 Watchdog runs as two containers: the app, which also serves the web pages, and a
 Mosquitto MQTT broker. Run every command here in the project folder.

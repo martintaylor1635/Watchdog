@@ -1,4 +1,4 @@
-# Troubleshooting
+# Troubleshooting cameras, GPU, MQTT and login
 
 Start with these three commands:
 
