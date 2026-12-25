@@ -20,6 +20,11 @@ from watchdog_app.web.app import make_app, make_server
 log = logging.getLogger(__name__)
 
 PURGE_INTERVAL_MS = 60 * 60 * 1000
+MAX_EVENTS_PER_CAMERA_AND_DAY = 5_000
+"""Average over the retention period; more would let one camera fill the disk.
+
+A rule for one label with the default cooldown raises at most 2,880 a day.
+"""
 
 
 def main() -> None:
@@ -85,13 +90,21 @@ def _make_service(
 
 
 def _start_purging(settings: Settings, storage: Storage) -> PeriodicCallback:
-    """Remove expired events now, and regularly from then on."""
+    """Remove expired and surplus events now, and regularly from then on."""
 
     def purge() -> None:
         retention = timedelta(days=settings.event_retention_days)
         removed = storage.purge(datetime.now(UTC) - retention)
         if removed:
             log.info("Removed %d events past the retention period", removed)
+        limit = MAX_EVENTS_PER_CAMERA_AND_DAY * settings.event_retention_days
+        surplus = storage.purge_surplus(limit)
+        if surplus:
+            log.warning(
+                "Removed %d events, as a camera had more than %d",
+                surplus,
+                limit,
+            )
 
     purge()
     purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)

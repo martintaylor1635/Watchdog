@@ -218,9 +218,31 @@ class Storage:
             "DELETE FROM events WHERE occurred_us < ? RETURNING id",
             (_microseconds(before),),
         ).fetchall()
+        self._delete_snapshots(rows)
+        return len(rows)
+
+    def purge_surplus(self, max_per_camera: int) -> int:
+        """Delete each camera's oldest events beyond a number of them."""
+        cameras = self._db.execute(
+            "SELECT DISTINCT camera_id FROM events"
+        ).fetchall()
+        removed = 0
+        for (camera_id,) in cameras:
+            rows = self._db.execute(
+                "DELETE FROM events WHERE camera_id = ?"
+                " AND (occurred_us, seq) <= ("
+                "SELECT occurred_us, seq FROM events WHERE camera_id = ?"
+                " ORDER BY occurred_us DESC, seq DESC LIMIT 1 OFFSET ?)"
+                " RETURNING id",
+                (camera_id, camera_id, max_per_camera),
+            ).fetchall()
+            self._delete_snapshots(rows)
+            removed += len(rows)
+        return removed
+
+    def _delete_snapshots(self, rows: list[tuple[str]]) -> None:
         for (event_id,) in rows:
             self.snapshot_path(event_id).unlink(missing_ok=True)
-        return len(rows)
 
     @staticmethod
     def _select_events(

@@ -121,6 +121,24 @@ def test_purge_removes_old_events_with_their_snapshots(
     assert storage.snapshot_path("new").read_bytes() == b"new"
 
 
+def test_a_busy_camera_loses_only_its_own_oldest_events(
+    storage: Storage,
+) -> None:
+    storage.add_event(event("quiet", NOON, camera_id="cam2"), b"")
+    for number in range(4):
+        moment = NOON + timedelta(seconds=number // 2)
+        storage.add_event(event(f"busy{number}", moment), b"")
+
+    assert storage.purge_surplus(max_per_camera=3) == 1
+    assert storage.purge_surplus(max_per_camera=3) == 0
+
+    kept = [e.id for e in storage.events(EventQuery()).events]
+    assert kept == ["busy3", "busy2", "busy1", "quiet"]
+    assert sorted(p.stem for p in storage.snapshot_dir.iterdir()) == sorted(
+        kept
+    )
+
+
 def test_snapshots_without_events_are_removed_at_start(
     storage: Storage, tmp_path: Path
 ) -> None:

@@ -185,8 +185,9 @@ and hyphens. The cross in a filter clears it.
 ### How long events are kept
 
 Events and their pictures are deleted after 30 days, unless the
-[retention setting](deployment.md#settings) says otherwise. Deleting a camera or
-a rule keeps its events.
+[retention setting](deployment.md#settings) says otherwise. A camera with a very
+large number of events [loses its oldest ones sooner](deployment.md#disk-space-for-events).
+Deleting a camera or a rule keeps its events.
 
 ## Cameras
 

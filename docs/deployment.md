@@ -79,6 +79,16 @@ Put these in `.env`, then run `docker compose up -d`.
 Cameras and rules are not in `.env`. They are stored in the database and changed
 in the app or through the [API](api.md).
 
+### Disk space for events
+
+Each event keeps a whole picture, often 0.2 to 0.5 MB for full HD. Watchdog keeps
+at most 5,000 events per camera for each day of `WATCHDOG_EVENT_RETENTION_DAYS`:
+150,000 per camera with the default of 30 days. It checks this at start and every
+hour, deletes the oldest events of a camera that has more, and logs a warning.
+
+Few cameras come near that. If you have to be sure that the disk cannot fill up,
+keep events for fewer days, or raise the cooldown of rules that fire often.
+
 ### Less common settings
 
 The app also reads the variables below, but `compose.yaml` does not pass them on
