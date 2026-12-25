@@ -226,9 +226,13 @@ function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
   const last = page.events.at(-1);
   const lastShown = shown.events.findIndex(({ id }) => id === last?.id);
   if (shown.query === query && lastShown >= 0) {
+    // Events never change. A new copy of the one that is open would have its
+    // picture loaded again.
+    const known = new Map(shown.events.map((event) => [event.id, event]));
+    const firstPage = page.events.map((event) => known.get(event.id) ?? event);
     return {
       ...shown,
-      events: [...page.events, ...shown.events.slice(lastShown + 1)],
+      events: [...firstPage, ...shown.events.slice(lastShown + 1)],
     };
   }
   return {

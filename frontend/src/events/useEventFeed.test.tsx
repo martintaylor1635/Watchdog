@@ -1,8 +1,16 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import {
+  act,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { FakeWebSocket } from '../test/FakeWebSocket';
+import { stubLivePictures } from '../test/stubLivePictures';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { testEvent } from './eventFixture';
 import { noFilter } from './eventFilter';
+import { SnapshotView } from './SnapshotView';
 import { useEventFeed } from './useEventFeed';
 import { useHeldBackEvents } from './useHeldBackEvents';
 
@@ -252,6 +260,34 @@ describe('useEventFeed', () => {
       expect(ids()).toEqual(['9', '8']);
     });
     expect(result.current.older).toEqual({ cursor: 'after 8' });
+  });
+
+  it('does not load the open picture again when the list is reloaded', async () => {
+    stubLivePictures();
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        url.endsWith('/snapshot')
+          ? new Response('jpeg')
+          : Response.json({ events: [testEvent('1')], next_cursor: null }),
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const requests = (part: string) =>
+      fetchMock.mock.calls.filter(([url]) => url.includes(part)).length;
+    function OpenEvent() {
+      const { events } = useEventFeed(noFilter, 50);
+      return events[0] ? <SnapshotView event={events[0]} /> : null;
+    }
+    render(<OpenEvent />, { wrapper: UpdatesProvider });
+    await screen.findByRole('img');
+
+    await act(async () => {
+      FakeWebSocket.instances.at(-1)?.open();
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(requests('/api/events?')).toBe(2);
+    expect(requests('/snapshot')).toBe(1);
   });
 
   it('drops the oldest of too many live events and can load them', async () => {
