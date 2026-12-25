@@ -45,11 +45,13 @@ export function keepSocketOpen(options: SocketOptions): () => void {
     const ws = new WebSocket(`${protocol}//${location.host}${options.path}`);
     if (options.binary) ws.binaryType = 'arraybuffer';
     ws.onopen = () => {
-      attempt = 0;
       options.onOpen?.();
     };
     ws.onmessage = (message) => {
-      if (socket === ws) options.onMessage(message.data);
+      if (socket !== ws) return;
+      // Not when it opens: the server also accepts those that it then refuses.
+      attempt = 0;
+      options.onMessage(message.data);
     };
     ws.onclose = (close) => {
       if (socket !== ws) return;
