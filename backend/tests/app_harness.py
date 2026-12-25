@@ -39,6 +39,7 @@ from watchdog_app.web.app import make_app
 
 JPEG = b"\xff\xd8 not really a picture \xff\xd9"
 MODEL = "yolo26n.pt"
+NOON = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
 
 def async_test[**P](
@@ -85,6 +86,25 @@ def frame(
         detections=detections,
         fps=12.5,
         inference_ms=7.25,
+    )
+
+
+def event(
+    event_id: str,
+    occurred_at: datetime = NOON,
+    camera_id: str = "cam1",
+    label: str = "car",
+    plate: str | None = None,
+) -> Event:
+    """Return an event that one detection raised."""
+    return Event(
+        id=event_id,
+        occurred_at=occurred_at,
+        rule_id="r1",
+        rule_name="Cars",
+        camera_id=camera_id,
+        camera_name="Drive",
+        detection=detection(label=label, plate=plate),
     )
 
 
