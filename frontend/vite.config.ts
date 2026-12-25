@@ -5,7 +5,7 @@ const backend = 'http://localhost:8080';
 
 export default defineConfig({
   plugins: [react()],
-  // The app is one bundle of about 210 kB gzipped, served by the Watchdog
+  // The app is one bundle of about 230 kB gzipped, served by the Watchdog
   // server on the local network; splitting it would not make it faster.
   build: { chunkSizeWarningLimit: 800 },
   server: {
