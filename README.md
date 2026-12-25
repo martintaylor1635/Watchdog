@@ -59,6 +59,7 @@ you open it to others.
 | [Custom models](models/README.md) | Add your own detection models |
 | [Architecture](docs/architecture.md) | Learn how it is built, and why |
 | [Development](docs/development.md) | Run the parts and make common changes |
+| [Changelog](CHANGELOG.md) | See what changed, and what to check before you update |
 | [Contributing](CONTRIBUTING.md) | Set up, check and submit a change |
 
 ## Licences and privacy

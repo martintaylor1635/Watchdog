@@ -100,6 +100,8 @@ Update the documentation in the same change if you alter a setting, the API, the
 MQTT format, or something users see. Write in plain British English for the
 reader of that page.
 
+Add what users will notice to `Unreleased` in the [changelog](CHANGELOG.md).
+
 ## Submit a change
 
 1. Create a branch from `main`.

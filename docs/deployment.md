@@ -249,7 +249,8 @@ docker compose up --build -d
 Include the GPU file as usual. Data stays in the volumes. Make a backup first:
 there are no automatic database migrations or downgrades.
 
-Check these settings in `.env` before you update from a version without them:
+The [changelog](../CHANGELOG.md) lists what has changed. Check these settings in
+`.env` before you update from a version without them:
 
 - **`WATCHDOG_MAX_EVENTS_PER_DAY`**: the first start deletes the oldest events of
   a camera that has more than [this allows](#disk-space-for-events).
