@@ -20,7 +20,12 @@ export interface StreamView {
 
 /** Whether the figures and detections in the view are current. */
 export function isLive(status: CameraStatus, view: StreamView): boolean {
-  return status.state === 'online' && view.stalledSeconds === null;
+  return (
+    status.state === 'online' &&
+    view.hasPicture &&
+    view.stalledSeconds === null &&
+    !view.gone
+  );
 }
 
 const REFRESH_MS = 500;

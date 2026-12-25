@@ -59,7 +59,7 @@ export function CameraTile({ camera, showOverlays, rounded }: CameraTileProps) {
       <TileLabel
         name={camera.name}
         dotColor={state.dotColor}
-        fps={state.dotColor === dotColor.live ? view.fps : null}
+        fps={isLive(status, view) ? view.fps : null}
       />
     </CardActionArea>
   );
@@ -80,12 +80,12 @@ function describeState(status: CameraStatus, view: StreamView) {
   if (status.state !== 'online') {
     return { text: status.state, dotColor: dotColor.waiting };
   }
-  if (!isLive(status, view)) {
+  if (view.stalledSeconds !== null) {
     return { text: 'online but no picture', dotColor: dotColor.waiting };
   }
   return {
     text: 'online',
-    dotColor: view.hasPicture ? dotColor.live : dotColor.waiting,
+    dotColor: isLive(status, view) ? dotColor.live : dotColor.waiting,
   };
 }
 

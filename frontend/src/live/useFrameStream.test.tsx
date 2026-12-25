@@ -1,6 +1,7 @@
 import { act, render } from '@testing-library/react';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { frameMessage, testHeader } from '../test/frameMessage';
+import { stubLivePictures } from '../test/stubLivePictures';
 import { useFrameStream, type StreamView } from './useFrameStream';
 
 function pushFrame() {
@@ -46,19 +47,8 @@ const waitingForPicture = {
 
 describe('useFrameStream', () => {
   beforeEach(() => {
-    FakeWebSocket.instances = [];
+    stubLivePictures();
     vi.useFakeTimers();
-    vi.stubGlobal('WebSocket', FakeWebSocket);
-    vi.stubGlobal(
-      'ResizeObserver',
-      vi.fn(function () {
-        return { observe: vi.fn(), disconnect: vi.fn() };
-      }),
-    );
-    vi.stubGlobal('createImageBitmap', () =>
-      Promise.resolve({ width: 1280, height: 720, close: vi.fn() }),
-    );
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   });
 
   afterEach(() => {
