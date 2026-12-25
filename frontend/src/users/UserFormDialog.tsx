@@ -18,11 +18,18 @@ const roleOptions = [
 ] as const;
 
 interface UserFormValues {
-  identity: string;
+  identity: 'email' | 'user_id';
   email: string;
   user_id: string;
   role: Role;
 }
+
+const newUser: UserFormValues = {
+  identity: 'email',
+  email: '',
+  user_id: '',
+  role: 'viewer',
+};
 
 function save({ identity, email, user_id, role }: UserFormValues, user?: User) {
   if (user) return api.updateUser(user.id, { role });
@@ -44,17 +51,11 @@ export function UserFormDialog({
   onClose,
 }: UserFormDialogProps) {
   const { values, field, message, busy, changed, submit } = useForm({
-    initialValues: {
-      identity: 'email',
-      email: '',
-      user_id: '',
-      role: user?.role ?? 'viewer',
-    },
+    initialValues: user ? { ...newUser, role: user.role } : newUser,
     save: (current) => save(current, user),
     onSaved,
     onClose,
   });
-  const role = field('role');
 
   return (
     <FormDialog
@@ -95,10 +96,7 @@ export function UserFormDialog({
       <FormSection title="Access">
         <FormSelect
           label="Role"
-          {...role}
-          onChange={(value) => {
-            role.onChange(value as Role);
-          }}
+          {...field('role')}
           options={roleOptions}
           helperText="Viewers watch cameras and look back at events. Administrators also change cameras, rules and users."
         />

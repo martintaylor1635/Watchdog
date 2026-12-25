@@ -56,9 +56,8 @@ export function MqttIndicator() {
         <Typography
           variant="caption"
           sx={{
-            display: 'none',
+            display: { xs: 'none', md: 'block' },
             textAlign: 'center',
-            '@media (min-width: 900px)': { display: 'block' },
           }}
         >
           {short}

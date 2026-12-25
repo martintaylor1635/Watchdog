@@ -43,10 +43,21 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   useEffect(() => {
     generation.current += 1;
     let current = true;
+    const arrived: Event[] = [];
+    const unsubscribe = subscribeToEvents((event) => {
+      if (!matchesEventFilter(event, { cameraId, label, plate })) return;
+      arrived.unshift(event);
+      setFeed((shown) => ({
+        ...shown,
+        events: [...withoutKnown([event], shown.events), ...shown.events],
+      }));
+    });
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
       (page) => {
         if (!current) return;
-        setFeed((shown) => withFirstPage(shown, query, page));
+        // The server may have read the page before the newest of these.
+        const events = [...withoutKnown(arrived, page.events), ...page.events];
+        setFeed((shown) => withFirstPage(shown, query, { ...page, events }));
         setError(null);
       },
       (failure: unknown) => {
@@ -55,21 +66,18 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     );
     return () => {
       current = false;
+      unsubscribe();
     };
-  }, [cameraId, label, plate, query, pageSize, reconnects, reloads]);
-
-  useEffect(
-    () =>
-      subscribeToEvents((event) => {
-        if (!matchesEventFilter(event, { cameraId, label, plate })) return;
-        setFeed((current) =>
-          current.events.some((known) => known.id === event.id)
-            ? current
-            : { ...current, events: [event, ...current.events] },
-        );
-      }),
-    [subscribeToEvents, cameraId, label, plate],
-  );
+  }, [
+    subscribeToEvents,
+    cameraId,
+    label,
+    plate,
+    query,
+    pageSize,
+    reconnects,
+    reloads,
+  ]);
 
   const { nextCursor } = feed;
   const loadMore = useCallback(async () => {
@@ -88,13 +96,10 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
       setFeed((current) => {
         // The first page of a new filter may have replaced the list.
         if (current.nextCursor !== nextCursor) return current;
-        const known = new Set(current.events.map((event) => event.id));
+        const older = withoutKnown(page.events, current.events);
         return {
           ...current,
-          events: [
-            ...current.events,
-            ...page.events.filter((event) => !known.has(event.id)),
-          ],
+          events: [...current.events, ...older],
           nextCursor: page.next_cursor,
         };
       });
@@ -121,6 +126,11 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     loadMore,
     reload,
   };
+}
+
+function withoutKnown(events: Event[], known: Event[]): Event[] {
+  const ids = new Set(known.map((event) => event.id));
+  return events.filter((event) => !ids.has(event.id));
 }
 
 /**

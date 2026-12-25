@@ -11,9 +11,12 @@ export function durationText(seconds: number): string {
   let rest = seconds;
   const parts: string[] = [];
   for (const unit of units) {
-    // Only seconds can have a fraction.
+    // Only seconds can have a fraction; rounding hides what subtracting the
+    // larger units adds to it, such as 30.099999999999994.
     const isLast = unit.seconds === 1;
-    const count = isLast ? rest : Math.floor(rest / unit.seconds);
+    const count = isLast
+      ? Number(rest.toFixed(3))
+      : Math.floor(rest / unit.seconds);
     rest -= count * unit.seconds;
     if (count) parts.push(`${count} ${unit.name}`);
   }

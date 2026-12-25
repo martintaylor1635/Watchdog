@@ -59,11 +59,51 @@ describe('useEventFeed', () => {
     expect(result.current.events.map((shown) => shown.id)).toEqual(['match']);
   });
 
+  it('keeps live events that overtake the answer with the first page', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    FakeWebSocket.instances = [];
+    let answer: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      ),
+    );
+    const { result } = renderHook(
+      () => useEventFeed({ cameraId: '', label: '', plate: '' }, 50),
+      { wrapper: UpdatesProvider },
+    );
+
+    act(() => {
+      const [updates] = FakeWebSocket.instances;
+      updates?.receiveJson({ type: 'event', event: testEvent('3') });
+    });
+    // The server read the page before the third event.
+    answer(
+      Response.json({
+        events: [testEvent('2'), testEvent('1')],
+        next_cursor: null,
+      }),
+    );
+    await waitFor(() => {
+      expect(result.current.loaded).toBe(true);
+    });
+
+    expect(result.current.events.map((shown) => shown.id)).toEqual([
+      '3',
+      '2',
+      '1',
+    ]);
+  });
+
   it('drops older events that arrive after the filter changed', async () => {
     vi.stubGlobal('WebSocket', FakeWebSocket);
     const page = (id: string, label: string, cursor: string) =>
       Response.json({
-        events: [testEvent(id, { cameraId: 'gate', label: label })],
+        events: [testEvent(id, { cameraId: 'gate', label })],
         next_cursor: cursor,
       });
     let answerOlder: (response: Response) => void = () => undefined;

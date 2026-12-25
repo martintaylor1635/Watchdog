@@ -1,6 +1,7 @@
 import Autocomplete from '@mui/material/Autocomplete';
 import TextField from '@mui/material/TextField';
-import { labelAboveField } from './fieldLayout';
+import { TOUCH_TARGET } from '../theme';
+import { formFieldStyle } from './formFieldStyle';
 
 interface TagsFieldProps {
   label: string;
@@ -42,7 +43,9 @@ export function TagsField({
       loading={loading}
       getOptionLabel={optionLabel}
       onChange={(_, next) => {
-        onChange(next.map((item) => item.trim()).filter(Boolean));
+        const values = next.map((item) => item.trim()).filter(Boolean);
+        // Autocomplete compares before trimming, so it misses "car" and "car ".
+        onChange([...new Set(values)]);
       }}
       renderInput={(params) => (
         <TextField
@@ -59,8 +62,8 @@ export function TagsField({
         />
       )}
       sx={{
-        ...labelAboveField,
-        '& .MuiOutlinedInput-root': { minHeight: 44, py: 0.5 },
+        ...formFieldStyle,
+        '& .MuiOutlinedInput-root': { py: 0.5 },
         '& .MuiAutocomplete-tag': { height: 34, maxWidth: '100%' },
         // Large enough to hit with a finger without a larger icon.
         '& .MuiChip-deleteIcon': {
@@ -72,7 +75,9 @@ export function TagsField({
         },
       }}
       slotProps={{
-        listbox: { sx: { '& .MuiAutocomplete-option': { minHeight: 44 } } },
+        listbox: {
+          sx: { '& .MuiAutocomplete-option': { minHeight: TOUCH_TARGET } },
+        },
       }}
     />
   );

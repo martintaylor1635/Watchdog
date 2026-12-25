@@ -8,7 +8,7 @@ import { WhatWasSeen } from './WhatWasSeen';
 interface EventRowProps {
   event: Event;
   time: string;
-  /** Leave out the camera name where every event is from the same camera. */
+  /** False where every event is from the same camera. */
   showCamera: boolean;
   onOpen: () => void;
 }

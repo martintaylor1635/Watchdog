@@ -1,5 +1,5 @@
 import TextField, { type TextFieldProps } from '@mui/material/TextField';
-import { labelAboveField } from './fieldLayout';
+import { formFieldStyle } from './formFieldStyle';
 
 interface FormTextFieldProps extends Pick<
   TextFieldProps,
@@ -30,7 +30,7 @@ export function FormTextField({
       }}
       error={Boolean(error)}
       helperText={error ?? helperText}
-      sx={{ ...labelAboveField, '& .MuiInputBase-root': { minHeight: 44 } }}
+      sx={formFieldStyle}
     />
   );
 }
