@@ -39,7 +39,7 @@ async def serve(settings: Settings, oidc: OidcSettings) -> None:
     stopping = asyncio.Event()
     _stop_on_signals(stopping)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
-    storage = Storage(settings.data_dir)
+    storage = Storage(settings.data_dir, settings.max_events_per_camera)
     authenticator = make_authenticator(settings, oidc, storage)
     models = ModelRegistry(settings)
     service = _make_service(settings, storage, models)
@@ -95,15 +95,7 @@ def _start_purging(settings: Settings, storage: Storage) -> PeriodicCallback:
         removed = storage.purge(datetime.now(UTC) - retention)
         if removed:
             log.info("Removed %d events past the retention period", removed)
-        limit = settings.max_events_per_day * settings.event_retention_days
-        surplus = storage.purge_surplus(limit)
-        if surplus:
-            log.warning(
-                "Removed %d events, as a camera had more than %d;"
-                " WATCHDOG_MAX_EVENTS_PER_DAY changes this",
-                surplus,
-                limit,
-            )
+        storage.purge_surplus()
 
     purge()
     purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)

@@ -99,6 +99,11 @@ class Settings(BaseSettings):
     """Certificates to trust instead of those of public authorities."""
     mqtt_topic_prefix: str = "watchdog"
 
+    @property
+    def max_events_per_camera(self) -> int:
+        """How many events a camera may have in all."""
+        return self.max_events_per_day * self.event_retention_days
+
 
 class OidcSettings(BaseSettings):
     """The OpenID Connect provider and Watchdog's registration there."""

@@ -94,9 +94,9 @@ in the app or through the [API](api.md).
 
 Each event keeps a whole picture, often 0.2 to 0.5 MB for full HD. For each day of
 `WATCHDOG_EVENT_RETENTION_DAYS`, a camera can have `WATCHDOG_MAX_EVENTS_PER_DAY`
-events: 5,000, so 150,000 with the default of 30 days. Watchdog checks this at
-start and every hour, deletes the oldest events of a camera that has more, and
-logs a warning.
+events: 5,000, so 150,000 with the default of 30 days. Watchdog deletes the oldest
+events of a camera that has more, and logs a warning. It checks this at start and
+every hour, and at once when a camera is 100 events over.
 
 Few cameras come near that. To keep more, raise the number in `.env`. If you
 have to be sure that the disk cannot fill up, lower it, or raise the cooldown of

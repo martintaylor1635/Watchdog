@@ -2,6 +2,8 @@
 
 import logging
 import sqlite3
+import sys
+from collections import Counter
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -62,6 +64,9 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 MAX_INTEGER = 2**63 - 1
 """The largest number that SQLite can compare with a column."""
 DEFAULT_EVENTS_PER_PAGE = 50
+SURPLUS_BATCH = 100
+"""Events a camera may have above its limit before the oldest go, as deleting
+them one at a time would search the events each time."""
 
 
 class InvalidCursorError(ValueError):
@@ -100,7 +105,9 @@ class Storage:
     Only `events` is safe in any thread, as it opens a connection of its own.
     """
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(
+        self, data_dir: Path, max_events_per_camera: int = sys.maxsize
+    ) -> None:
         self.snapshot_dir = data_dir / "snapshots"
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
         self._path = data_dir / "watchdog.db"
@@ -108,6 +115,14 @@ class Storage:
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA synchronous = NORMAL")
         self._db.executescript(SCHEMA)
+        self._max_events_per_camera = max_events_per_camera
+        self._event_counts = Counter(
+            dict(
+                self._db.execute(
+                    "SELECT camera_id, COUNT(*) FROM events GROUP BY camera_id"
+                ).fetchall()
+            )
+        )
         self._remove_orphan_snapshots()
 
     def close(self) -> None:
@@ -156,7 +171,10 @@ class Storage:
         self._db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
 
     def add_event(self, event: Event, snapshot: bytes) -> None:
-        """Store an event as not yet published, with its JPEG snapshot."""
+        """Store an event as not yet published, with its JPEG snapshot.
+
+        A camera that goes well over its limit loses its oldest events.
+        """
         self.snapshot_path(event.id).write_bytes(snapshot)
         self._db.execute(
             "INSERT INTO events (id, occurred_us, camera_id, label, plate,"
@@ -170,6 +188,12 @@ class Storage:
                 event.model_dump_json(),
             ),
         )
+        self._event_counts[event.camera_id] += 1
+        surplus = (
+            self._event_counts[event.camera_id] - self._max_events_per_camera
+        )
+        if surplus >= SURPLUS_BATCH:
+            self._purge_camera(event.camera_id)
 
     def events(self, query: EventQuery) -> EventPage:
         """Return one page of events, newest first; safe in any thread.
@@ -218,34 +242,41 @@ class Storage:
     def purge(self, before: datetime) -> int:
         """Delete events that occurred before a time, and their snapshots."""
         rows = self._db.execute(
-            "DELETE FROM events WHERE occurred_us < ? RETURNING id",
+            "DELETE FROM events WHERE occurred_us < ? RETURNING id, camera_id",
             (_microseconds(before),),
         ).fetchall()
-        self._delete_snapshots(rows)
+        self._forget_events(rows)
         return len(rows)
 
-    def purge_surplus(self, max_per_camera: int) -> int:
-        """Delete each camera's oldest events beyond a number of them."""
-        cameras = self._db.execute(
-            "SELECT DISTINCT camera_id FROM events"
-        ).fetchall()
-        removed = 0
-        for (camera_id,) in cameras:
-            rows = self._db.execute(
-                "DELETE FROM events WHERE camera_id = ?"
-                " AND (occurred_us, seq) <= ("
-                "SELECT occurred_us, seq FROM events WHERE camera_id = ?"
-                " ORDER BY occurred_us DESC, seq DESC LIMIT 1 OFFSET ?)"
-                " RETURNING id",
-                (camera_id, camera_id, max_per_camera),
-            ).fetchall()
-            self._delete_snapshots(rows)
-            removed += len(rows)
-        return removed
+    def purge_surplus(self) -> None:
+        """Delete each camera's oldest events beyond its limit."""
+        for camera_id, count in list(self._event_counts.items()):
+            if count > self._max_events_per_camera:
+                self._purge_camera(camera_id)
 
-    def _delete_snapshots(self, rows: list[tuple[str]]) -> None:
-        for (event_id,) in rows:
+    def _purge_camera(self, camera_id: str) -> None:
+        rows = self._db.execute(
+            "DELETE FROM events WHERE camera_id = ?"
+            " AND (occurred_us, seq) <= ("
+            "SELECT occurred_us, seq FROM events WHERE camera_id = ?"
+            " ORDER BY occurred_us DESC, seq DESC LIMIT 1 OFFSET ?)"
+            " RETURNING id, camera_id",
+            (camera_id, camera_id, self._max_events_per_camera),
+        ).fetchall()
+        self._forget_events(rows)
+        log.warning(
+            "Removed %d events of camera %s, as it had more than %d;"
+            " WATCHDOG_MAX_EVENTS_PER_DAY changes this",
+            len(rows),
+            camera_id,
+            self._max_events_per_camera,
+        )
+
+    def _forget_events(self, rows: list[tuple[str, str]]) -> None:
+        """Delete the snapshots of deleted events, and count them out."""
+        for event_id, camera_id in rows:
             self.snapshot_path(event_id).unlink(missing_ok=True)
+            self._event_counts[camera_id] -= 1
 
     @staticmethod
     def _select_events(

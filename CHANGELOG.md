@@ -150,7 +150,8 @@ These changes follow a security audit of the whole app.
 - The web server no longer reveals which files exist outside its folder. ([#13])
 - Requests are limited to 1 MiB, slow clients are cut off, and at most 500
   connections stay open. ([#13], [#17])
-- One camera can no longer fill the disk with events. ([#14])
+- One camera can no longer fill the disk with events. ([#14]) The limit also holds
+  between the hourly checks.
 - At most 500 WebSockets stay open, 200 of the same user. Before, they had no
   limit.
 - At most 50 searches for events wait at once. Further ones get status 503.
