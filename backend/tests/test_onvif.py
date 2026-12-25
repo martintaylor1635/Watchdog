@@ -10,6 +10,8 @@ from watchdog_app.addresses import OnvifAddress
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
+from watchdog_app.vision.capture import SourceError
+from watchdog_app.vision.sources import open_source
 
 
 @pytest.fixture
@@ -60,6 +62,13 @@ def test_wrong_password_is_named_as_the_problem(
 
     with pytest.raises(RefusedError):
         describe_device(address)
+
+
+def test_camera_that_refuses_the_login_says_so(
+    device: FakeOnvifDevice,
+) -> None:
+    with pytest.raises(SourceError, match="refused the user name"):
+        open_source(f"onvif://viewer:no@127.0.0.1:{device.port}")
 
 
 @pytest.mark.parametrize(

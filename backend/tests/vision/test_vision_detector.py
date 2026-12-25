@@ -2,18 +2,11 @@ import itertools
 
 import numpy as np
 import pytest
-from vision_fakes import FakeModel, rows
+from vision_fakes import FakeModel, camera, rows
 
-from watchdog_app.domain import Camera
 from watchdog_app.vision.detector import TrackedDetector
 
 FRAME = np.zeros((100, 200, 3), dtype=np.uint8)
-
-
-def camera(**changes: object) -> Camera:
-    return Camera.model_validate(
-        {"id": "cam", "name": "Gate", "url": "rtsp://host/stream"} | changes
-    )
 
 
 def test_keeps_only_wanted_labels_at_the_camera_confidence() -> None:
