@@ -1,11 +1,11 @@
 import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import closing
 
 import cv2
 import numpy as np
 import pytest
+import vision_fakes
 from vision_fakes import FakeLoader, FakeModel, rows
 
 from watchdog_app.config import Settings
@@ -71,9 +71,7 @@ class Recorder:
 
 
 def camera(**changes: object) -> Camera:
-    return Camera.model_validate(
-        {"id": "cam", "name": "Gate", "url": URL, "max_fps": 30.0} | changes
-    )
+    return vision_fakes.camera(**{"url": URL, "max_fps": 30.0} | changes)
 
 
 def wait_until(condition: Callable[[], bool], timeout: float = 5.0) -> None:
@@ -91,11 +89,14 @@ def recorder() -> Recorder:
 @pytest.fixture
 def make_manager(
     recorder: Recorder,
-) -> Iterator[Callable[[Callable[[str], VideoSource | None]], CameraManager]]:
+) -> Iterator[Callable[..., CameraManager]]:
     managers: list[CameraManager] = []
-    model = FakeModel("yolo26n.pt", rows((192, 72, 384, 144, 0.9, 2)))
+    one_car = FakeModel("yolo26n.pt", rows((192, 72, 384, 144, 0.9, 2)))
 
-    def make(opener: Callable[[str], VideoSource | None]) -> CameraManager:
+    def make(
+        opener: Callable[[str], VideoSource | None],
+        model: FakeModel = one_car,
+    ) -> CameraManager:
         manager = CameraManager(
             Settings(),
             FakeLoader(model),
@@ -303,7 +304,9 @@ class BusyModel(FakeModel):
 
 
 def test_a_replaced_run_calls_no_listener_after_stop(
-    recorder: Recorder, monkeypatch: pytest.MonkeyPatch
+    recorder: Recorder,
+    make_manager: Callable[..., CameraManager],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(runner, "RESTART_DELAY_S", 0.05)
     model = BusyModel()
@@ -315,20 +318,13 @@ def test_a_replaced_run_calls_no_listener_after_stop(
             return super().read()
 
     sources = iter([CrashingSource(), Source()])
-    manager = CameraManager(
-        Settings(),
-        FakeLoader(model),
-        recorder.on_frame,
-        recorder.on_status,
-        open_stream=lambda _url: next(sources),
-    )
-    with closing(manager):
-        manager.start(camera())
-        wait_until(lambda: recorder.states().count(CameraState.ONLINE) == 2)
+    manager = make_manager(lambda _url: next(sources), model)
+    manager.start(camera())
+    wait_until(lambda: recorder.states().count(CameraState.ONLINE) == 2)
 
-        manager.stop("cam")
-        recorder.stopped = True
-        model.release.set()
-        time.sleep(0.3)
+    manager.stop("cam")
+    recorder.stopped = True
+    model.release.set()
+    time.sleep(0.3)
 
     assert recorder.calls_after_stop == 0

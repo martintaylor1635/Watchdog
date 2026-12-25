@@ -124,8 +124,11 @@ class FakeOnvifDevice:
             )
         raise AssertionError(f"unexpected request to {path}")
 
+    def _now(self) -> datetime:
+        return datetime.now(UTC) + self.clock_ahead
+
     def _time(self) -> str:
-        now = datetime.now(UTC) + self.clock_ahead
+        now = self._now()
         return (
             "<tds:GetSystemDateAndTimeResponse><tds:SystemDateAndTime>"
             "<tt:DateTimeType>Manual</tt:DateTimeType>"
@@ -145,14 +148,13 @@ class FakeOnvifDevice:
         if not nonce or nonce in self.nonces:
             return False
         self.nonces.add(nonce)
-        age = datetime.now(UTC) + self.clock_ahead
-        age_s = (age - datetime.fromisoformat(created)).total_seconds()
+        age = self._now() - datetime.fromisoformat(created)
         expected = hashlib.sha1(
             base64.b64decode(nonce) + created.encode() + PASSWORD.encode(),
             usedforsecurity=False,
         ).digest()
         return (
-            abs(age_s) < 5
+            abs(age) < timedelta(seconds=5)
             and _between(request, "Username") == USER
             and base64.b64decode(_between(request, "Password")) == expected
         )
