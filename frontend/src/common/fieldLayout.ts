@@ -21,6 +21,4 @@ export const labelAboveField = {
   },
   '& .MuiInputBase-input::placeholder': { color: 'text.secondary', opacity: 1 },
   '& .MuiFormHelperText-root': { mx: 0, typography: 'body2' },
-  // The server words errors to follow a field name: "must not be empty".
-  '& .Mui-error::first-letter': { textTransform: 'uppercase' },
 } as const;

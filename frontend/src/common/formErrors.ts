@@ -19,11 +19,9 @@ export function formErrorsFrom(
   }
   const fields: Record<string, string> = {};
   const unplaced: string[] = [];
-  for (const [path, text] of Object.entries(error.fields)) {
-    // Errors in list items arrive as `labels.2`; they belong to `labels`.
-    const field = path.split('.')[0] ?? path;
+  for (const [field, text] of Object.entries(error.fields)) {
     if (formFields.includes(field)) fields[field] = text;
-    else unplaced.push(`${path}: ${text}`);
+    else unplaced.push(`${field}: ${text}`);
   }
   return {
     fields,
