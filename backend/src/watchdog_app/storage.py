@@ -2,6 +2,7 @@
 
 import logging
 import sqlite3
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,6 +37,10 @@ CREATE TABLE IF NOT EXISTS events (
     body TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_by_time ON events (occurred_us, seq);
+CREATE INDEX IF NOT EXISTS events_by_camera
+    ON events (camera_id, occurred_us, seq);
+CREATE INDEX IF NOT EXISTS events_by_label
+    ON events (label, occurred_us, seq);
 CREATE INDEX IF NOT EXISTS events_unpublished ON events (seq)
     WHERE published = 0;
 """
@@ -88,12 +93,16 @@ def _microseconds(moment: datetime) -> int:
 
 
 class Storage:
-    """Owns one SQLite connection; use it from the event loop thread only."""
+    """Owns one SQLite connection; use it from the event loop thread only.
+
+    Only `events` is safe in any thread, as it opens a connection of its own.
+    """
 
     def __init__(self, data_dir: Path) -> None:
         self.snapshot_dir = data_dir / "snapshots"
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(data_dir / "watchdog.db", autocommit=True)
+        self._path = data_dir / "watchdog.db"
+        self._db = sqlite3.connect(self._path, autocommit=True)
         self._db.execute("PRAGMA journal_mode = WAL")
         self._db.execute("PRAGMA synchronous = NORMAL")
         self._db.executescript(SCHEMA)
@@ -161,10 +170,16 @@ class Storage:
         )
 
     def events(self, query: EventQuery) -> EventPage:
-        """Return one page of events, newest first."""
+        """Return one page of events, newest first; safe in any thread.
+
+        No index helps to find a part of a plate, so this can read every
+        event. Keep it off the event loop.
+        """
         # One row more than fits tells whether there is a next page.
         sql, params = self._select_events(query, query.limit + 1)
-        rows = self._db.execute(sql, params).fetchall()
+        read_only = f"{self._path.absolute().as_uri()}?mode=ro"
+        with closing(sqlite3.connect(read_only, uri=True)) as db:
+            rows = db.execute(sql, params).fetchall()
         page = rows[: query.limit]
         next_cursor = None
         if len(rows) > query.limit:

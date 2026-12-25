@@ -1,3 +1,4 @@
+import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -63,6 +64,25 @@ def test_filters_by_camera_label_and_plate_substring(storage: Storage) -> None:
     assert ids(EventQuery(plate="B12")) == ["3", "2", "1"]
     assert ids(EventQuery(plate="AB12", camera_id="cam1")) == ["1"]
     assert ids(EventQuery(label="person")) == ["4"]
+
+
+@pytest.mark.usefixtures("storage")
+@pytest.mark.parametrize("column", ["camera_id", "label"])
+def test_filters_without_a_match_do_not_read_every_event(
+    tmp_path: Path, column: str
+) -> None:
+    filtered = {
+        "camera_id": "SELECT body FROM events WHERE camera_id = 'none'",
+        "label": "SELECT body FROM events WHERE label = 'none'",
+    }
+    newest_first = " ORDER BY occurred_us DESC, seq DESC LIMIT 1"
+
+    with closing(sqlite3.connect(tmp_path / "watchdog.db")) as db:
+        plan = db.execute(
+            "EXPLAIN QUERY PLAN " + filtered[column] + newest_first
+        ).fetchall()
+
+    assert [step[-1].partition(" (")[2] for step in plan] == [f"{column}=?)"]
 
 
 @pytest.mark.parametrize("cursor", ["yesterday", f"{2**63}.1", f"1.{2**63}"])

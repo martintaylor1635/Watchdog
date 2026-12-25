@@ -19,7 +19,7 @@ from app_harness import (
 from fake_onvif import onvif_device
 from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
-from watchdog_app.storage import Storage
+from watchdog_app.storage import EventPage, EventQuery, Storage
 from watchdog_app.web.app import MAX_BODY_BYTES
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
@@ -243,6 +243,26 @@ async def test_bad_event_queries_name_the_field(
 
     assert response.code == 422
     assert set(body(response)["error"]["fields"]) == {field}
+
+
+@async_test
+async def test_events_are_read_off_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads: list[threading.Thread] = []
+    async with running_app(tmp_path) as app:
+        read_events = app.service.events
+
+        def noting_the_thread(query: EventQuery) -> EventPage:
+            threads.append(threading.current_thread())
+            return read_events(query)
+
+        monkeypatch.setattr(app.service, "events", noting_the_thread)
+        response = await app.fetch("/api/events?plate=ab")
+
+    assert response.code == 200
+    assert len(threads) == 1
+    assert threads[0] is not threading.main_thread()
 
 
 @async_test

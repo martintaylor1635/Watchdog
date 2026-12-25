@@ -2,6 +2,7 @@
 
 import json
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from http import HTTPStatus
 from types import TracebackType
 from typing import Any
@@ -28,6 +29,9 @@ from watchdog_app.storage import DEFAULT_EVENTS_PER_PAGE, EventQuery
 log = logging.getLogger(__name__)
 
 MAX_EVENTS_PER_PAGE = 200
+EVENT_READER = ThreadPoolExecutor(1, thread_name_prefix="event-reader")
+"""Reads events one query at a time, so that many requests for a slow search
+cannot take the threads that other work needs."""
 
 
 class RequestError(Exception):
@@ -341,7 +345,7 @@ class EventsHandler(ApiHandler):
 
     viewer_methods = frozenset({"GET"})
 
-    def get(self) -> None:
+    async def get(self) -> None:
         """Return one page of events."""
         plate = self._argument("plate")
         query = EventQuery(
@@ -351,7 +355,9 @@ class EventsHandler(ApiHandler):
             limit=self._limit(),
             cursor=self._argument("cursor"),
         )
-        page = self.service.events(query)
+        page = await IOLoop.current().run_in_executor(
+            EVENT_READER, self.service.events, query
+        )
         self.send_json(
             {"events": page.events, "next_cursor": page.next_cursor}
         )

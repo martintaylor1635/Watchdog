@@ -104,6 +104,10 @@ The vision threads hand results to the loop with `add_callback`. Paho, the MQTT
 library, has one more thread, and its callbacks are handed over the same way.
 Loading models for `/api/models` runs in an executor.
 
+Lists of events are the one exception to the loop's ownership of the database. A
+search for a part of a plate can read every event, so one separate thread runs
+these queries, each on a read-only connection of its own.
+
 Three rules keep this correct:
 
 1. Ultralytics models are not thread-safe. Cameras share one instance of each
