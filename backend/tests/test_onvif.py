@@ -65,7 +65,15 @@ def test_wrong_password_is_named_as_the_problem(
 
 
 @pytest.mark.parametrize(
-    "uri", ["file:///etc/passwd", "http://cam.local/video", "", "rtsp:///x"]
+    "uri",
+    [
+        "file:///etc/passwd",
+        "http://cam.local/video",
+        "",
+        "rtsp:///x",
+        "rtsp://[cam/x",
+        "rtsp://cam:99999/x",
+    ],
 )
 def test_only_rtsp_streams_are_opened(
     device: FakeOnvifDevice, uri: str
@@ -74,6 +82,16 @@ def test_only_rtsp_streams_are_opened(
 
     with pytest.raises(OnvifError):
         stream_url(OnvifAddress.parse(device.url))
+
+
+@pytest.mark.parametrize("url", ["", "http://[cam/media"])
+def test_unusable_video_service_is_an_onvif_error(
+    device: FakeOnvifDevice, url: str
+) -> None:
+    device.media_url = url
+
+    with pytest.raises(OnvifError):
+        describe_device(OnvifAddress.parse(device.url))
 
 
 @pytest.mark.parametrize(

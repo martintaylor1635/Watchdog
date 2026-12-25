@@ -75,6 +75,7 @@ class FakeOnvifDevice:
     """Ask for HTTP digest instead of a WS-UsernameToken."""
     clock_ahead: timedelta = timedelta()
     stream_uri: str = f"rtsp://{INNER_ADDRESS}:8554/{{profile}}?line=1&amp;x=2"
+    media_url: str = f"http://{INNER_ADDRESS}/onvif/media"
     answer: bytes | None = None
     """Sent for everything when set."""
     requests: list[str] = field(default_factory=list)
@@ -97,8 +98,8 @@ class FakeOnvifDevice:
             if "GetCapabilities" in request:
                 return (
                     "<tds:GetCapabilitiesResponse><tds:Capabilities>"
-                    f"<tt:Media><tt:XAddr>http://{INNER_ADDRESS}/onvif/media"
-                    "</tt:XAddr><tt:StreamingCapabilities/></tt:Media>"
+                    f"<tt:Media><tt:XAddr>{self.media_url}</tt:XAddr>"
+                    "<tt:StreamingCapabilities/></tt:Media>"
                     "</tds:Capabilities></tds:GetCapabilitiesResponse>"
                 )
         if path == "/onvif/media":
