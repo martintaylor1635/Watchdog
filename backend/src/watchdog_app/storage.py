@@ -76,6 +76,8 @@ class EventQuery:
     label: str | None = None
     plate: str | None = None
     """Substring of the plate, in its normalized form."""
+    until: datetime | None = None
+    """Latest time of an event, itself included."""
     limit: int = DEFAULT_EVENTS_PER_PAGE
     cursor: str | None = None
 
@@ -260,6 +262,9 @@ class Storage:
         if query.plate:
             conditions.append("instr(plate, ?) > 0")
             params.append(query.plate)
+        if query.until is not None:
+            conditions.append("occurred_us <= ?")
+            params.append(_microseconds(query.until))
         if query.cursor is not None:
             occurred_us, seq = _parse_cursor(query.cursor)
             conditions.append("(occurred_us, seq) < (?, ?)")

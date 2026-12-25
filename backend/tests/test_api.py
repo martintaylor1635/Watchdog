@@ -187,6 +187,9 @@ async def test_matching_frames_become_events(tmp_path: Path) -> None:
         await app.fetch(f"/api/cameras/{camera_id}", "DELETE")
 
         found = body(await app.fetch("/api/events?plate=b1-2"))
+        before_all = body(
+            await app.fetch("/api/events?until=1970-01-01T00:00:00Z")
+        )
         not_found = body(await app.fetch("/api/events?label=person"))
         event = found["events"][0]
         snapshot = await app.fetch(f"/api/events/{event['id']}/snapshot")
@@ -199,6 +202,7 @@ async def test_matching_frames_become_events(tmp_path: Path) -> None:
         assert event["camera_name"] == "Drive"
         assert event["detection"]["plate"] == "AB12CD"
         assert not_found["events"] == []
+        assert before_all["events"] == []
         assert [e.id for e in app.publisher.published] == [event["id"]]
         assert snapshot.body == JPEG
         assert snapshot.headers["Content-Type"] == "image/jpeg"
@@ -232,6 +236,8 @@ async def test_rules_are_listed_changed_and_removed(tmp_path: Path) -> None:
         ("limit=201", "limit"),
         ("limit=many", "limit"),
         ("cursor=x", "cursor"),
+        ("until=yesterday", "until"),
+        ("until=2026-12-24T12:00:00", "until"),
     ],
 )
 @async_test

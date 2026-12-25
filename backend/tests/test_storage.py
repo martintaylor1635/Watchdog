@@ -66,6 +66,18 @@ def test_filters_by_camera_label_and_plate_substring(storage: Storage) -> None:
     assert ids(EventQuery(label="person")) == ["4"]
 
 
+def test_events_until_a_time_include_all_that_share_it(
+    storage: Storage,
+) -> None:
+    moments = {"before": -1, "first": 0, "second": 0, "after": 1}
+    for event_id, microseconds in moments.items():
+        moment = NOON + timedelta(microseconds=microseconds)
+        storage.add_event(event(event_id, moment), b"")
+
+    query = EventQuery(until=NOON, limit=1)
+    assert all_pages(storage, query) == ["second", "first", "before"]
+
+
 @pytest.mark.usefixtures("storage")
 @pytest.mark.parametrize("column", ["camera_id", "label"])
 def test_filters_without_a_match_do_not_read_every_event(

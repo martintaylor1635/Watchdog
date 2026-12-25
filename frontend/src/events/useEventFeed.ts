@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api/client';
-import type { Event, EventPage } from '../api/types';
+import type { Event, EventPage, EventQuery } from '../api/types';
 import { useUpdates } from '../updates/UpdatesProvider';
 import {
   matchesEventFilter,
@@ -8,18 +8,31 @@ import {
   type EventFilter,
 } from './eventFilter';
 
+/**
+ * How many events the list keeps when live ones arrive. A page left open would
+ * otherwise grow until the browser cannot show it.
+ */
+const MAX_KEPT_EVENTS = 500;
+
+/** Where the events after the last one in the list begin. */
+type OlderEvents = Pick<EventQuery, 'cursor'> | Pick<EventQuery, 'until'>;
+
 interface Feed {
   /** Identifies the filter that the events were loaded for. */
   query: string;
   events: Event[];
-  nextCursor: string | null;
+  /** Null when the list holds the oldest event there is. */
+  older: OlderEvents | null;
+  /** Live events push out the oldest ones beyond this number. */
+  maxEvents: number;
   loaded: boolean;
 }
 
 const emptyFeed: Feed = {
   query: '',
   events: [],
-  nextCursor: null,
+  older: null,
+  maxEvents: MAX_KEPT_EVENTS,
   loaded: false,
 };
 
@@ -43,17 +56,21 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   useEffect(() => {
     generation.current += 1;
     let current = true;
-    const arrived: Event[] = [];
+    let arrived: Event[] = [];
+    let loading = true;
     const unsubscribe = subscribeToEvents((event) => {
       if (!matchesEventFilter(event, { cameraId, label, plate })) return;
-      arrived.unshift(event);
-      setFeed((shown) => ({
-        ...shown,
-        events: [...withoutKnown([event], shown.events), ...shown.events],
-      }));
+      if (loading) arrived = [event, ...arrived].slice(0, MAX_KEPT_EVENTS);
+      setFeed((shown) =>
+        withinLimit({
+          ...shown,
+          events: [...withoutKnown([event], shown.events), ...shown.events],
+        }),
+      );
     });
     api.listEvents({ camera_id: cameraId, label, plate, limit: pageSize }).then(
       (page) => {
+        loading = false;
         if (!current) return;
         // The server may have read the page before the newest of these.
         const events = [...withoutKnown(arrived, page.events), ...page.events];
@@ -61,6 +78,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         setError(null);
       },
       (failure: unknown) => {
+        loading = false;
         if (current) setError(errorMessage(failure));
       },
     );
@@ -79,10 +97,12 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     reloads,
   ]);
 
-  const { nextCursor } = feed;
+  const { older } = feed;
   const loadMore = useCallback(async () => {
-    if (!nextCursor) return;
+    if (!older) return;
     setLoadingMore(true);
+    // The answer continues the list only if its end stays where it is.
+    setFeed((current) => ({ ...current, maxEvents: Infinity }));
     const startedIn = generation.current;
     try {
       const page = await api.listEvents({
@@ -90,17 +110,19 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         label,
         plate,
         limit: pageSize,
-        cursor: nextCursor,
+        ...older,
       });
       if (generation.current !== startedIn) return;
       setFeed((current) => {
         // The first page of a new filter may have replaced the list.
-        if (current.nextCursor !== nextCursor) return current;
-        const older = withoutKnown(page.events, current.events);
+        if (current.older !== older) return current;
         return {
           ...current,
-          events: [...current.events, ...older],
-          nextCursor: page.next_cursor,
+          events: [
+            ...current.events,
+            ...withoutKnown(page.events, current.events),
+          ],
+          older: olderThan(page),
         };
       });
       setError(null);
@@ -108,8 +130,13 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
       if (generation.current === startedIn) setError(errorMessage(failure));
     } finally {
       setLoadingMore(false);
+      // Nothing that someone asked for goes until as much has arrived.
+      setFeed((current) => ({
+        ...current,
+        maxEvents: Math.max(MAX_KEPT_EVENTS, current.events.length),
+      }));
     }
-  }, [cameraId, label, plate, pageSize, nextCursor]);
+  }, [cameraId, label, plate, pageSize, older]);
 
   const reload = useCallback(() => {
     setReloads((count) => count + 1);
@@ -119,12 +146,28 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
   const loaded = feed.loaded && !(error && feed.query !== query);
   return {
     events: feed.events,
-    nextCursor,
+    older,
     loaded,
     error,
     loadingMore,
     loadMore,
     reload,
+  };
+}
+
+function olderThan(page: EventPage): OlderEvents | null {
+  return page.next_cursor ? { cursor: page.next_cursor } : null;
+}
+
+/** Drops the oldest events beyond the limit; they can be loaded again. */
+function withinLimit(feed: Feed): Feed {
+  if (feed.events.length <= feed.maxEvents) return feed;
+  const events = feed.events.slice(0, feed.maxEvents);
+  const oldest = events.at(-1);
+  return {
+    ...feed,
+    events,
+    older: oldest ? { until: oldest.occurred_at } : null,
   };
 }
 
@@ -141,15 +184,16 @@ function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
   const refetched = new Set(page.events.map((event) => event.id));
   const oldestKept = shown.events.findLastIndex(({ id }) => refetched.has(id));
   if (shown.query === query && oldestKept >= 0) {
-    return {
+    return withinLimit({
       ...shown,
       events: [...page.events, ...shown.events.slice(oldestKept + 1)],
-    };
+    });
   }
   return {
     query,
     events: page.events,
-    nextCursor: page.next_cursor,
+    older: olderThan(page),
+    maxEvents: MAX_KEPT_EVENTS,
     loaded: true,
   };
 }

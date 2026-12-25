@@ -81,7 +81,7 @@ export function EventsPage() {
           <EventTimeline events={shown} />
           <Box sx={{ display: 'grid', justifyItems: 'center', gap: 2, py: 3 }}>
             {feed.error && <Alert severity="error">{feed.error}</Alert>}
-            {feed.nextCursor && (
+            {feed.older && (
               <Button
                 variant="outlined"
                 loading={feed.loadingMore}

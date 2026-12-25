@@ -3,6 +3,7 @@
 import json
 import logging
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from http import HTTPStatus
 from types import TracebackType
 from typing import Any
@@ -352,6 +353,7 @@ class EventsHandler(ApiHandler):
             camera_id=self._argument("camera_id"),
             label=self._argument("label"),
             plate=normalize_plate(plate) if plate else None,
+            until=self._until(),
             limit=self._limit(),
             cursor=self._argument("cursor"),
         )
@@ -364,6 +366,19 @@ class EventsHandler(ApiHandler):
 
     def _argument(self, name: str) -> str | None:
         return self.get_query_argument(name, None) or None
+
+    def _until(self) -> datetime | None:
+        text = self._argument("until")
+        if text is None:
+            return None
+        try:
+            until = datetime.fromisoformat(text)
+        except ValueError:
+            until = None
+        if until is None or until.tzinfo is None:
+            message = "Must be an ISO 8601 time with a time zone."
+            raise InvalidInputError({"until": message})
+        return until
 
     def _limit(self) -> int:
         text = self._argument("limit")
