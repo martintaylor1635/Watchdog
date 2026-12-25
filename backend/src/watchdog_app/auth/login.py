@@ -39,7 +39,7 @@ MAX_LOGINS_UNFINISHED = 120
 """Those that wait included; each can hold a request of 1 MiB."""
 MAX_LOGINS_PER_CLIENT = 40
 """How many of them can come from one network address. More than one person may
-share it, so it still allows as many as finish at the same time."""
+share it, so it still allows twice as many as finish at the same time."""
 
 
 @dataclass(kw_only=True)

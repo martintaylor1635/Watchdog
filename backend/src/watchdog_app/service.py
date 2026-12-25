@@ -1,7 +1,7 @@
 """Cameras, rules and events, and who hears about them.
 
-Everything here runs on the event loop thread. Vision listeners only hand
-their frames and statuses over to it.
+Everything here runs on the event loop thread, except `events`, which can run
+in any. Vision listeners only hand their frames and statuses over to it.
 """
 
 import logging

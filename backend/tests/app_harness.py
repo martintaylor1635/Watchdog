@@ -147,7 +147,7 @@ class FakeRunner:
 
 
 class FakeCatalog:
-    """Knows two models and notes which thread describes them."""
+    """Knows the models it was given; notes which threads describe them."""
 
     def __init__(self, names: frozenset[str] = frozenset({MODEL})) -> None:
         self._names = names
