@@ -74,11 +74,15 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
         loading = false;
         if (!current) return;
         // The server may have read the page before the newest of these.
-        const events = arrived.reduceRight(
-          (known, event) => withLive(event, known),
-          page.events,
-        );
-        setFeed((shown) => withFirstPage(shown, query, page, events));
+        const missed = arrived;
+        setFeed((shown) => {
+          const refetched = withFirstPage(shown, query, page);
+          const events = missed.reduceRight(
+            (known, event) => withLive(event, known),
+            refetched.events,
+          );
+          return { ...refetched, events };
+        });
         setError(null);
       },
       (failure: unknown) => {
@@ -215,26 +219,21 @@ function withoutKnown(events: Event[], known: Event[]): Event[] {
 /**
  * Keeps the older events that were already loaded when a refetch continues the
  * same list, so that a reconnect does not cut the page short under a reader.
- * `events` are those of the page and the live ones that arrived meanwhile; the
- * latter say nothing about a gap before the page.
+ * It does so only if the last event of the page was shown: a newer one may
+ * have just arrived live, after a gap.
  */
-function withFirstPage(
-  shown: Feed,
-  query: string,
-  page: EventPage,
-  events: Event[],
-): Feed {
-  const refetched = new Set(page.events.map((event) => event.id));
-  const oldestKept = shown.events.findLastIndex(({ id }) => refetched.has(id));
-  if (shown.query === query && oldestKept >= 0) {
+function withFirstPage(shown: Feed, query: string, page: EventPage): Feed {
+  const last = page.events.at(-1);
+  const lastShown = shown.events.findIndex(({ id }) => id === last?.id);
+  if (shown.query === query && lastShown >= 0) {
     return {
       ...shown,
-      events: [...events, ...shown.events.slice(oldestKept + 1)],
+      events: [...page.events, ...shown.events.slice(lastShown + 1)],
     };
   }
   return {
     query,
-    events,
+    events: page.events,
     older: olderThan(page),
     maxEvents: MAX_KEPT_EVENTS,
     loaded: true,

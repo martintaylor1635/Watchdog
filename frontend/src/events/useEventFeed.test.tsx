@@ -153,6 +153,18 @@ describe('useEventFeed', () => {
     await waitFor(() => {
       expect(ids()).toEqual(['9', '8', '7']);
     });
+
+    // Not even if the server has read that event as well.
+    act(() => {
+      result.current.reload();
+    });
+    act(() => {
+      updates?.receiveJson({ type: 'event', event: testEvent('20') });
+    });
+    answers[3]?.(['20', '19']);
+    await waitFor(() => {
+      expect(ids()).toEqual(['20', '19']);
+    });
   });
 
   it('drops older events that arrive after the filter changed', async () => {
