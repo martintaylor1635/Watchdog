@@ -33,15 +33,13 @@ class Session:
     user: User
     find_role: Callable[[], Role | None]
     """Looks the role up each time, so that changes apply at once."""
-    expires_at: datetime | None = None
+    expires_at: datetime
     ended: bool = False
 
     @property
     def active(self) -> bool:
         """Tell whether the login is still valid."""
-        return not self.ended and (
-            self.expires_at is None or datetime.now(UTC) < self.expires_at
-        )
+        return not self.ended and datetime.now(UTC) < self.expires_at
 
     @property
     def role(self) -> Role | None:

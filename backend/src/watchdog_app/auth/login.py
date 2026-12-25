@@ -37,11 +37,11 @@ MAX_LOGINS_UNFINISHED = 120
 """Those that wait included; each can hold a request of 1 MiB."""
 
 
-@dataclass
+@dataclass(kw_only=True)
 class BrowserSession(Session):
     """The session of someone who signed in with a browser."""
 
-    id_token: str = ""
+    id_token: str
     """Tells the provider whom to sign out."""
 
 

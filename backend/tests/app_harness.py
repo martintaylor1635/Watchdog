@@ -202,7 +202,11 @@ class SignedInAdministrator:
         self.accounts = Accounts(storage, admin_emails=(), admin_ids=["1"])
 
     async def session(self, _request: HTTPServerRequest) -> Session:
-        return Session(User("1", "Ada"), find_role=lambda: Role.ADMIN)
+        return Session(
+            User("1", "Ada"),
+            find_role=lambda: Role.ADMIN,
+            expires_at=datetime.max.replace(tzinfo=UTC),
+        )
 
     def routes(self) -> list[Route]:
         return []
