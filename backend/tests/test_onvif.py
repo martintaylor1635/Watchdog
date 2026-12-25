@@ -121,6 +121,16 @@ def test_other_devices_are_refused(
         describe_device(OnvifAddress.parse(device.url))
 
 
+def test_absurd_numbers_count_as_missing(device: FakeOnvifDevice) -> None:
+    device.width = "9" * 5000
+    device.year = "9" * 20
+
+    found = describe_device(OnvifAddress.parse(device.url))
+
+    assert found.streams[0].width is None
+    assert found.streams[0].height == 576
+
+
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
 def test_entities_are_refused_in_every_encoding(encoding: str) -> None:
     text = '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>'

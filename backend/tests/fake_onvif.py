@@ -78,6 +78,10 @@ class FakeOnvifDevice:
     clock_ahead: timedelta = timedelta()
     stream_uri: str = f"rtsp://{INNER_ADDRESS}:8554/{{profile}}?line=1&amp;x=2"
     media_url: str = f"http://{INNER_ADDRESS}/onvif/media"
+    width: str = "704"
+    """Of the first stream, as the device writes it."""
+    year: str | None = None
+    """Sent as the device's year when set."""
     answer: bytes | None = None
     """Sent for everything when set."""
     nonces: set[str] = field(default_factory=set)
@@ -104,8 +108,9 @@ class FakeOnvifDevice:
                 )
         if path == "/onvif/media":
             if "GetProfiles" in request:
+                profiles = PROFILES.replace("704", self.width, 1)
                 return (
-                    f"<trt:GetProfilesResponse>{PROFILES}"
+                    f"<trt:GetProfilesResponse>{profiles}"
                     "</trt:GetProfilesResponse>"
                 )
             profile = _between(request, "ProfileToken")
@@ -127,7 +132,8 @@ class FakeOnvifDevice:
             "<tt:DaylightSavings>false</tt:DaylightSavings>"
             f"<tt:UTCDateTime><tt:Time><tt:Hour>{now.hour}</tt:Hour>"
             f"<tt:Minute>{now.minute}</tt:Minute><tt:Second>{now.second}"
-            f"</tt:Second></tt:Time><tt:Date><tt:Year>{now.year}</tt:Year>"
+            f"</tt:Second></tt:Time><tt:Date><tt:Year>{self.year or now.year}"
+            "</tt:Year>"
             f"<tt:Month>{now.month}</tt:Month><tt:Day>{now.day}</tt:Day>"
             "</tt:Date></tt:UTCDateTime></tds:SystemDateAndTime>"
             "</tds:GetSystemDateAndTimeResponse>"
