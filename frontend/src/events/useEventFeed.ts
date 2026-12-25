@@ -25,11 +25,11 @@ const emptyFeed: Feed = {
 
 /**
  * Newest-first events matching `filter`, kept current by live events, and
- * refetched after the update socket reconnects since events may have been
- * missed meanwhile.
+ * refetched whenever the update socket opens since events may have been missed
+ * before.
  */
 export function useEventFeed(filter: EventFilter, pageSize: number) {
-  const { subscribeToEvents, reconnects } = useUpdates();
+  const { subscribeToEvents, openings } = useUpdates();
   const [feed, setFeed] = useState<Feed>(emptyFeed);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -75,7 +75,7 @@ export function useEventFeed(filter: EventFilter, pageSize: number) {
     plate,
     query,
     pageSize,
-    reconnects,
+    openings,
     reloads,
   ]);
 

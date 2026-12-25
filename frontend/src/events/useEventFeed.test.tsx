@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { testEvent } from './eventFixture';
+import { noFilter } from './eventFilter';
 import { useEventFeed } from './useEventFeed';
 
 describe('useEventFeed', () => {
@@ -77,8 +78,11 @@ describe('useEventFeed', () => {
       { wrapper: UpdatesProvider },
     );
 
+    const updates = FakeWebSocket.instances.at(-1);
     act(() => {
-      const [updates] = FakeWebSocket.instances;
+      updates?.open();
+    });
+    act(() => {
       updates?.receiveJson({ type: 'event', event: testEvent('3') });
     });
     // The server read the page before the third event.
@@ -97,6 +101,45 @@ describe('useEventFeed', () => {
       '2',
       '1',
     ]);
+  });
+
+  it('misses no event around the first opening of the socket', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    const answers: ((ids: string[]) => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push((ids) => {
+              const events = ids.map((id) => testEvent(id));
+              resolve(Response.json({ events, next_cursor: null }));
+            });
+          }),
+      ),
+    );
+    const { result } = renderHook(() => useEventFeed(noFilter, 50), {
+      wrapper: UpdatesProvider,
+    });
+    const ids = () => result.current.events.map((shown) => shown.id);
+    answers[0]?.(['1']);
+    await waitFor(() => {
+      expect(ids()).toEqual(['1']);
+    });
+
+    const updates = FakeWebSocket.instances.at(-1);
+    act(() => {
+      updates?.open();
+    });
+    act(() => {
+      updates?.receiveJson({ type: 'event', event: testEvent('3') });
+    });
+    // The server read the list before the last event.
+    answers[1]?.(['2', '1']);
+
+    await waitFor(() => {
+      expect(ids()).toEqual(['3', '2', '1']);
+    });
   });
 
   it('drops older events that arrive after the filter changed', async () => {
