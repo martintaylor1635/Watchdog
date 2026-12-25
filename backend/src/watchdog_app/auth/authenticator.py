@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from tornado.httputil import HTTPServerRequest
 
-from watchdog_app.auth.hosts import is_local_name
+from watchdog_app.auth.hosts import is_unclaimable
 from watchdog_app.domain import Role
 
 if TYPE_CHECKING:
@@ -82,7 +82,7 @@ class NoAuthentication:
 
     Their browsers can, whatever website they show. Such a site gets past
     the same-origin policy by pointing its own name at Watchdog's address
-    (DNS rebinding), so only names that no website can have are served.
+    (DNS rebinding), so only names that nobody else can have are served.
     """
 
     login_url = None
@@ -97,9 +97,9 @@ class NoAuthentication:
         return Session(user=None, find_role=lambda: Role.ADMIN)
 
     def serves(self, host: str) -> bool:
-        """Accept the public name, addresses and names of local networks."""
+        """Accept the public name, IP addresses and localhost."""
         host = host.lower().removesuffix(".")
-        return host == self._public_host or is_local_name(host)
+        return host == self._public_host or is_unclaimable(host)
 
     def routes(self) -> list[Route]:
         """Return nothing, since nobody signs in."""

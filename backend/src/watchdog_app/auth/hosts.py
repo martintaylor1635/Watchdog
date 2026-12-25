@@ -1,18 +1,19 @@
-"""Tells names of local networks from those that websites can have."""
+"""Tells which host names cannot be pointed at Watchdog by somebody else."""
 
 from ipaddress import ip_address
 
-LOCAL_SUFFIXES = (".localhost", ".local", ".lan", ".internal", ".home.arpa")
-"""Endings that nobody can register."""
 
+def is_unclaimable(host: str) -> bool:
+    """Tell whether nobody can answer for this host name.
 
-def is_local_name(host: str) -> bool:
-    """Tell whether no website can have this host name."""
-    if "." not in host or host.endswith(LOCAL_SUFFIXES):
-        # Includes IPv6 addresses, and the names that Docker gives.
+    Names of local networks, such as those in `.local`, do not count: any
+    device there can claim one, show a page under it, and then let it lead
+    to Watchdog.
+    """
+    if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
-        ip_address(host)
+        ip_address(host.strip("[]"))
     except ValueError:
         return False
     return True
