@@ -398,6 +398,26 @@ async def test_cameras_to_add_are_found(tmp_path: Path) -> None:
 
 
 @async_test
+async def test_password_in_an_unusual_place_is_not_shown(
+    tmp_path: Path,
+) -> None:
+    async with running_app(tmp_path) as app:
+        in_path = await app.add_camera(
+            url="rtsp://cam.local/user=admin&password=hunter2"
+        )
+        not_encoded = await app.add_camera(
+            url="rtsp://admin:hun/ter2@cam.local/stream"
+        )
+        resent = await app.fetch(
+            f"/api/cameras/{in_path['id']}", "PATCH", {"url": in_path["url"]}
+        )
+
+    assert in_path["url"] == "rtsp://cam.local/user=admin&password=***"
+    assert not_encoded["url"] == "rtsp://admin:***@cam.local/stream"
+    assert resent.code == 422
+
+
+@async_test
 async def test_onvif_streams_are_listed_or_the_problem(tmp_path: Path) -> None:
     async with running_app(tmp_path) as app:
         with onvif_device() as device:

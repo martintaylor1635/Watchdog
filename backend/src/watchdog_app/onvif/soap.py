@@ -19,9 +19,13 @@ from urllib.request import (
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
 
+from watchdog_app.onvif.deadline import DeadlineHandler, TimedRequest
 from watchdog_app.onvif.xml import InvalidXmlError, parse_xml
 
 TIMEOUT_S = 5.0
+"""Longest wait for a sign of life."""
+ANSWER_LIMIT_S = 15.0
+"""Longest time for a whole answer, further login attempts included."""
 MAX_ANSWER_BYTES = 4 * 1024 * 1024
 WSS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss"
 
@@ -44,7 +48,11 @@ SECURITY = (
 
 
 class OnvifError(Exception):
-    """An ONVIF device cannot be used; the message is meant for people."""
+    """An ONVIF device cannot be used; the message is meant for people.
+
+    It becomes the camera's status, which viewers see, so it must not
+    contain the address.
+    """
 
 
 class RefusedError(OnvifError):
@@ -61,7 +69,6 @@ class SoapClient:
     """Calls the services of one device on behalf of one user."""
 
     def __init__(self, host: str, username: str, password: str) -> None:
-        self._host = host
         self._username = username
         self._password = password
         self.clock_offset = timedelta()
@@ -72,6 +79,7 @@ class SoapClient:
         # a redirect could lead the request away from the device.
         self._opener = build_opener(
             ProxyHandler({}),
+            DeadlineHandler(),
             _NoRedirects(),
             HTTPDigestAuthHandler(passwords),
         )
@@ -81,8 +89,9 @@ class SoapClient:
     ) -> Element:
         """Return the device's answer to a request, or raise `OnvifError`."""
         header = self._security() if signed and self._username else ""
-        request = Request(  # noqa: S310 - callers build only http addresses
+        request = TimedRequest(
             service_url,
+            limit_s=ANSWER_LIMIT_S,
             data=ENVELOPE.format(header=header, body=body).encode(),
             headers={
                 "Content-Type": (
@@ -97,8 +106,8 @@ class SoapClient:
             raise self._refusal(error) from None
         except (URLError, OSError, HTTPException):
             raise OnvifError(
-                f"Cannot connect to {self._host}. Check the address, and "
-                "that ONVIF is switched on in the device."
+                "Cannot connect to the device. Check the address, and that "
+                "ONVIF is switched on in the device."
             ) from None
         except ValueError:
             # The device wants a kind of login that urllib does not know.
@@ -126,7 +135,7 @@ class SoapClient:
             return parse_xml(answer)
         except InvalidXmlError:
             raise OnvifError(
-                f"{self._host} does not answer like an ONVIF device."
+                "The device does not answer like an ONVIF device."
             ) from None
 
     def _refusal(self, error: HTTPError) -> OnvifError:
@@ -147,7 +156,7 @@ class SoapClient:
         if any(code.endswith("NotAuthorized") for code in codes):
             return RefusedError()
         return OnvifError(
-            f"{self._host} could not answer an ONVIF request "
+            "The device could not answer an ONVIF request "
             f"(status {error.code})."
         )
 

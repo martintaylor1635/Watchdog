@@ -109,3 +109,21 @@ def test_describe_skips_a_broken_model_with_a_warning(
     assert "broken.pt" in caplog.text
     with pytest.raises(ModelError, match=r"broken\.pt cannot be loaded"):
         models.load("broken.pt")
+
+
+def test_broken_file_is_tried_again_only_once_it_changed(
+    dirs: tuple[Path, Path],
+) -> None:
+    broken = dirs[1] / "broken.pt"
+    broken.touch()
+    factory = RecordingFactory()
+    models = registry(dirs, factory)
+
+    assert models.describe() == models.describe() == []
+    with pytest.raises(ModelError, match="bad file"):
+        models.load("broken.pt")
+    assert len(factory.paths) == 1
+
+    broken.write_bytes(b"another attempt")
+    models.describe()
+    assert len(factory.paths) == 2

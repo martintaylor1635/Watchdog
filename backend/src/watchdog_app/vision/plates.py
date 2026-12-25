@@ -20,6 +20,8 @@ FRAME_SEARCH_INTERVAL_S = 1.0
 MAX_CROPS_PER_FRAME = 2
 """Bounds the plate reading time added to one frame."""
 TRACK_EXPIRY_S = 10.0
+MAX_TEXTS = 100
+"""Different texts to count for one plate; a real one gives a few."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,9 +105,13 @@ class PlateVotes:
         self._reads: dict[str, int] = {}
 
     def add(self, text: str, confidence: float) -> None:
-        """Count one read."""
-        self._weights[text] = self._weights.get(text, 0.0) + confidence
-        self._reads[text] = self._reads.get(text, 0) + 1
+        """Count one read, and forget the text unread for longest."""
+        # Taking a text out first puts it behind all others.
+        self._weights[text] = self._weights.pop(text, 0.0) + confidence
+        self._reads[text] = self._reads.pop(text, 0) + 1
+        if len(self._reads) > MAX_TEXTS:
+            oldest = next(iter(self._reads))
+            del self._weights[oldest], self._reads[oldest]
 
     def reads(self, text: str) -> int:
         """Return how often `text` was read."""

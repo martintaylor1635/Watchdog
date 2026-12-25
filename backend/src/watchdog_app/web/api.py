@@ -7,21 +7,17 @@ from datetime import datetime
 from http import HTTPStatus
 from types import TracebackType
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 from pydantic_core import to_jsonable_python
 from tornado.ioloop import IOLoop
 from tornado.web import HTTPError, RequestHandler
 
+from watchdog_app.addresses import masked_url
 from watchdog_app.alerts import normalize_plate
 from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.authenticator import Authenticator, Session
 from watchdog_app.domain import Camera, CameraStatus, Role
-from watchdog_app.inputs import (
-    REDACTED,
-    InvalidInputError,
-    parse_onvif_address,
-)
+from watchdog_app.inputs import InvalidInputError, parse_onvif_address
 from watchdog_app.onvif.soap import OnvifError
 from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import NotFoundError, WatchdogService
@@ -62,17 +58,6 @@ def as_request_error(error: object) -> RequestError | None:
             )
         case _:
             return None
-
-
-def masked_url(url: str) -> str:
-    """Return the URL with any password replaced by the mask."""
-    parts = urlsplit(url)
-    if parts.password is None:
-        return url
-    user_info, _, host = parts.netloc.rpartition("@")
-    user = user_info.partition(":")[0]
-    netloc = f"{user}:{REDACTED}@{host}"
-    return urlunsplit(parts._replace(netloc=netloc))
 
 
 def camera_view(camera: Camera, status: CameraStatus) -> dict[str, Any]:
@@ -266,11 +251,7 @@ class OnvifDevicesHandler(FinderHandler):
 
     async def get(self) -> None:
         """Return every device that answers within a few seconds."""
-        self.send_json(
-            await IOLoop.current().run_in_executor(
-                None, self.finder.network_devices
-            )
-        )
+        self.send_json(await self.finder.network_devices())
 
 
 class OnvifStreamsHandler(FinderHandler):

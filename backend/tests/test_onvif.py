@@ -1,15 +1,20 @@
 import socket
 import threading
+import time
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import timedelta
 
 import pytest
 
 from fake_onvif import LOGIN, FakeOnvifDevice, onvif_device
 from watchdog_app.addresses import OnvifAddress
+from watchdog_app.domain import FoundDevice
+from watchdog_app.onvif import soap
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
+from watchdog_app.onvif.xml import InvalidXmlError, parse_xml
 from watchdog_app.vision.capture import SourceError
 from watchdog_app.vision.sources import open_source
 
@@ -116,16 +121,70 @@ def test_other_devices_are_refused(
 ) -> None:
     device.answer = answer
 
-    with pytest.raises(OnvifError):
+    with pytest.raises(OnvifError) as caught:
         describe_device(OnvifAddress.parse(device.url))
+    assert "127.0.0.1" not in str(caught.value)
+
+
+def test_absurd_numbers_count_as_missing(device: FakeOnvifDevice) -> None:
+    device.width = "9" * 5000
+    device.year = "9" * 20
+
+    found = describe_device(OnvifAddress.parse(device.url))
+
+    assert found.streams[0].width is None
+    assert found.streams[0].height == 576
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_entities_are_refused_in_every_encoding(encoding: str) -> None:
+    text = '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>'
+
+    with pytest.raises(InvalidXmlError, match="not allowed"):
+        parse_xml(text.encode(encoding))
+
+
+@pytest.mark.parametrize(
+    "start",
+    [b"HTTP/1.1 200 OK\r\nX: ", b"HTTP/1.1 200 OK\r\n\r\n"],
+    ids=["headers", "body"],
+)
+def test_device_that_answers_drop_by_drop_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, start: bytes
+) -> None:
+    monkeypatch.setattr(soap, "ANSWER_LIMIT_S", 0.3)
+    given_up = threading.Event()
+
+    def drip(server: socket.socket) -> None:
+        connection, _ = server.accept()
+        with connection, suppress(OSError):
+            connection.sendall(start)
+            for _ in range(60):
+                if given_up.wait(0.05):
+                    return
+                connection.sendall(b"x")
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        thread = threading.Thread(target=drip, args=(server,))
+        thread.start()
+        port = server.getsockname()[1]
+        started = time.monotonic()
+        with pytest.raises(OnvifError, match="Cannot connect"):
+            describe_device(OnvifAddress.parse(f"onvif://127.0.0.1:{port}"))
+        elapsed = time.monotonic() - started
+        given_up.set()
+        thread.join()
+
+    assert elapsed < 1.5
 
 
 def test_unreachable_device_is_an_onvif_error() -> None:
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
-        with pytest.raises(OnvifError, match="Cannot connect"):
+        with pytest.raises(OnvifError, match="Cannot connect") as caught:
             describe_device(OnvifAddress.parse(f"onvif://127.0.0.1:{port}"))
+    assert "127.0.0.1" not in str(caught.value)
 
 
 MATCH = """<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
@@ -137,17 +196,8 @@ MATCH = """<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
 </e:Body></e:Envelope>"""
 
 
-def test_discovery_returns_each_device_once() -> None:
-    addresses = (
-        "http://169.254.1.1/onvif/device_service "
-        "http://127.0.0.1:8000/onvif/device_service"
-    )
-    answers = [
-        b"junk",
-        MATCH.format(addresses).encode(),
-        MATCH.format(addresses).encode(),
-        MATCH.format("https://127.0.0.1/onvif/device_service").encode(),
-    ]
+def found_from(answers: list[bytes]) -> tuple[list[FoundDevice], bytes]:
+    """Return what a search makes of these answers, and its question."""
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as responder:
         responder.bind(("127.0.0.1", 0))
         responder.settimeout(5)
@@ -163,8 +213,43 @@ def test_discovery_returns_each_device_once() -> None:
         thread.start()
         found = discover(responder.getsockname(), wait=0.5)
         thread.join()
+    return found, probes[0]
+
+
+def test_discovery_returns_each_device_once() -> None:
+    addresses = (
+        "http://169.254.1.1/onvif/device_service "
+        "http://127.0.0.1:8000/onvif/device_service"
+    )
+    answers = [
+        b"junk",
+        MATCH.format(addresses).encode(),
+        MATCH.format(addresses).encode(),
+        MATCH.format("https://127.0.0.1/onvif/device_service").encode(),
+    ]
+
+    found, probe = found_from(answers)
 
     assert [(d.name, d.url) for d in found] == [
         ("Front Gate", "onvif://127.0.0.1:8000")
     ]
-    assert b"NetworkVideoTransmitter" in probes[0]
+    assert b"NetworkVideoTransmitter" in probe
+
+
+def test_discovery_bounds_what_one_host_can_announce() -> None:
+    match = MATCH.partition("<d:ProbeMatch>")[2].partition("</d:ProbeM")[0]
+    many = "".join(
+        f"<d:ProbeMatch>{match.format(f'http://10.0.{i // 250}.{i % 250}')}"
+        "</d:ProbeMatch>"
+        for i in range(300)
+    )
+    long_name = MATCH.replace("Front%20Gate", "x" * 5000)
+    long_url = MATCH.format(f"http://cam/{'x' * 5000}")
+
+    few, _ = found_from(
+        [long_name.format("http://cam").encode(), long_url.encode()]
+    )
+    flood, _ = found_from([MATCH.replace(match, many).encode()])
+
+    assert [(len(d.name), d.url) for d in few] == [(80, "onvif://cam")]
+    assert len(flood) == 256

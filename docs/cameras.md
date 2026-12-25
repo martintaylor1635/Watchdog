@@ -10,6 +10,10 @@ you add a camera.
 | Analogue cameras without a recorder, or one without a network port | A [capture card](#capture-card) |
 | Any other device with a video stream | [RTSP](#rtsp) |
 
+Pictures may have up to 67 megapixels (8192 × 8192), twice as many as 8K cameras
+send. Watchdog refuses larger ones, because they could use up the memory that all
+cameras share.
+
 ## ONVIF
 
 ONVIF is a common language of cameras, recorders and encoders. Watchdog uses the
@@ -34,7 +38,8 @@ Most cameras offer a large and a small stream. Take the large one for number
 plates and distant objects, and the small one if the processor is busy.
 
 Watchdog asks the device for the stream's address at every connection, so
-changes in the device do not break the camera.
+changes in the device do not break the camera. A device that takes longer than
+15 seconds for one answer counts as unreachable.
 
 ### What is supported
 
@@ -43,7 +48,21 @@ TCP. It does not move cameras (PTZ), play sound, receive the events that cameras
 detect themselves, or change their settings. It has not been certified by ONVIF.
 
 Devices that offer ONVIF only over HTTPS, or only Profile T, do not work. Use
-their RTSP address.
+their RTSP address. The form refuses an `https://` address for ONVIF, because
+Watchdog would connect without encryption.
+
+### Protect the password
+
+ONVIF and RTSP do not prove that a device is the one you think it is. Names in
+the search come from the devices themselves, and any computer on the network can
+answer. Watchdog hands the ONVIF login over only in scrambled form, but the video
+login goes in clear text to a device that asks for it that way (RTSP Basic), as
+some real cameras do. Therefore:
+
+- check the address before you enter a password;
+- give the camera a **separate user** that can only view video, with a password
+  that you use nowhere else;
+- keep cameras in a network of their own if you can.
 
 ### Search from Docker
 
@@ -70,6 +89,13 @@ have the number of the camera in it.
 If the user name or password contains a character such as `@`, `/`, `:` or `#`,
 write it in percent-encoded form. For example, `p@ss` becomes `p%40ss`.
 
+**`rtsps://` encrypts, but does not check the camera's certificate.** The video
+library in Watchdog cannot verify it, whatever the certificate is. This protects
+against somebody who only listens. Somebody who can redirect the traffic in your
+network can still pose as the camera, see or replace the video, and learn the
+password. If that matters, reach the camera over a network that you trust, such
+as a separate one or a VPN.
+
 ## Analogue cameras
 
 Older CCTV cameras send a television signal through a coaxial cable. Something
@@ -83,7 +109,7 @@ has to turn it into digital video:
 a moment later, so moving objects get edges like a comb. Its pixels are also not
 square, so everything looks too wide or too narrow. Both make detection worse.
 Leave the setting off for digital cameras. It does nothing to pictures higher
-than 576 lines, such as those of HD analogue cameras.
+than 576 lines, such as those of HD analogue cameras, or wider than 1920 pixels.
 
 Expect less than from a network camera: at most 576 lines, of which moving
 objects use half. People and vehicles are detected well at a normal distance, but

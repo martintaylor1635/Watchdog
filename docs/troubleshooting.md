@@ -13,7 +13,7 @@ The app should be `healthy`, and the last command should answer with
 
 ## Cameras
 
-### "Cannot connect to the camera at …"
+### "Cannot connect to the camera"
 
 Watchdog could not open the stream. Try the same URL in
 [VLC](https://www.videolan.org/) under **Media > Open Network Stream**.
@@ -36,12 +36,14 @@ Many cameras do not accept their normal login for ONVIF. Create an ONVIF user on
 the camera's web page. After several wrong attempts some devices refuse every
 login for a while; switch the camera off in Watchdog until that is over.
 
-### "Cannot connect to …" with an ONVIF camera
+### "Cannot connect to the device"
+
+This is about ONVIF.
 
 Switch ONVIF on in the device, and check whether it has a port of its own, such
 as 8000 or 8899. Enter it after the address, as in `192.168.1.20:8000`.
 
-If the message starts with "Cannot connect to **the camera at**", ONVIF works,
+If the message starts with "Cannot connect to **the camera**", ONVIF works,
 but the stream does not open. The device's RTSP port, usually 554, may be
 blocked.
 
@@ -64,7 +66,7 @@ Check that it is there with `ls -l /dev/video*`, that the app was started with
 - **Rolling, torn or without colour:** change the **Television standard**.
 - **Comb-like edges, or people look too wide:** switch on **Analogue picture**.
 
-### "Lost the stream from the camera at …"
+### "Lost the stream from the camera"
 
 The camera closed the connection or sent nothing for several seconds. Watchdog
 reconnects by itself. If it happens often, check the network and the camera's

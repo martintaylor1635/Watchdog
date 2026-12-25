@@ -10,6 +10,14 @@ CAPTURE_PATH = re.compile(r"/dev/video\d{1,3}")
 CAPTURE_INPUT = re.compile(r"\d{1,2}")
 STANDARDS = frozenset({"pal", "ntsc"})
 
+REDACTED = "***"
+"""What clients see instead of a camera's password."""
+LOGIN = re.compile(r"(://[^:@]*:)(.*)@", re.DOTALL)
+"""A user name and password, up to the last `@`: people forget to encode
+characters in the password that normally end the host."""
+PASSWORD_OPTION = re.compile(r"((?:pass(?:word|wd)?|pwd?|psw)=)([^&]*)", re.I)
+"""Some cameras take the password as a part of the path or query."""
+
 
 def require_camera_address(url: str) -> str:
     """Reject anything OpenCV would open as a local file or web address."""
@@ -28,6 +36,22 @@ def require_camera_address(url: str) -> str:
                 "must be an rtsp://, rtsps:// or onvif:// URL with a host, "
                 "or a capture card such as v4l2:///dev/video0"
             )
+
+
+def masked_url(url: str) -> str:
+    """Return an address with every password in it replaced by the mask."""
+    return PASSWORD_OPTION.sub(
+        rf"\g<1>{REDACTED}", LOGIN.sub(rf"\g<1>{REDACTED}@", url)
+    )
+
+
+def is_masked(url: str) -> bool:
+    """Tell whether an address has the mask in place of a password."""
+    return any(
+        found[2] == REDACTED
+        for pattern in (LOGIN, PASSWORD_OPTION)
+        for found in pattern.finditer(url)
+    )
 
 
 @dataclass(frozen=True, slots=True)

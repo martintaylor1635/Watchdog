@@ -3,6 +3,8 @@ import pytest
 from watchdog_app.addresses import (
     CaptureAddress,
     OnvifAddress,
+    is_masked,
+    masked_url,
     require_camera_address,
 )
 
@@ -61,3 +63,41 @@ def test_capture_address_is_taken_apart() -> None:
     assert CaptureAddress.parse(
         "v4l2:///dev/video2?input=1&standard=ntsc"
     ) == CaptureAddress("/dev/video2", 1, "ntsc")
+
+
+@pytest.mark.parametrize(
+    ("url", "shown"),
+    [
+        ("rtsp://admin:pw@cam:554/a?b=1", "rtsp://admin:***@cam:554/a?b=1"),
+        ("rtsp://admin:p@ss/w#o?rd@cam/a", "rtsp://admin:***@cam/a"),
+        ("rtsp://admin:1234/5@cam/a", "rtsp://admin:***@cam/a"),
+        (
+            "rtsp://cam/user=admin&password=pw&channel=1",
+            "rtsp://cam/user=admin&password=***&channel=1",
+        ),
+        ("rtsp://cam/live?usr=a&PWD=p/w?", "rtsp://cam/live?usr=a&PWD=***"),
+    ],
+)
+def test_passwords_are_masked_wherever_they_are(url: str, shown: str) -> None:
+    assert masked_url(url) == shown
+    assert is_masked(shown)
+    assert not is_masked(url)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "rtsp://cam:554/stream1",
+        "rtsp://[fe80::1]:554/stream1",
+        "rtsp://viewer@cam/a:b",
+        "v4l2:///dev/video0?input=1",
+    ],
+)
+def test_addresses_without_a_password_are_shown_whole(url: str) -> None:
+    assert masked_url(url) == url
+    assert not is_masked(url)
+
+
+def test_only_the_whole_mask_stands_for_a_password() -> None:
+    assert not is_masked("rtsp://admin:a***b@cam/stream")
+    assert is_masked("rtsp://admin:***@cam/stream?password=new")

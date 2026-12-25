@@ -12,6 +12,8 @@ from watchdog_app.onvif.soap import OnvifError, SoapClient
 DEVICE = "http://www.onvif.org/ver10/device/wsdl"
 MEDIA = "http://www.onvif.org/ver10/media/wsdl"
 SCHEMA = "http://www.onvif.org/ver10/schema"
+MAX_DIGITS = 9
+"""Longer numbers are no picture size, and Python refuses very long ones."""
 
 
 def describe_device(address: OnvifAddress) -> OnvifDevice:
@@ -127,7 +129,7 @@ class _Session:
             theirs = datetime(
                 year, month, day, hour, minute, min(second, 59), tzinfo=UTC
             )
-        except ValueError:
+        except (ValueError, OverflowError):
             return
         self._client.clock_offset = theirs - datetime.now(UTC)
 
@@ -175,4 +177,6 @@ def _text(element: Element | None, path: str) -> str:
 
 def _number(element: Element | None, path: str) -> int | None:
     text = _text(element, path)
-    return int(text) if text.isdecimal() else None
+    if not text.isdecimal() or len(text) > MAX_DIGITS:
+        return None
+    return int(text)

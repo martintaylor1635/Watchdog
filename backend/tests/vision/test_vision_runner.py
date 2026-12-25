@@ -133,7 +133,7 @@ def test_analysed_frames_carry_scaled_jpeg_and_fractional_boxes(
     ]
 
 
-def test_reconnects_after_failures_and_reports_without_password(
+def test_reconnects_after_failures_and_reports_without_address(
     recorder: Recorder, make_manager: Callable[..., CameraManager]
 ) -> None:
     sources = iter([None, Source(frames=3), Source()])
@@ -150,8 +150,34 @@ def test_reconnects_after_failures_and_reports_without_password(
         CameraState.ONLINE,
     ]
     messages = [s.message or "" for s in recorder.statuses[1::2]]
-    assert all("cam.local:554" in message for message in messages)
-    assert not any("s3cret" in message for message in messages)
+    assert ["Cannot connect" in message for message in messages] == [
+        True,
+        False,
+    ]
+    assert not any(
+        secret in message
+        for message in messages
+        for secret in ("cam.local", "554", "s3cret")
+    )
+
+
+def test_pictures_that_become_huge_end_the_stream(
+    recorder: Recorder, make_manager: Callable[..., CameraManager]
+) -> None:
+    class GrowingSource(Source):
+        def read(self) -> tuple[bool, np.typing.NDArray[np.uint8] | None]:
+            ok, image = super().read()
+            if ok:
+                return ok, image
+            # Looks its size without taking the memory.
+            return True, np.broadcast_to(np.uint8(0), (16384, 8192, 3))
+
+    manager = make_manager(lambda _url: GrowingSource(frames=1))
+
+    manager.start(camera())
+    wait_until(lambda: CameraState.ERROR in recorder.states())
+
+    assert "8192 x 16384 pixels" in (recorder.statuses[-1].message or "")
 
 
 def test_no_listener_is_called_after_stop_returns(

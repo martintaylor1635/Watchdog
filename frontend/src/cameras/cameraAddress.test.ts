@@ -1,6 +1,7 @@
 import {
   captureSettings,
   captureUrl,
+  onvifAddressProblem,
   onvifUrl,
   shortAddress,
 } from './cameraAddress';
@@ -17,6 +18,21 @@ describe('onvifUrl', () => {
     const login = { address: ' http://cam:8000/ ', username: '', password: '' };
     expect(onvifUrl(login)).toBe('onvif://cam:8000');
   });
+
+  it.each(['https://cam:8000', ' HTTPS://cam ', 'rtsp://cam/stream'])(
+    'does not turn %s into an unencrypted ONVIF address',
+    (address) => {
+      expect(onvifUrl({ address, username: 'admin', password: 'x' })).toBe('');
+      expect(onvifAddressProblem(address)).toMatch(/without encryption/);
+    },
+  );
+
+  it.each(['', 'cam:8000', 'http://cam', 'onvif://cam'])(
+    'finds nothing wrong with "%s"',
+    (address) => {
+      expect(onvifAddressProblem(address)).toBeUndefined();
+    },
+  );
 
   it('is empty without an address', () => {
     const login = { address: ' ', username: 'admin', password: 'x' };

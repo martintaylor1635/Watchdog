@@ -48,8 +48,8 @@ def open_card(address: CaptureAddress) -> VideoSource:
     if not capture.isOpened():
         capture.release()
         raise SourceError(
-            f"Cannot read from the capture card {address.device}. Another "
-            "camera or program may be using it."
+            "Cannot read from the capture card. Another camera or program "
+            "may be using it."
         )
     if address.standard:
         width, height = PICTURE_SIZES[address.standard]
@@ -94,7 +94,7 @@ def _select_signal(address: CaptureAddress) -> None:
     try:
         handle = _open_device(address.device)
     except OSError as error:
-        raise SourceError(_why_not_open(address.device, error)) from None
+        raise SourceError(_why_not_open(error)) from None
     try:
         if address.input is not None:
             _set(handle, VIDIOC_S_INPUT, struct.pack("=i", address.input))
@@ -119,17 +119,17 @@ def _set(handle: int, request: int, value: bytes) -> None:
         log.info("The capture card kept its own setting: %s", error)
 
 
-def _why_not_open(device: str, error: OSError) -> str:
+def _why_not_open(error: OSError) -> str:
     match error.errno:
         case errno.ENOENT | errno.ENODEV | errno.ENXIO:
             return (
-                f"There is no capture card at {device}. Check that it is "
+                "There is no capture card at this address. Check that it is "
                 "plugged in and passed on to the container."
             )
         case errno.EACCES | errno.EPERM:
             return (
-                f"Watchdog may not use the capture card {device}. Check the "
-                "video group of the container."
+                "Watchdog may not use the capture card. Check the video "
+                "group of the container."
             )
         case _:
-            return f"Cannot open the capture card {device}: {error.strerror}."
+            return f"Cannot open the capture card: {error.strerror}."

@@ -148,10 +148,13 @@ This returns 201 and the camera:
 | `analogue` | true or false | `false` | Corrects [analogue video](cameras.md#analogue-cameras) |
 
 `status.state` is `connecting`, `online`, `error` or `disabled`. `message`
-explains an error.
+explains an error, without the address, as viewers see it too.
 
-**Passwords are never returned.** They appear as `***`, and a URL with `***` as
-its password is refused. Viewers get `null` instead of the URL. To keep the stored URL, leave `url` out of the `PATCH`.
+**Passwords are not returned.** They appear as `***`, and a URL with `***` as its
+password is refused. This also covers options in the path or query named
+`password`, `passwd`, `pass`, `pwd`, `pw` or `psw`. If a camera takes the password
+in another place, administrators can see it. Viewers get `null` instead of the
+URL. To keep the stored URL, leave `url` out of the `PATCH`.
 
 A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
 its live connections, and keeps its events.
@@ -160,7 +163,7 @@ its live connections, and keeps its events.
 
 | Form | Meaning |
 | --- | --- |
-| `rtsp://user:password@host:port/path` | A stream; also `rtsps://` |
+| `rtsp://user:password@host:port/path` | A stream; also `rtsps://`, which [does not check the certificate](cameras.md#rtsp) |
 | `onvif://user:password@host:port?profile=token` | A stream of an ONVIF device; without `profile` its first one |
 | `v4l2:///dev/video0?input=0&standard=pal` | A capture card; `standard` is `pal` or `ntsc`, and both options may be left out |
 
@@ -170,8 +173,9 @@ form. An ONVIF address may have a path if the device service is not at
 
 ### Find cameras
 
-`GET /api/onvif/devices` takes three seconds and returns what answered. The list
-is usually empty [in Docker](cameras.md#search-from-docker).
+`GET /api/onvif/devices` takes three seconds and returns what answered, at most
+256 devices. Requests during a search share its result. The list is usually empty
+[in Docker](cameras.md#search-from-docker).
 
 ```json
 [{ "name": "Rear gate", "url": "onvif://192.168.1.31" }]
