@@ -79,6 +79,8 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
 
 - Guides to [cameras](docs/cameras.md) and [the login](docs/authentication.md),
   and pictures of every feature in the user guide. ([#1], [#7], [#8])
+- Examples of [use cases](docs/use-cases.md), such as opening a gate for known
+  number plates.
 - A guide to receiving alerts in [Home Assistant](docs/mqtt.md#home-assistant).
 - Skills for coding agents: a security audit and clean code checklists. ([#2],
   [#4], [#5])

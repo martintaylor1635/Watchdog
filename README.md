@@ -35,6 +35,18 @@ The [user guide](docs/user-guide.md) shows every page.
 Watchdog keeps a picture of each event, but does not record video. If you need
 continuous recording, run it next to a network video recorder (NVR).
 
+## Use cases
+
+- [Open a gate when a known number plate is read](docs/use-cases.md#open-a-gate-when-a-number-plate-is-read),
+  through Home Assistant.
+- [Spot guns and other weapons](docs/use-cases.md#detect-guns-and-other-weapons),
+  with a YOLO model trained for them.
+- [Hear about people out of hours](docs/use-cases.md#detect-people-out-of-hours) in
+  a yard, shop or building site.
+- [Log vehicles and their number plates](docs/use-cases.md#log-vehicles-and-number-plates).
+
+[All use cases](docs/use-cases.md) explains how to set them up, and their limits.
+
 ## Quick start
 
 You need Docker with Compose. To try it with two sample cameras and a local login
@@ -76,6 +88,7 @@ you open it to others.
 | Page | Read it to |
 | --- | --- |
 | [User guide](docs/user-guide.md) | Add cameras, watch them, and set up alerts |
+| [Use cases](docs/use-cases.md) | Open a gate by number plate, spot weapons, and more |
 | [Connect cameras](docs/cameras.md) | Connect ONVIF and RTSP cameras, and analogue CCTV |
 | [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune object detection, number plates and rules |
 | [Deployment](docs/deployment.md) | Install, configure, secure, back up and update |
