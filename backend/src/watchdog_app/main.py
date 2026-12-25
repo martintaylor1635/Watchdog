@@ -15,7 +15,7 @@ from watchdog_app.service import WatchdogService
 from watchdog_app.storage import Storage
 from watchdog_app.vision.models import ModelRegistry
 from watchdog_app.vision.runner import CameraManager
-from watchdog_app.web.app import make_app
+from watchdog_app.web.app import make_app, make_server
 
 log = logging.getLogger(__name__)
 
@@ -49,9 +49,11 @@ async def serve(settings: Settings) -> None:
         authenticator,
         settings.static_dir,
     )
-    server = app.listen(settings.port, settings.listen)
+    server = make_server(app)
+    server.listen(settings.port, settings.listen)
     log.info(
-        "Serving on port %d, authentication: %s",
+        "Serving on %s port %d, authentication: %s",
+        settings.listen,
         settings.port,
         settings.auth,
     )

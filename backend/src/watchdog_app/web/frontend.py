@@ -14,12 +14,19 @@ class FrontendHandler(StaticFileHandler):
 
     def parse_url_path(self, url_path: str) -> str:
         """Fall back to index.html, except for missing assets."""
-        if (
-            url_path.startswith(ASSETS)
-            or (Path(self.root) / url_path).is_file()
-        ):
+        if url_path.startswith(ASSETS):
+            return url_path
+        root = Path(self.root).resolve()
+        file = (root / url_path).resolve()
+        # Checked first, or the answer tells which files the server has.
+        if file.is_relative_to(root) and file.is_file():
             return url_path
         return INDEX
+
+    def set_default_headers(self) -> None:
+        """Keep other sites from showing the app and catching its clicks."""
+        self.set_header("Content-Security-Policy", "frame-ancestors 'none'")
+        self.set_header("X-Frame-Options", "DENY")
 
     def set_extra_headers(self, path: str) -> None:
         """Cache hashed assets for good and index.html not at all."""

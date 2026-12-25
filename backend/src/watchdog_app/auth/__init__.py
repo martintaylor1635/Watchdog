@@ -1,5 +1,7 @@
 """Decides who may use Watchdog, with the mechanism the settings choose."""
 
+import logging
+import os
 from datetime import timedelta
 
 from watchdog_app.auth.accounts import Accounts
@@ -9,12 +11,19 @@ from watchdog_app.auth.oidc import OidcProvider
 from watchdog_app.config import OidcSettings, Settings
 from watchdog_app.storage import Storage
 
+log = logging.getLogger(__name__)
+
 
 def make_authenticator(settings: Settings, storage: Storage) -> Authenticator:
     """Return the configured mechanism."""
     match settings.auth:
         case "none":
-            return NoAuthentication()
+            if os.environ.get("WATCHDOG_OIDC_ISSUER"):
+                log.warning(
+                    "There is no login, although WATCHDOG_OIDC_ISSUER is set."
+                    " Set WATCHDOG_AUTH=oidc to require one."
+                )
+            return NoAuthentication(settings.public_url)
         case "oidc":
             oidc = OidcSettings()
             provider = OidcProvider(

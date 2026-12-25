@@ -1,9 +1,14 @@
 """Builds the Tornado application."""
 
+import logging
 import secrets
+from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
-from tornado.web import Application
+from tornado.httpserver import HTTPServer
+from tornado.httputil import HTTPServerRequest
+from tornado.web import Application, RequestHandler
 
 from watchdog_app.auth.authenticator import Authenticator, Route
 from watchdog_app.ports import CameraFinder, ModelCatalog
@@ -30,6 +35,59 @@ from watchdog_app.web.sockets import FrameSocket, UpdatesSocket
 
 PING_INTERVAL_SECONDS = 15
 """Pings let dead peers time out instead of keeping their sockets."""
+MAX_BODY_BYTES = 1024 * 1024
+BODY_TIMEOUT_SECONDS = 30
+IDLE_TIMEOUT_SECONDS = 120
+"""Also how long a client may take to send its headers."""
+MAX_SOCKET_MESSAGE_BYTES = 1024
+"""Clients have nothing to say on the sockets."""
+
+log = logging.getLogger(__name__)
+
+
+class UnknownHostHandler(RequestHandler):
+    """Refuses requests for a name that may belong to another website."""
+
+    async def prepare(self) -> None:
+        """Say how to allow the name, whatever the method."""
+        host = self.request.host_name
+        log.warning("Refused a request for the unknown host %r", host)
+        self.set_status(HTTPStatus.MISDIRECTED_REQUEST)
+        self.set_header("Content-Type", "text/plain; charset=UTF-8")
+        self.set_header("X-Content-Type-Options", "nosniff")
+        self.finish(
+            f"Watchdog has no login and does not know the name {host}.\n"
+            "If this is its address, set WATCHDOG_PUBLIC_URL to it.\n"
+        )
+
+
+class WatchdogApplication(Application):
+    """Answers only requests for names that the authenticator accepts."""
+
+    def __init__(
+        self,
+        routes: list[Route],
+        authenticator: Authenticator,
+        **settings: Any,
+    ) -> None:
+        super().__init__(routes, **settings)
+        self._authenticator = authenticator
+
+    def find_handler(self, request: HTTPServerRequest, **kwargs: Any) -> Any:
+        """Choose the handler for a request."""
+        if self._authenticator.serves(request.host_name):
+            return super().find_handler(request, **kwargs)
+        return self.get_handler_delegate(request, UnknownHostHandler)
+
+
+def make_server(app: Application) -> HTTPServer:
+    """Return a server that bounds what a client can make it hold."""
+    return HTTPServer(
+        app,
+        max_body_size=MAX_BODY_BYTES,
+        body_timeout=BODY_TIMEOUT_SECONDS,
+        idle_connection_timeout=IDLE_TIMEOUT_SECONDS,
+    )
 
 
 def make_app(
@@ -73,11 +131,13 @@ def make_app(
         ]
     if static_dir is not None:
         routes.append((r"/(.*)", FrontendHandler, {"path": str(static_dir)}))
-    return Application(
+    return WatchdogApplication(
         routes,
+        authenticator,
         default_handler_class=NotFoundHandler,
         default_handler_args=api,
         websocket_ping_interval=PING_INTERVAL_SECONDS,
+        websocket_max_message_size=MAX_SOCKET_MESSAGE_BYTES,
         # Signs the cookies of logins in progress; a restart only
         # makes those people try again.
         cookie_secret=secrets.token_hex(32),

@@ -4,9 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Protocol
+from urllib.parse import urlsplit
 
 from tornado.httputil import HTTPServerRequest
 
+from watchdog_app.auth.hosts import is_local_name
 from watchdog_app.domain import Role
 
 if TYPE_CHECKING:
@@ -68,20 +70,36 @@ class Authenticator(Protocol):
     async def session(self, request: HTTPServerRequest) -> Session | None:
         """Return the session a request belongs to, if any."""
 
+    def serves(self, host: str) -> bool:
+        """Tell whether to answer requests for this host name."""
+
     def routes(self) -> list[Route]:
         """Return the routes that signing in needs."""
 
 
 class NoAuthentication:
-    """Lets everyone in."""
+    """Lets everyone in who can reach Watchdog.
+
+    Their browsers can, whatever website they show. Such a site gets past
+    the same-origin policy by pointing its own name at Watchdog's address
+    (DNS rebinding), so only names that no website can have are served.
+    """
 
     login_url = None
     logout_url = None
     accounts = None
 
+    def __init__(self, public_url: str) -> None:
+        self._public_host = urlsplit(public_url).hostname
+
     async def session(self, _request: HTTPServerRequest) -> Session | None:
         """Return an administrator's session without a user."""
         return Session(user=None, find_role=lambda: Role.ADMIN)
+
+    def serves(self, host: str) -> bool:
+        """Accept the public name, addresses and names of local networks."""
+        host = host.lower().removesuffix(".")
+        return host == self._public_host or is_local_name(host)
 
     def routes(self) -> list[Route]:
         """Return nothing, since nobody signs in."""
