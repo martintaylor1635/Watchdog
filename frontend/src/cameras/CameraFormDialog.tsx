@@ -53,7 +53,7 @@ function save(values: CameraFormValues, camera: CameraView | undefined) {
 interface CameraFormDialogProps {
   /** The camera to edit; a new one is created when absent. */
   camera?: CameraView | undefined;
-  onSaved: (camera: CameraView) => void;
+  onSaved: () => void;
   onClose: () => void;
 }
 

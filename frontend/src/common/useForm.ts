@@ -1,21 +1,21 @@
 import { useState } from 'react';
 import { formErrorsFrom, noErrors, type FormErrors } from './formErrors';
 
-interface FormOptions<Values, Saved> {
+interface FormOptions<Values> {
   /** Read on the first render only. */
   initialValues: Values;
-  save: (values: Values) => Promise<Saved>;
-  onSaved: (saved: Saved) => void;
+  save: (values: Values) => Promise<unknown>;
+  onSaved: () => void;
   onClose: () => void;
 }
 
 /** The state of a form that closes once it is saved and shows why if not. */
-export function useForm<Values extends object, Saved>({
+export function useForm<Values extends object>({
   initialValues,
   save,
   onSaved,
   onClose,
-}: FormOptions<Values, Saved>) {
+}: FormOptions<Values>) {
   const [savedValues] = useState<Values>(initialValues);
   const [values, setValues] = useState<Values>(savedValues);
   const [errors, setErrors] = useState<FormErrors>(noErrors);
@@ -33,7 +33,8 @@ export function useForm<Values extends object, Saved>({
   const submit = async () => {
     setBusy(true);
     try {
-      onSaved(await save(values));
+      await save(values);
+      onSaved();
       onClose();
     } catch (failure) {
       setErrors(formErrorsFrom(failure, Object.keys(values)));
