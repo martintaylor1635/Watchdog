@@ -150,10 +150,11 @@ This returns 201 and the camera:
 `status.state` is `connecting`, `online`, `error` or `disabled`. `message`
 explains an error, without the address, as viewers see it too.
 
-**Passwords are never returned.** They appear as `***`, and a URL with `***` as
-its password is refused. This also covers options in the path or query named
-`password`, `passwd`, `pass`, `pwd`, `pw` or `psw`. A camera that takes the
-password in another place shows it to administrators. Viewers get `null` instead of the URL. To keep the stored URL, leave `url` out of the `PATCH`.
+**Passwords are not returned.** They appear as `***`, and a URL with `***` as its
+password is refused. This also covers options in the path or query named
+`password`, `passwd`, `pass`, `pwd`, `pw` or `psw`. If a camera takes the password
+in another place, administrators can see it. Viewers get `null` instead of the
+URL. To keep the stored URL, leave `url` out of the `PATCH`.
 
 A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
 its live connections, and keeps its events.
