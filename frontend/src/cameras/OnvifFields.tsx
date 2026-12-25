@@ -17,6 +17,7 @@ import { addressInputProps, type AddressFieldProps } from './addressField';
 import {
   onvifAddressProblem,
   onvifUrl,
+  onvifUserProblem,
   shortAddress,
   type OnvifLogin,
 } from './cameraAddress';
@@ -30,9 +31,11 @@ export function OnvifFields({ onChange, error }: AddressFieldProps) {
   });
   const [profile, setProfile] = useState<string>();
   const streams = useRequest<{ url: string; device: OnvifDevice }>();
+  const [askedUrl, setAskedUrl] = useState<string>();
   const url = onvifUrl(login);
-  // Streams of a device that was typed over meanwhile do not count.
+  // The answer of a device that was typed over meanwhile does not count.
   const device = streams.data?.url === url ? streams.data.device : undefined;
+  const problem = askedUrl === url ? streams.error : null;
 
   const change = (changes: Partial<OnvifLogin>) => {
     const changed = { ...login, ...changes };
@@ -66,6 +69,7 @@ export function OnvifFields({ onChange, error }: AddressFieldProps) {
           onChange={(username) => {
             change({ username });
           }}
+          error={onvifUserProblem(login)}
           helperText="Often a separate ONVIF user."
           slotProps={{
             htmlInput: { ...addressInputProps, inputMode: 'text' },
@@ -87,17 +91,18 @@ export function OnvifFields({ onChange, error }: AddressFieldProps) {
         variant="outlined"
         disabled={!url}
         loading={streams.busy}
-        onClick={() =>
+        onClick={() => {
+          setAskedUrl(url);
           void streams.run(async () => ({
             url,
             device: await api.describeOnvifDevice(url),
-          }))
-        }
+          }));
+        }}
         sx={{ minHeight: TOUCH_TARGET, alignSelf: 'flex-start' }}
       >
         Connect and list streams
       </Button>
-      {streams.error && <Alert severity="error">{streams.error}</Alert>}
+      {problem && <Alert severity="error">{problem}</Alert>}
       {device && (
         <FormSelect
           label="Stream"

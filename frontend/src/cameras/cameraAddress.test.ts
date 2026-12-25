@@ -3,6 +3,7 @@ import {
   captureUrl,
   onvifAddressProblem,
   onvifUrl,
+  onvifUserProblem,
   shortAddress,
 } from './cameraAddress';
 
@@ -41,6 +42,13 @@ describe('onvifUrl', () => {
       expect(onvifAddressProblem(address)).toBeUndefined();
     },
   );
+
+  it('is empty while a password has no user name', () => {
+    const login = { address: 'cam', username: '', password: 'x' };
+    expect(onvifUrl(login)).toBe('');
+    expect(onvifUserProblem(login)).toMatch(/Enter the user name/);
+    expect(onvifUserProblem({ ...login, username: 'a' })).toBeUndefined();
+  });
 
   it('is empty without an address', () => {
     const login = { address: ' ', username: 'admin', password: 'x' };

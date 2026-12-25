@@ -215,6 +215,15 @@ describe('CameraFormDialog when adding', () => {
     expect(
       await screen.findByText('The device refused the password.'),
     ).toBeVisible();
+
+    await userEvent.type(screen.getByLabelText(/^Password/), 'secret');
+
+    expect(
+      screen.queryByText('The device refused the password.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^User name/)).toHaveAccessibleDescription(
+      'Enter the user name that belongs to the password.',
+    );
   });
 
   it('adds a capture card as an analogue picture', async () => {

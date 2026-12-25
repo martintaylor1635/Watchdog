@@ -40,9 +40,16 @@ export function onvifAddressProblem(address: string): string | undefined {
   );
 }
 
+/** What is wrong with the user name for an ONVIF device, if anything. */
+export function onvifUserProblem(login: OnvifLogin): string | undefined {
+  return login.password && !login.username
+    ? 'Enter the user name that belongs to the password.'
+    : undefined;
+}
+
 /** The address of an ONVIF device, or nothing until it can be used. */
 export function onvifUrl(login: OnvifLogin, profile?: string): string {
-  if (onvifAddressProblem(login.address)) return '';
+  if (onvifAddressProblem(login.address) || onvifUserProblem(login)) return '';
   // People may paste the address of the device's web page.
   const address = login.address
     .trim()
