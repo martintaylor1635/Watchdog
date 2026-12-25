@@ -29,7 +29,10 @@ export function CamerasPage() {
 
   const close = () => {
     setDialog(null);
-    if (searchParams.has(ADD_CAMERA_PARAM)) setSearchParams({});
+    if (searchParams.has(ADD_CAMERA_PARAM)) {
+      // Replaced, so that going back leaves the page instead of doing nothing.
+      setSearchParams({}, { replace: true });
+    }
   };
   const openNew = () => {
     setDialog({ kind: 'form' });
