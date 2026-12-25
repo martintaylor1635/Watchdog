@@ -81,8 +81,10 @@ export interface CameraStatus {
   message: string | null;
 }
 
-/** A camera as the API returns it: the URL password is replaced by `***`. */
-export interface CameraView extends Camera {
+/** A camera as the API returns it. */
+export interface CameraView extends Omit<Camera, 'url'> {
+  /** With `***` instead of the password; null for viewers. */
+  url: string | null;
   status: CameraStatus;
 }
 
@@ -134,9 +136,36 @@ export interface ModelInfo {
   builtin: boolean;
 }
 
+/** Viewers watch and look back; administrators do everything. */
+export type Role = 'viewer' | 'admin';
+
+/** Someone to give access, by exactly one of `email` and `user_id`. */
+export type UserInput = { role: Role } & (
+  { email: string } | { user_id: string }
+);
+
+/** Someone whom an administrator gave access. */
+export interface User {
+  id: string;
+  email: string | null;
+  /** The provider's ID; null until someone added by email signs in. */
+  user_id: string | null;
+  /** Null until the first login. */
+  name: string | null;
+  role: Role;
+}
+
+export interface UserList {
+  users: User[];
+  /** Emails and IDs from the server's settings, always administrators. */
+  configured_admins: string[];
+}
+
 /** Who is signed in, and where to sign in or out. */
 export interface Session {
   user: { id: string; name: string } | null;
+  /** Null when nobody is signed in, or somebody without access. */
+  role: Role | null;
   /** Null when Watchdog runs without a login. */
   login_url: string | null;
   logout_url: string | null;

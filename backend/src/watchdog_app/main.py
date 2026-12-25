@@ -33,11 +33,11 @@ def main() -> None:
 
 async def serve(settings: Settings) -> None:
     """Serve until SIGINT or SIGTERM, then shut everything down."""
-    authenticator = make_authenticator(settings)
     stopping = asyncio.Event()
     _stop_on_signals(stopping)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     storage = Storage(settings.data_dir)
+    authenticator = make_authenticator(settings, storage)
     models = ModelRegistry(settings)
     service = _make_service(settings, storage, models)
     purger = _start_purging(settings, storage)

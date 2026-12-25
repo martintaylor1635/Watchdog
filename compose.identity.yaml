@@ -9,6 +9,12 @@ services:
       WATCHDOG_OIDC_ISSUER: https://identity.localhost:9443/oauth2/token
       WATCHDOG_OIDC_CLIENT_ID: &client-id watchdog_local_client
       WATCHDOG_OIDC_CLIENT_SECRET: &client-secret watchdog_local_secret
+      WATCHDOG_OIDC_ADMIN_EMAILS: demo@example.com
+      # Only this server's administrator can set the addresses, and it does
+      # not say that they are verified.
+      WATCHDOG_OIDC_TRUST_EMAILS: "true"
+      # demo-setup adds cameras and rules as the client itself.
+      WATCHDOG_OIDC_ADMIN_IDS: *client-id
       # WSO2 issues access tokens for the client that asked for them.
       WATCHDOG_OIDC_API_AUDIENCE: *client-id
       SSL_CERT_FILE: &certificate /identity/identity.pem

@@ -168,6 +168,17 @@ This is intended. See
 If the provider itself shows an error about the redirect or callback URL,
 register `<WATCHDOG_PUBLIC_URL>/auth/callback` there exactly.
 
+### "You have no access yet"
+
+The login worked, but nobody gave this person access. An administrator adds them
+on the Users page. If they are listed there by email, or in
+`WATCHDOG_OIDC_ADMIN_EMAILS`, one of these is the reason:
+
+- The provider does not say that it verified the address. Use the user ID shown
+  on the page, or see [Email addresses](authentication.md#email-addresses).
+- The address was used before by another account, or the provider changed. Delete
+  the user and add them again.
+
 ### The page opens but shows "Offline" and no video
 
 The WebSockets fail. This usually happens behind a proxy that does not pass them

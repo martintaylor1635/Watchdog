@@ -18,6 +18,7 @@ import { PageHeader } from '../common/PageHeader';
 import { PictureButton } from '../common/PictureButton';
 import { useFullscreen } from '../common/useFullscreen';
 import { useResource } from '../common/useResource';
+import { useIsAdmin } from '../session/SessionProvider';
 import { theme } from '../theme';
 import { useUpdates } from '../updates/UpdatesProvider';
 import { CameraWall } from './CameraWall';
@@ -115,6 +116,16 @@ function OnlineSummary({ cameras }: { cameras: readonly CameraView[] }) {
 }
 
 function NoCameras() {
+  const isAdmin = useIsAdmin();
+  if (!isAdmin) {
+    return (
+      <EmptyState
+        icon={<VideocamOutlinedIcon />}
+        title="No cameras yet"
+        description="Cameras appear here once an administrator adds them."
+      />
+    );
+  }
   return (
     <EmptyState
       icon={<VideocamOutlinedIcon />}
@@ -135,15 +146,22 @@ function NoCameras() {
 }
 
 function AllCamerasDisabled() {
+  const isAdmin = useIsAdmin();
   return (
     <EmptyState
       icon={<VideocamOffOutlinedIcon />}
       title="All cameras are disabled"
-      description="Enable a camera to watch it here."
+      description={
+        isAdmin
+          ? 'Enable a camera to watch it here.'
+          : 'An administrator has switched them off.'
+      }
       action={
-        <Button component={RouterLink} to="/cameras" variant="contained">
-          Manage cameras
-        </Button>
+        isAdmin && (
+          <Button component={RouterLink} to="/cameras" variant="contained">
+            Manage cameras
+          </Button>
+        )
       }
     />
   );

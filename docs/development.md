@@ -77,6 +77,7 @@ gate camera is fine.
 | --- | --- |
 | `test_alerts.py` | A table of cases for when rules fire |
 | `test_auth.py` | Login, sign-out, forged tokens, what needs a session |
+| `test_access.py` | Roles, and giving and taking away access |
 | `test_api.py` | HTTP requests against a real server |
 | `test_sockets.py` | WebSockets, stale results, lost connections |
 | `test_addresses.py` | Which camera addresses are accepted |
@@ -115,8 +116,9 @@ mechanism yet; the place for it is the start of `Storage`.
 
 Put the logic in `service.py`, add a handler in `web/api.py`, and register it in
 `web/app.py`. Raise `NotFoundError` or `InvalidInputError` in the service; the
-handler base class turns them into responses. It also refuses requests without a
-session.
+handler base class turns them into responses. It also refuses requests of
+everyone but administrators; name the methods that viewers may use in
+`viewer_methods`.
 
 ### Add a way to sign in
 

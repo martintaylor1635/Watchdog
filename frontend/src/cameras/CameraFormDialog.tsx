@@ -30,7 +30,7 @@ const newCamera: CameraFormValues = {
 function valuesOf(camera: CameraView): CameraFormValues {
   return {
     name: camera.name,
-    url: camera.url,
+    url: camera.url ?? '',
     enabled: camera.enabled,
     models: camera.models,
     labels: camera.labels,

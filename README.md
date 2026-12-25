@@ -39,7 +39,8 @@ docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 
 **There is no login by default**, so the web app and the MQTT broker listen only
 on this machine. Watchdog can require one through any
-[OpenID Connect provider](docs/authentication.md). Read
+[OpenID Connect provider](docs/authentication.md), where administrators choose
+who may watch and who may change things. Read
 [Access from other devices](docs/deployment.md#access-from-other-devices) before
 you open it to others.
 

@@ -1,4 +1,4 @@
-"""SQLite storage for cameras, rules, events and event snapshots."""
+"""SQLite storage for cameras, rules, accounts, events and snapshots."""
 
 import logging
 import sqlite3
@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from watchdog_app.domain import AlertRule, Camera, Event
+from watchdog_app.domain import Account, AlertRule, Camera, Event
 
 log = logging.getLogger(__name__)
 
@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS cameras (
     body TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS rules (
+    id TEXT PRIMARY KEY,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY,
     body TEXT NOT NULL
 );
@@ -42,6 +46,10 @@ ON CONFLICT (id) DO UPDATE SET body = excluded.body
 """
 UPSERT_RULE = """
 INSERT INTO rules (id, body) VALUES (?, ?)
+ON CONFLICT (id) DO UPDATE SET body = excluded.body
+"""
+UPSERT_ACCOUNT = """
+INSERT INTO accounts (id, body) VALUES (?, ?)
 ON CONFLICT (id) DO UPDATE SET body = excluded.body
 """
 
@@ -119,6 +127,21 @@ class Storage:
     def delete_rule(self, rule_id: str) -> None:
         """Remove a rule; its events stay."""
         self._db.execute("DELETE FROM rules WHERE id = ?", (rule_id,))
+
+    def accounts(self) -> list[Account]:
+        """Return the accounts in the order they were added."""
+        rows = self._db.execute("SELECT body FROM accounts ORDER BY rowid")
+        return [Account.model_validate_json(body) for (body,) in rows]
+
+    def save_account(self, account: Account) -> None:
+        """Add or replace an account."""
+        self._db.execute(
+            UPSERT_ACCOUNT, (account.id, account.model_dump_json())
+        )
+
+    def delete_account(self, account_id: str) -> None:
+        """Remove an account."""
+        self._db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
 
     def add_event(self, event: Event, snapshot: bytes) -> None:
         """Store an event as not yet published, with its JPEG snapshot."""

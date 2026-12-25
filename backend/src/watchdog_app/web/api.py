@@ -1,6 +1,7 @@
 """JSON API handlers."""
 
 import json
+import logging
 from http import HTTPStatus
 from types import TracebackType
 from typing import Any
@@ -11,8 +12,9 @@ from tornado.ioloop import IOLoop
 from tornado.web import HTTPError, RequestHandler
 
 from watchdog_app.alerts import normalize_plate
-from watchdog_app.auth.authenticator import Authenticator
-from watchdog_app.domain import Camera, CameraStatus
+from watchdog_app.auth.accounts import Accounts
+from watchdog_app.auth.authenticator import Authenticator, Session
+from watchdog_app.domain import Camera, CameraStatus, Role
 from watchdog_app.inputs import (
     REDACTED,
     InvalidInputError,
@@ -22,6 +24,8 @@ from watchdog_app.onvif.soap import OnvifError
 from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import NotFoundError, WatchdogService
 from watchdog_app.storage import EventQuery
+
+log = logging.getLogger(__name__)
 
 MAX_EVENTS_PER_PAGE = 200
 DEFAULT_EVENTS_PER_PAGE = 50
@@ -80,6 +84,8 @@ class ApiHandler(RequestHandler):
 
     needs_session = True
     """Whether to refuse requests of people who have not signed in."""
+    viewer_methods: frozenset[str] = frozenset()
+    """Methods that viewers may use; all others are for administrators."""
 
     def initialize(
         self,
@@ -93,11 +99,26 @@ class ApiHandler(RequestHandler):
         self.authenticator = authenticator
 
     async def prepare(self) -> None:
-        """Refuse requests without a session."""
-        if self.needs_session and not await self.authenticator.session(
-            self.request
-        ):
+        """Refuse requests without a session or without the right role."""
+        self.session = await self.authenticator.session(self.request)
+        if self.needs_session:
+            self._require_role(self.session)
+
+    def _require_role(self, session: Session | None) -> None:
+        if session is None:
             raise RequestError(HTTPStatus.UNAUTHORIZED, "Sign in first.")
+        self.role = session.role
+        if self.role is None:
+            raise RequestError(
+                HTTPStatus.FORBIDDEN, "You have no access to Watchdog."
+            )
+        if (
+            self.role is not Role.ADMIN
+            and self.request.method not in self.viewer_methods
+        ):
+            raise RequestError(
+                HTTPStatus.FORBIDDEN, "Only administrators can do this."
+            )
 
     def send_json(self, data: object, status: int = HTTPStatus.OK) -> None:
         """Finish with a JSON body."""
@@ -172,12 +193,13 @@ class SessionHandler(ApiHandler):
 
     needs_session = False
 
-    async def get(self) -> None:
-        """Return the user, if any."""
-        session = await self.authenticator.session(self.request)
+    def get(self) -> None:
+        """Return the user, if any, and what they may do."""
+        user = self.session.user if self.session else None
         self.send_json(
             {
-                "user": session.user if session else None,
+                "user": {"id": user.id, "name": user.name} if user else None,
+                "role": self.session.role if self.session else None,
                 "login_url": self.authenticator.login_url,
                 "logout_url": self.authenticator.logout_url,
             }
@@ -187,9 +209,15 @@ class SessionHandler(ApiHandler):
 class CamerasHandler(ApiHandler):
     """Lists and adds cameras."""
 
+    viewer_methods = frozenset({"GET"})
+
     def get(self) -> None:
-        """Return every camera."""
-        self.send_json([camera_view(*pair) for pair in self.service.cameras()])
+        """Return every camera, to viewers without its address."""
+        views = [camera_view(*pair) for pair in self.service.cameras()]
+        if self.role is not Role.ADMIN:
+            # Addresses reveal the network and can contain credentials.
+            views = [{**view, "url": None} for view in views]
+        self.send_json(views)
 
     def post(self) -> None:
         """Add a camera."""
@@ -271,6 +299,8 @@ class CaptureDevicesHandler(FinderHandler):
 class ModelsHandler(ApiHandler):
     """Lists the detection models."""
 
+    viewer_methods = frozenset({"GET"})
+
     async def get(self) -> None:
         """Return every usable model."""
         # Describing loads the models, which takes a while the first time.
@@ -310,6 +340,8 @@ class RuleHandler(ApiHandler):
 class EventsHandler(ApiHandler):
     """Lists events, newest first."""
 
+    viewer_methods = frozenset({"GET"})
+
     def get(self) -> None:
         """Return one page of events."""
         plate = self._argument("plate")
@@ -347,6 +379,8 @@ class EventsHandler(ApiHandler):
 class SnapshotHandler(ApiHandler):
     """Serves the picture taken when an event occurred."""
 
+    viewer_methods = frozenset({"GET"})
+
     def get(self, event_id: str) -> None:
         """Return the JPEG."""
         path = self.service.snapshot_path(event_id)
@@ -355,3 +389,67 @@ class SnapshotHandler(ApiHandler):
         # ETag saves sending them again.
         self.set_header("Cache-Control", "private, no-cache")
         self.finish(path.read_bytes())
+
+
+class ManagingHandler(ApiHandler):
+    """Base for handlers with which administrators give others access."""
+
+    def initialize(  # type: ignore[override]
+        self,
+        service: WatchdogService,
+        catalog: ModelCatalog,
+        authenticator: Authenticator,
+        accounts: Accounts,
+    ) -> None:
+        """Receive the application's collaborators."""
+        super().initialize(service, catalog, authenticator)
+        self.accounts = accounts
+
+    def log_change(self, change: str, account_id: str) -> None:
+        """Note who changed whose access."""
+        user = self.session.user if self.session else None
+        log.info(
+            "User %r %s account %s",
+            user.id if user else "",
+            change,
+            account_id,
+        )
+
+
+class AccountsHandler(ManagingHandler):
+    """Lists and adds the people who have access."""
+
+    def get(self) -> None:
+        """Return the added accounts and the configured administrators."""
+        self.send_json(
+            {
+                "users": self.accounts.all(),
+                "configured_admins": [
+                    *sorted(self.accounts.admin_emails),
+                    *sorted(self.accounts.admin_ids),
+                ],
+            }
+        )
+
+    def post(self) -> None:
+        """Give someone access."""
+        account = self.accounts.create(self.json_body())
+        self.log_change(f"added {account.role}", account.id)
+        self.send_json(account, HTTPStatus.CREATED)
+
+
+class AccountHandler(ManagingHandler):
+    """Changes and takes away one person's access."""
+
+    def patch(self, account_id: str) -> None:
+        """Change the role."""
+        account = self.accounts.update(account_id, self.json_body())
+        self.log_change(f"gave role {account.role} to", account_id)
+        self.send_json(account)
+
+    def delete(self, account_id: str) -> None:
+        """Take the access away."""
+        self.accounts.delete(account_id)
+        self.log_change("removed", account_id)
+        self.set_status(HTTPStatus.NO_CONTENT)
+        self.finish()

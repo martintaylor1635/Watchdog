@@ -6,7 +6,12 @@ from urllib.parse import urlsplit
 from pydantic import BaseModel, ValidationError
 
 from watchdog_app.addresses import OnvifAddress
-from watchdog_app.domain import AlertRuleInput, CameraInput
+from watchdog_app.domain import (
+    AccountChanges,
+    AccountInput,
+    AlertRuleInput,
+    CameraInput,
+)
 from watchdog_app.ports import ModelCatalog
 
 REDACTED = "***"
@@ -52,6 +57,16 @@ def parse_onvif_address(data: object) -> OnvifAddress:
 def parse_rule(data: object) -> AlertRuleInput:
     """Return valid rule settings."""
     return _validated(AlertRuleInput, data)
+
+
+def parse_account(data: object) -> AccountInput:
+    """Return who to give access, and their role."""
+    return _validated(AccountInput, data)
+
+
+def parse_account_changes(data: object) -> AccountChanges:
+    """Return an account's new role."""
+    return _validated(AccountChanges, data)
 
 
 def with_changes(stored: BaseModel, patch: object) -> dict[str, Any]:

@@ -2,13 +2,15 @@
 
 from datetime import timedelta
 
+from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.authenticator import Authenticator, NoAuthentication
 from watchdog_app.auth.login import OidcAuthenticator
 from watchdog_app.auth.oidc import OidcProvider
 from watchdog_app.config import OidcSettings, Settings
+from watchdog_app.storage import Storage
 
 
-def make_authenticator(settings: Settings) -> Authenticator:
+def make_authenticator(settings: Settings, storage: Storage) -> Authenticator:
     """Return the configured mechanism."""
     match settings.auth:
         case "none":
@@ -20,9 +22,11 @@ def make_authenticator(settings: Settings) -> Authenticator:
                 oidc.client_id,
                 oidc.client_secret.get_secret_value(),
                 oidc.scopes,
+                trust_emails=oidc.trust_emails,
             )
             return OidcAuthenticator(
                 provider,
+                Accounts(storage, oidc.admin_emails, oidc.admin_ids),
                 settings.public_url,
                 timedelta(hours=settings.session_hours),
                 oidc.api_audience,

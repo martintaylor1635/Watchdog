@@ -1,0 +1,92 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import type { Role, User } from '../api/types';
+import { AppShell } from '../AppShell';
+import { AdminOnly } from '../session/AdminOnly';
+import { SessionProvider } from '../session/SessionProvider';
+import { FakeWebSocket } from '../test/FakeWebSocket';
+import { UpdatesProvider } from '../updates/UpdatesProvider';
+import { UsersPage } from './UsersPage';
+
+const invited: User = {
+  id: 'u1',
+  email: 'ada@example.com',
+  user_id: null,
+  name: null,
+  role: 'viewer',
+};
+
+function renderUsersPage(role: Role) {
+  const fetchMock = vi.fn<
+    (path: string, init?: RequestInit) => Promise<Response>
+  >((path) =>
+    Promise.resolve(
+      Response.json(
+        path === '/api/session'
+          ? {
+              user: { id: 'me', name: 'Me' },
+              role,
+              login_url: '/auth/login',
+              logout_url: '/auth/logout',
+            }
+          : { users: [invited], configured_admins: ['boss@example.com'] },
+      ),
+    ),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('WebSocket', FakeWebSocket);
+  render(
+    <SessionProvider>
+      <UpdatesProvider>
+        <MemoryRouter initialEntries={['/users']}>
+          <Routes>
+            <Route element={<AppShell />}>
+              <Route element={<AdminOnly />}>
+                <Route path="users" element={<UsersPage />} />
+              </Route>
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </UpdatesProvider>
+    </SessionProvider>,
+  );
+  return fetchMock;
+}
+
+function navigationLinks() {
+  return within(screen.getByRole('navigation', { name: 'Main' }))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
+}
+
+describe('UsersPage', () => {
+  it('lists users and lets administrators add one by ID', async () => {
+    const user = userEvent.setup();
+    const fetchMock = renderUsersPage('admin');
+    expect(await screen.findByText('ada@example.com')).toBeVisible();
+    expect(screen.getByText(/boss@example.com/)).toBeVisible();
+    expect(navigationLinks()).toContain('Users');
+
+    await user.click(screen.getByRole('button', { name: 'Add user' }));
+    await user.click(screen.getByRole('combobox', { name: 'Add by' }));
+    await user.click(screen.getByRole('option', { name: 'User ID' }));
+    await user.type(screen.getByRole('textbox', { name: /User ID/ }), 'bob');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    const added = fetchMock.mock.calls.find(
+      ([, init]) => init?.method === 'POST',
+    );
+    expect(added?.[0]).toBe('/api/users');
+    expect(added?.[1]?.body).toBe(
+      JSON.stringify({ user_id: 'bob', role: 'viewer' }),
+    );
+  });
+
+  it('shows viewers only what they can use', async () => {
+    const fetchMock = renderUsersPage('viewer');
+    expect(await screen.findByText('For administrators')).toBeVisible();
+    expect(navigationLinks()).toEqual(['Live', 'Events']);
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/users', expect.anything());
+  });
+});

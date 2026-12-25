@@ -48,7 +48,7 @@ All of these are in `backend/src/watchdog_app`.
 | `storage.py` | SQLite database and event pictures |
 | `mqtt.py` | Publishes events and resends unconfirmed ones |
 | `messages.py` | Encodes WebSocket messages |
-| `auth/` | Decides whose request it is; one class per mechanism |
+| `auth/` | Decides whose request it is, with one class per mechanism, and their role |
 | `web/` | HTTP handlers, WebSockets and the built front-end |
 | `onvif/` | ONVIF Profile S: search, login, streams |
 | `vision/sources.py` | Opens a camera by the kind of its address |
@@ -66,7 +66,7 @@ the interfaces in `ports.py`. The tests therefore run without PyTorch, a GPU or 
 camera.
 
 In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
-`cameras` are the pages, `session` is the login, `api` holds the types and
+`cameras` are the pages, `users` manages access, `session` is the login, `api` holds the types and
 requests, `updates` the shared connection to `/ws/updates`, and `common` what
 several pages use. `AppShell.tsx` is the navigation and `theme.ts` the look.
 
@@ -204,7 +204,12 @@ the reverse proxy.
 take effect at once, also for open WebSockets. The price is that a restart ends
 every session.
 
-**Sockets check the session before each message.** A session can end while a
-socket is open. The check is a comparison of times, so it costs nothing per
-frame. A socket without a session is accepted and then closed with code 4401,
+**The provider identifies people, Watchdog gives them a role.** Administrators add
+people in the app, which works the same with every provider and needs no groups
+or claims set up there. The first administrators come from the environment, so
+that a mistake in the app cannot lock everyone out.
+
+**Sockets check the session and the role before each message.** Either can end
+while a socket is open. The check compares times and searches a short list in
+memory, so it costs next to nothing per frame. A socket without a session is accepted and then closed with code 4401,
 because browsers do not tell a page why a handshake failed.

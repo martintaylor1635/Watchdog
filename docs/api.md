@@ -40,7 +40,8 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | --- | --- |
 | 400 | The body is not valid JSON |
 | 401 | Nobody is signed in, or the access token is not accepted |
-| 404 | Unknown path, camera, rule or event |
+| 403 | The user or program has no access, or only administrators can do this |
+| 404 | Unknown path, camera, rule, event or user |
 | 405 | The path does not support this method |
 | 415 | The `Content-Type` is not `application/json` |
 | 422 | A value is not valid; see `fields` |
@@ -50,7 +51,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | Method and path | Purpose |
 | --- | --- |
 | `GET /api/health` | Check that the server runs |
-| `GET /api/session` | See who is signed in |
+| `GET /api/session` | See who is signed in, and their role |
 | `GET /api/cameras` | List cameras |
 | `POST /api/cameras` | Add a camera |
 | `PATCH /api/cameras/{id}` | Change a camera |
@@ -63,12 +64,20 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | `POST /api/rules` | Add a rule |
 | `PATCH /api/rules/{id}` | Change a rule |
 | `DELETE /api/rules/{id}` | Delete a rule |
+| `GET /api/users` | List who has access |
+| `POST /api/users` | Give someone access |
+| `PATCH /api/users/{id}` | Change someone's role |
+| `DELETE /api/users/{id}` | Take someone's access away |
 | `GET /api/events` | List events |
 | `GET /api/events/{id}/snapshot` | Get an event's picture |
 | `/ws/cameras/{id}` | Live pictures and detections |
 | `/ws/updates` | Live events and states |
 
 There is no `GET` for a single camera, rule or event.
+
+With a login, viewers can use only the `GET` paths for the session, cameras,
+models, events and snapshots, and both WebSockets. Everything else is for
+administrators.
 
 ## Health
 
@@ -85,12 +94,14 @@ This path never needs a login.
 ```json
 {
   "user": { "id": "f33455f8-aee4-49bd-a8c4-413ad0cfc896", "name": "demo" },
+  "role": "admin",
   "login_url": "http://localhost:8080/auth/login",
   "logout_url": "/auth/logout"
 }
 ```
 
-`user` is `null` when nobody is signed in. `login_url` is `null` when Watchdog
+`user` is `null` when nobody is signed in. `role` is `viewer`, `admin`, or `null`
+for people without access; without a login it is always `admin`. `login_url` is `null` when Watchdog
 runs without a login. A browser opens `login_url`, with the path to return to in
 the parameter `next`, and signs out with a `POST` form to `logout_url`.
 
@@ -140,7 +151,7 @@ This returns 201 and the camera:
 explains an error.
 
 **Passwords are never returned.** They appear as `***`, and a URL with `***` as
-its password is refused. To keep the stored URL, leave `url` out of the `PATCH`.
+its password is refused. Viewers get `null` instead of the URL. To keep the stored URL, leave `url` out of the `PATCH`.
 
 A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
 its live connections, and keeps its events.
@@ -227,6 +238,30 @@ curl -X POST http://localhost:8080/api/rules \
 behaviour. Camera IDs and labels are not checked, so a typing error gives a rule
 that never fires.
 
+## Users
+
+These paths exist only with a login. See
+[Who has access](authentication.md#who-has-access).
+
+```json
+{
+  "users": [
+    {
+      "role": "viewer",
+      "id": "0c0e6a2f4d6b4b0f9d3f6a1c5f0e7b21",
+      "email": "ada@example.com",
+      "user_id": null,
+      "name": null
+    }
+  ],
+  "configured_admins": ["you@example.com"]
+}
+```
+
+`POST` takes `role`, which is `viewer` unless you say `admin`, and either `email`
+or `user_id`. It returns 201 and the user. `PATCH` changes only `role`. `user_id`
+and `name` are filled in when someone added by email first signs in.
+
 ## Events
 
 `GET /api/events` returns events in the [MQTT format](mqtt.md#event-format),
@@ -286,6 +321,8 @@ includes plate reading.
   open. Follow its state on `/ws/updates`.
 - Close code 4404 means that the camera does not exist or has been deleted. Do
   not reconnect.
+- Close code 4403 means that the user has no access, or no longer. Do not
+  reconnect.
 - Close code 4401 means that nobody is signed in, or that the session or access
   token has expired. Reconnect with a new token.
 

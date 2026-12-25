@@ -1,7 +1,9 @@
-import { reportSessionLost } from '../session/sessionLost';
+import { reportAccessRefused } from '../session/accessRefused';
 
 /** Close code the server uses for people who are not signed in. */
 const SIGN_IN_REQUIRED = 4401;
+/** Close code the server uses for people whom nobody gave access. */
+const NO_ACCESS = 4403;
 /** Close code the server uses when the camera does not exist (any more). */
 const CAMERA_GONE = 4404;
 
@@ -56,9 +58,9 @@ export function keepSocketOpen(options: SocketOptions): () => void {
       if (close.code === CAMERA_GONE) {
         stopped = true;
         options.onGone?.();
-      } else if (close.code === SIGN_IN_REQUIRED) {
+      } else if (close.code === SIGN_IN_REQUIRED || close.code === NO_ACCESS) {
         stopped = true;
-        reportSessionLost();
+        reportAccessRefused();
       } else if (!stopped) {
         retryTimer = window.setTimeout(connect, reconnectDelay(attempt++));
       }

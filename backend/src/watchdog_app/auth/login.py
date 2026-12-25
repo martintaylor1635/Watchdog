@@ -3,6 +3,7 @@
 import json
 import logging
 import secrets
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -11,8 +12,10 @@ from typing import Any, Self
 from tornado.httputil import HTTPServerRequest
 from tornado.web import RequestHandler
 
-from watchdog_app.auth.authenticator import Route, Session
+from watchdog_app.auth.accounts import Accounts
+from watchdog_app.auth.authenticator import Route, Session, User
 from watchdog_app.auth.oidc import Login, OidcError, OidcProvider
+from watchdog_app.domain import Role
 
 log = logging.getLogger(__name__)
 
@@ -68,11 +71,13 @@ class OidcAuthenticator:
     def __init__(
         self,
         provider: OidcProvider,
+        accounts: Accounts,
         public_url: str,
         session_lifetime: timedelta,
         api_audience: str | None,
     ) -> None:
         self.provider = provider
+        self.accounts = accounts
         self.public_url = public_url
         # Absolute, because the callback only sees the cookies of this host.
         self.login_url = public_url + LOGIN_PATH
@@ -108,9 +113,11 @@ class OidcAuthenticator:
             for key, session in self._sessions.items()
             if session.active
         }
+        self.accounts.record_login(login.user)
         key = secrets.token_urlsafe(32)
         self._sessions[key] = BrowserSession(
             user=login.user,
+            find_role=self._role_finder(login.user),
             expires_at=datetime.now(UTC) + self.session_lifetime,
             id_token=login.id_token,
         )
@@ -134,7 +141,10 @@ class OidcAuthenticator:
             # The error can quote the token, which anyone can send.
             log.warning("Refused an access token: %r", str(error))
             return None
-        return Session(user, expires_at)
+        return Session(user, self._role_finder(user), expires_at)
+
+    def _role_finder(self, user: User) -> Callable[[], Role | None]:
+        return lambda: self.accounts.role_of(user)
 
 
 class OidcHandler(RequestHandler):

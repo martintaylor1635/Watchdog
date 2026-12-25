@@ -16,6 +16,7 @@ import jwt
 from tornado.httpclient import AsyncHTTPClient, HTTPClientError
 
 from watchdog_app.auth.authenticator import User
+from watchdog_app.emails import normalize_email
 
 log = logging.getLogger(__name__)
 
@@ -56,12 +57,19 @@ class OidcProvider:
     """An OpenID Connect provider, as seen by one registered client."""
 
     def __init__(
-        self, issuer: str, client_id: str, client_secret: str, scopes: str
+        self,
+        issuer: str,
+        client_id: str,
+        client_secret: str,
+        scopes: str,
+        *,
+        trust_emails: bool = False,
     ) -> None:
         self._issuer = issuer
         self._client_id = client_id
         self._client_secret = client_secret
         self._scopes = scopes
+        self._trust_emails = trust_emails
         self._metadata: dict[str, Any] | None = None
         self._signing_keys = SigningKeys(self._download_keys)
 
@@ -105,7 +113,14 @@ class OidcProvider:
         profile = await self._profile(tokens.get("access_token"))
         if profile.get("sub", claims["sub"]) != claims["sub"]:
             raise OidcError("The profile belongs to another user.")
-        return Login(_user({**profile, **claims}), id_token)
+        # The address and its verification must come from the same answer.
+        email_source = claims if "email" in claims else profile
+        user = User(
+            id=claims["sub"],
+            name=_name({**profile, **claims}),
+            email=self._vouched_email(email_source),
+        )
+        return Login(user, id_token)
 
     async def access_token_user(
         self, token: str, audience: str
@@ -121,7 +136,12 @@ class OidcProvider:
             expires_at = datetime.fromtimestamp(float(claims["exp"]), UTC)
         except (OSError, OverflowError, ValueError) as error:
             raise OidcError(f"The expiry is not a date: {error}") from error
-        return _user(claims), expires_at
+        user = User(
+            id=claims["sub"],
+            name=_name(claims),
+            email=self._vouched_email(claims),
+        )
+        return user, expires_at
 
     async def logout_url(self, id_token: str, return_to: str) -> str | None:
         """Return where to end the provider's session, if it offers that."""
@@ -136,6 +156,17 @@ class OidcProvider:
                 "post_logout_redirect_uri": return_to,
             },
         )
+
+    def _vouched_email(self, claims: dict[str, Any]) -> str | None:
+        """Return the address if it is safe to give access by it."""
+        email = claims.get("email")
+        # Some providers send the flag as text.
+        verified = str(
+            claims.get("email_verified", self._trust_emails)
+        ).lower()
+        if not isinstance(email, str) or verified != "true":
+            return None
+        return normalize_email(email)
 
     async def _load_metadata(self) -> dict[str, Any]:
         # Loaded on first use, so Watchdog starts while the provider is down.
@@ -281,10 +312,9 @@ class SigningKeys:
         self._keys = await self._download()
 
 
-def _user(claims: dict[str, Any]) -> User:
+def _name(claims: dict[str, Any]) -> str:
     names = (claims.get(claim) for claim in NAME_CLAIMS)
-    name = next((name for name in names if name), claims["sub"])
-    return User(id=claims["sub"], name=str(name))
+    return str(next((name for name in names if name), claims["sub"]))
 
 
 def _with_query(url: str, query: dict[str, str]) -> str:

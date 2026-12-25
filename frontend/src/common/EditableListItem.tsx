@@ -21,8 +21,8 @@ interface ItemActionsProps {
 
 interface EditableListItemProps extends ItemActionsProps {
   heading: ReactNode;
-  /** The switch that turns the item on and off. */
-  enabledSwitch: ReactNode;
+  /** Turns the item on and off, if it can be. */
+  enabledSwitch?: ReactNode;
   children: ReactNode;
 }
 

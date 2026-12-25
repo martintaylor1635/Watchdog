@@ -1,4 +1,4 @@
-import { reportSessionLost } from '../session/sessionLost';
+import { reportAccessRefused } from '../session/accessRefused';
 import type {
   AlertRule,
   AlertRuleInput,
@@ -12,6 +12,10 @@ import type {
   ModelInfo,
   OnvifDevice,
   Session,
+  User,
+  UserInput,
+  UserList,
+  Role,
 } from './types';
 
 export class ApiError extends Error {
@@ -45,7 +49,9 @@ async function request<T>(
   } catch {
     throw new ApiError('Cannot reach the Watchdog server.', 0);
   }
-  if (response.status === 401) reportSessionLost();
+  if (response.status === 401 || response.status === 403) {
+    reportAccessRefused();
+  }
   if (!response.ok) throw await errorFrom(response);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -102,6 +108,12 @@ export const api = {
     ),
   deleteRule: (id: string) =>
     request<undefined>('DELETE', `/api/rules/${encodeURIComponent(id)}`),
+  listUsers: () => request<UserList>('GET', '/api/users'),
+  createUser: (input: UserInput) => request<User>('POST', '/api/users', input),
+  updateUser: (id: string, changes: { role: Role }) =>
+    request<User>('PATCH', `/api/users/${encodeURIComponent(id)}`, changes),
+  deleteUser: (id: string) =>
+    request<undefined>('DELETE', `/api/users/${encodeURIComponent(id)}`),
   listEvents: (query: EventQuery) =>
     request<EventPage>('GET', `/api/events${queryString(query)}`),
 };
