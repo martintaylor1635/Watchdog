@@ -22,7 +22,7 @@ from watchdog_app.vision.detector import (
 from watchdog_app.vision.plates import PlateEngine, PlateReader
 from watchdog_app.vision.sources import open_source
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 FRAME_WAIT_S = 0.5
 CLOSE_TIMEOUT_S = 5.0
@@ -184,7 +184,7 @@ class _CameraRun:
             try:
                 target()
             except Exception as error:
-                logger.exception("Camera %s failed", self.camera.id)
+                log.exception("Camera %s failed", self.camera.id)
                 self._report(
                     CameraState.ERROR,
                     f"Unexpected {type(error).__name__} while processing "
@@ -251,7 +251,7 @@ class _CameraRun:
         try:
             self._shared.plates.load()
         except Exception as error:
-            logger.exception("Cannot load the number plate reader")
+            log.exception("Cannot load the number plate reader")
             raise ModelError(
                 "The number plate reader cannot be loaded; turn off "
                 "ANPR or see the server log."

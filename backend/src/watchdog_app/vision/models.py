@@ -9,7 +9,7 @@ from watchdog_app.config import Settings
 from watchdog_app.domain import ModelInfo
 from watchdog_app.vision.detector import ModelError, Predictor, YoloModel
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 MODEL_SUFFIXES = frozenset({".pt", ".onnx"})
 
@@ -40,7 +40,7 @@ class ModelRegistry:
             try:
                 model = self.load(name)
             except ModelError as error:
-                logger.warning("Skipping model %s: %s", name, error)
+                log.warning("Skipping model %s: %s", name, error)
                 continue
             labels = tuple(model.labels[key] for key in sorted(model.labels))
             infos.append(ModelInfo(name=name, labels=labels, builtin=builtin))
@@ -66,7 +66,7 @@ class ModelRegistry:
         except ModelError:
             raise
         except Exception as error:
-            logger.exception("Cannot load model %s", path)
+            log.exception("Cannot load model %s", path)
             raise ModelError(
                 f"Model {path.name} cannot be loaded: {error}"
             ) from error
