@@ -99,6 +99,11 @@ CASES = {
         [(0, [detection()])],
         [0],
     ),
+    "a clock that goes backwards does not silence a rule": Case(
+        {"cooldown_seconds": 30},
+        [(100, [detection()]), (50, [detection()]), (60, [detection()])],
+        [1, 1, 0],
+    ),
     "a track that vanished long ago is forgotten": Case(
         {"cooldown_seconds": 1},
         [

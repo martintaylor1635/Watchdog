@@ -17,6 +17,7 @@ from app_harness import (
     settle,
 )
 from watchdog_app.domain import CameraState, CameraStatus
+from watchdog_app.web.sockets import MAX_UNSENT_UPDATES
 
 
 async def next_json(socket: WebSocketClientConnection) -> Any:
@@ -116,6 +117,23 @@ async def test_events_are_announced(tmp_path: Path) -> None:
     assert update["type"] == "event"
     assert update["event"]["camera_id"] == camera_id
     assert update["event"]["rule_name"] == "Any"
+
+
+@async_test
+async def test_a_client_that_falls_behind_is_disconnected(
+    tmp_path: Path,
+) -> None:
+    async with running_app(tmp_path) as app:
+        socket = await follow_updates(app)
+        # Without a pause, nothing is sent until all updates are waiting.
+        for number in range(MAX_UNSENT_UPDATES + 1):
+            app.publisher.on_change(number % 2 == 0)
+        received = 0
+        while await socket.read_message() is not None:
+            received += 1
+
+    assert received == MAX_UNSENT_UPDATES
+    assert socket.close_code == 1008
 
 
 @async_test

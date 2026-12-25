@@ -321,6 +321,31 @@ async def test_a_browser_only_finishes_the_login_it_started(
 
 
 @async_test
+async def test_a_login_refused_by_the_provider_fails(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        started = await visit(app, "/auth/login")
+        query = parse_qs(urlsplit(started.headers["Location"]).query)
+        answer = urlencode(
+            {"error": "access_denied", "state": query["state"][0]}
+        )
+        callback = f"/auth/callback?{answer}"
+        await assert_refused(
+            app, await visit(app, callback, cookies_of(started))
+        )
+
+
+@async_test
+async def test_signing_out_without_a_session_returns_home(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        left = await visit(app, "/auth/logout", method="POST")
+
+    assert left.code == 303
+    assert left.headers["Location"] == f"{PUBLIC_URL}/"
+
+
+@async_test
 async def test_a_missing_provider_does_not_break_the_app(
     tmp_path: Path,
 ) -> None:

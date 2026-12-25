@@ -145,6 +145,26 @@ async def test_camera_whose_model_vanished_still_starts(
 
 
 @async_test
+async def test_a_camera_that_cannot_start_shows_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with running_app(tmp_path) as app:
+
+        def fail(_camera: Camera) -> None:
+            raise RuntimeError
+
+        with monkeypatch.context() as broken:
+            broken.setattr(app.runner, "start", fail)
+            failed = await app.add_camera()
+        path = f"/api/cameras/{failed['id']}"
+        repaired = await app.fetch(path, "PATCH", {"anpr": True})
+
+    assert failed["status"]["state"] == "error"
+    assert failed["status"]["message"]
+    assert body(repaired)["status"]["state"] == "connecting"
+
+
+@async_test
 async def test_matching_frames_become_events(tmp_path: Path) -> None:
     async with running_app(tmp_path) as app:
         camera_id = (await app.add_camera())["id"]
@@ -183,13 +203,43 @@ async def test_matching_frames_become_events(tmp_path: Path) -> None:
 
 
 @async_test
-async def test_bad_event_queries_name_the_field(tmp_path: Path) -> None:
+async def test_rules_are_listed_changed_and_removed(tmp_path: Path) -> None:
     async with running_app(tmp_path) as app:
-        too_many = await app.fetch("/api/events?limit=201")
-        bad_cursor = await app.fetch("/api/events?cursor=x")
+        rule = body(await app.fetch("/api/rules", "POST", {"name": "Any"}))
+        path = f"/api/rules/{rule['id']}"
+        changed = body(await app.fetch(path, "PATCH", {"labels": ["car"]}))
+        invalid = await app.fetch(path, "PATCH", {"min_confidence": 2})
+        listed = body(await app.fetch("/api/rules"))
+        removed = await app.fetch(path, "DELETE")
+        listed_after = body(await app.fetch("/api/rules"))
+        missing = await app.fetch(path, "PATCH", {})
 
-    assert set(body(too_many)["error"]["fields"]) == {"limit"}
-    assert set(body(bad_cursor)["error"]["fields"]) == {"cursor"}
+    assert changed == {**rule, "labels": ["car"]}
+    assert set(body(invalid)["error"]["fields"]) == {"min_confidence"}
+    assert listed == [changed]
+    assert removed.code == 204
+    assert listed_after == []
+    assert missing.code == 404
+
+
+@pytest.mark.parametrize(
+    ("query", "field"),
+    [
+        ("limit=0", "limit"),
+        ("limit=201", "limit"),
+        ("limit=many", "limit"),
+        ("cursor=x", "cursor"),
+    ],
+)
+@async_test
+async def test_bad_event_queries_name_the_field(
+    tmp_path: Path, query: str, field: str
+) -> None:
+    async with running_app(tmp_path) as app:
+        response = await app.fetch(f"/api/events?{query}")
+
+    assert response.code == 422
+    assert set(body(response)["error"]["fields"]) == {field}
 
 
 @async_test
