@@ -63,13 +63,15 @@ Put these in `.env`, then run `docker compose up -d`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `WATCHDOG_BIND` | `127.0.0.1` | Address the app and the broker listen on |
+| `WATCHDOG_BIND` | `127.0.0.1` | Address the app listens on |
 | `WATCHDOG_HTTP_PORT` | `8080` | Port of the web app |
 | `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | [Where browsers open Watchdog](#access-from-other-devices); no path |
 | `WATCHDOG_MQTT_HOST` | `mqtt` | Broker to publish to |
 | `WATCHDOG_MQTT_PORT` | `1883` | Broker port |
 | `WATCHDOG_MQTT_USERNAME` | none | Broker user |
 | `WATCHDOG_MQTT_PASSWORD` | none | Broker password |
+| `WATCHDOG_MQTT_TLS` | `false` | `true` [encrypts](#use-your-own-broker) the connection to the broker |
+| `WATCHDOG_MQTT_BIND` | `127.0.0.1` | Address the [bundled broker](#open-the-bundled-broker) listens on |
 | `WATCHDOG_EVENT_RETENTION_DAYS` | `30` | Days to keep events and pictures |
 | `WATCHDOG_CAPTURE_DEVICE` | `/dev/video0` | [Capture card](cameras.md#capture-card), with its Compose file |
 | `WATCHDOG_VIDEO_GROUP` | `44` | Number of the group that may use the card |
@@ -110,6 +112,7 @@ Compose reads that file by itself only when you use neither `-f` nor
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
+| `WATCHDOG_MQTT_CA_FILE` | public authorities | File with the certificate that [your broker's](#use-your-own-broker) is signed with |
 | `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, as a JSON list |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
@@ -170,19 +173,39 @@ internet, limit the connections and requests of each address in the proxy.
 A VPN to the machine's network does not help by itself while Watchdog listens
 only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.
 
-`WATCHDOG_BIND` also applies to the bundled broker, which accepts anonymous
-connections. If you set it to `0.0.0.0`, everyone on the network can use both.
+`WATCHDOG_BIND` does not open the [bundled broker](#open-the-bundled-broker).
 
 ## Use your own broker
 
 Set `WATCHDOG_MQTT_HOST` and, if needed, the port, user name and password. The
-connection is not encrypted, so use a broker on a network you trust. The bundled
-broker keeps running but receives nothing.
+bundled broker keeps running but receives nothing.
+
+**Set `WATCHDOG_MQTT_TLS=true` unless you trust everyone on the way to the
+broker.** Otherwise the password and the events travel in clear text. Encrypted
+connections usually have a port of their own, `WATCHDOG_MQTT_PORT=8883`. Watchdog
+connects only if the broker's certificate is valid for `WATCHDOG_MQTT_HOST`. If
+you signed it yourself, give Watchdog your own authority's certificate in
+`compose.override.yaml`:
+
+```yaml
+services:
+  app:
+    environment:
+      WATCHDOG_MQTT_CA_FILE: /mqtt-ca.pem
+    volumes:
+      - ./mqtt-ca.pem:/mqtt-ca.pem:ro
+```
 
 If the broker runs on the Docker host itself, use `host.docker.internal` as its
 name. That works in Docker Desktop, but not in plain Docker on Linux.
 
-To protect the bundled broker instead, change
+## Open the bundled broker
+
+The bundled broker accepts everyone, so it listens only on this machine. If other
+devices need it, give it a password first, and then set `WATCHDOG_MQTT_BIND` to
+`0.0.0.0` or an address of this machine.
+
+For the password, change
 [`mosquitto.conf`](../deploy/mosquitto/mosquitto.conf) as described in
 [Mosquitto's documentation](https://mosquitto.org/documentation/authentication-methods/):
 set `allow_anonymous false`, add a `password_file`, and mount that file in
@@ -226,12 +249,14 @@ docker compose up --build -d
 Include the GPU file as usual. Data stays in the volumes. Make a backup first:
 there are no automatic database migrations or downgrades.
 
-Check two settings in `.env` before you update from a version without them:
+Check these settings in `.env` before you update from a version without them:
 
 - **`WATCHDOG_MAX_EVENTS_PER_DAY`**: the first start deletes the oldest events of
   a camera that has more than [this allows](#disk-space-for-events).
 - **`WATCHDOG_PUBLIC_URL`**: without a login of its own, Watchdog refuses requests
   for a [name that it does not know](#access-from-other-devices).
+- **`WATCHDOG_MQTT_BIND`**: `WATCHDOG_BIND` no longer opens the
+  [bundled broker](#open-the-bundled-broker) to other devices.
 
 `docker system prune --all` deletes the images of a stopped Watchdog, and the
 next start has to build them again. Without `--volumes` it keeps volumes.

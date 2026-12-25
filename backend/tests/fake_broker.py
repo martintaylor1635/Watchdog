@@ -1,6 +1,7 @@
 """An MQTT broker that can lose its client and withhold confirmations."""
 
 import socket
+import ssl
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -24,12 +25,21 @@ class Message:
 class FakeBroker(ThreadingTCPServer):
     """Keeps what its client publishes; tests decide what it confirms."""
 
-    def __init__(self) -> None:
+    def __init__(self, tls: ssl.SSLContext | None = None) -> None:
         super().__init__(("127.0.0.1", 0), ClientHandler)
+        self._tls = tls
         self.port: int = self.server_address[1]
         self.received: Queue[Message] = Queue()
         self.confirms_events = True
         self.client: socket.socket | None = None
+
+    def get_request(self) -> tuple[socket.socket, tuple[str, int]]:
+        """Accept a client; refuse one that does not encrypt or trust."""
+        connection, address = super().get_request()
+        if self._tls:
+            connection.settimeout(5)
+            connection = self._tls.wrap_socket(connection, server_side=True)
+        return connection, address
 
     def next_message(self) -> Message:
         """Wait for a message; call this off the event loop."""
@@ -80,9 +90,11 @@ class ClientHandler(StreamRequestHandler):
 
 
 @contextmanager
-def running_broker() -> Iterator[FakeBroker]:
+def running_broker(
+    tls: ssl.SSLContext | None = None,
+) -> Iterator[FakeBroker]:
     """Serve a broker on a free port until the block ends."""
-    with FakeBroker() as broker:
+    with FakeBroker(tls) as broker:
         thread = threading.Thread(target=broker.serve_forever, args=(0.01,))
         thread.start()
         try:

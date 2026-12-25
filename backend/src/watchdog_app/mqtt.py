@@ -2,6 +2,8 @@
 
 import logging
 import re
+import ssl
+import sys
 from collections.abc import Callable
 from typing import Protocol
 
@@ -108,6 +110,9 @@ class MqttPublisher:
                 self._settings.mqtt_username,
                 password.get_secret_value() if password else None,
             )
+        if self._settings.mqtt_tls:
+            ca_file = self._settings.mqtt_ca_file
+            client.tls_set(str(ca_file) if ca_file else None)
         client.will_set(self._status_topic, "offline", qos=1, retain=True)
         client.reconnect_delay_set(min_delay=1, max_delay=30)
         client.on_connect = self._on_connect
@@ -146,7 +151,15 @@ class MqttPublisher:
         _client: Client,
         _userdata: object,
     ) -> None:
-        self._loop.add_callback(self._report_problem, "broker unreachable")
+        # Paho calls this while it handles the error, but does not pass it on.
+        match sys.exception():
+            case ssl.SSLCertVerificationError() as error:
+                problem = f"certificate not accepted: {error.verify_message}"
+            case ssl.SSLError() as error:
+                problem = f"no encrypted connection: {error.reason}"
+            case _:
+                problem = "broker unreachable"
+        self._loop.add_callback(self._report_problem, problem)
 
     def _on_disconnect(
         self,

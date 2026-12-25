@@ -8,6 +8,7 @@ from pydantic import (
     AfterValidator,
     BeforeValidator,
     Field,
+    FilePath,
     SecretStr,
     model_validator,
 )
@@ -87,6 +88,10 @@ class Settings(BaseSettings):
     mqtt_port: int = 1883
     mqtt_username: str | None = None
     mqtt_password: SecretStr | None = None
+    mqtt_tls: bool = False
+    """Whether to encrypt the connection and check the broker's certificate."""
+    mqtt_ca_file: FilePath | None = None
+    """Certificates to trust instead of those of public authorities."""
     mqtt_topic_prefix: str = "watchdog"
 
 

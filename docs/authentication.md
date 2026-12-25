@@ -134,7 +134,7 @@ Everything except these:
 | The web app's own files | They contain no data |
 
 The MQTT broker has its own access control; see
-[Use your own broker](deployment.md#use-your-own-broker).
+[Open the bundled broker](deployment.md#open-the-bundled-broker).
 
 ## Programs that use the API
 

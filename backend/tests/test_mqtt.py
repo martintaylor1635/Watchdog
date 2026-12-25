@@ -1,7 +1,19 @@
 import asyncio
+import ssl
 import threading
+from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
+from pathlib import Path
 
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import (
+    Encoding,
+    NoEncryption,
+    PrivateFormat,
+)
 from tornado.ioloop import IOLoop
 
 from app_harness import async_test, event
@@ -138,3 +150,74 @@ async def test_closing_survives_a_connection_lost_moments_ago(
         publisher.close()
 
     assert not publisher.connected
+
+
+def self_signed(path: Path, address: str) -> ssl.SSLContext:
+    """Write a certificate for an address; return what a server needs."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, "broker")])
+    now = datetime.now(UTC)
+    names = x509.SubjectAlternativeName([x509.IPAddress(ip_address(address))])
+    certificate = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(names, critical=False)
+        .sign(key, hashes.SHA256())
+    )
+    path.write_bytes(certificate.public_bytes(Encoding.PEM))
+    key_path = path.with_suffix(".key")
+    key_path.write_bytes(
+        key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption())
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(path, key_path)
+    return context
+
+
+@pytest.mark.parametrize(
+    ("address", "trusted", "problem"),
+    [
+        ("127.0.0.1", True, None),
+        ("127.0.0.1", False, "certificate not accepted: self-signed"),
+        ("127.0.0.2", True, "certificate not accepted: IP address mismatch"),
+    ],
+    ids=["good", "unknown authority", "other name"],
+)
+# Paho leaves a socket whose certificate it refused to the garbage collector.
+@pytest.mark.filterwarnings(
+    "ignore:Exception ignored in. <ssl.SSLSocket"
+    ":pytest.PytestUnraisableExceptionWarning"
+)
+@async_test
+async def test_encrypted_connection_needs_a_valid_certificate(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    address: str,
+    trusted: bool,
+    problem: str | None,
+) -> None:
+    certificate = tmp_path / "broker.pem"
+    changes: asyncio.Queue[bool] = asyncio.Queue()
+    with running_broker(self_signed(certificate, address)) as broker:
+        settings = Settings(
+            mqtt_host="127.0.0.1",
+            mqtt_port=broker.port,
+            mqtt_tls=True,
+            mqtt_ca_file=certificate if trusted else None,
+        )
+        publisher = MqttPublisher(settings, FakeOutbox(), changes.put_nowait)
+        publisher.start()
+        async with asyncio.timeout(5):
+            while not publisher.connected and "retrying" not in caplog.text:
+                await asyncio.sleep(0.01)
+        connected = publisher.connected
+        publisher.close()
+
+    assert connected == (problem is None)
+    assert (problem or "") in caplog.text
+    assert broker.received.empty() == (problem is not None)

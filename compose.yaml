@@ -12,6 +12,7 @@ services:
       WATCHDOG_MQTT_PORT: ${WATCHDOG_MQTT_PORT:-1883}
       WATCHDOG_MQTT_USERNAME: ${WATCHDOG_MQTT_USERNAME:-}
       WATCHDOG_MQTT_PASSWORD: ${WATCHDOG_MQTT_PASSWORD:-}
+      WATCHDOG_MQTT_TLS: ${WATCHDOG_MQTT_TLS:-false}
       WATCHDOG_EVENT_RETENTION_DAYS: ${WATCHDOG_EVENT_RETENTION_DAYS:-30}
       WATCHDOG_MAX_EVENTS_PER_DAY: ${WATCHDOG_MAX_EVENTS_PER_DAY:-5000}
       WATCHDOG_AUTH: ${WATCHDOG_AUTH:-none}
@@ -37,8 +38,9 @@ services:
 
   mqtt:
     image: eclipse-mosquitto:2
+    # It accepts everyone, so WATCHDOG_BIND does not open it as well.
     ports:
-      - "${WATCHDOG_BIND:-127.0.0.1}:1883:1883"
+      - "${WATCHDOG_MQTT_BIND:-127.0.0.1}:1883:1883"
     volumes:
       - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mqtt-data:/mosquitto/data
