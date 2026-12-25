@@ -98,6 +98,7 @@ while it is stopped, skips duplicates, and downloads the picture of each event.
 
 ```python
 import json
+import re
 from urllib.request import urlretrieve
 
 from paho.mqtt.client import Client
@@ -113,7 +114,8 @@ def on_connect(client, userdata, flags, reason, properties):
 
 def on_message(client, userdata, message):
     event = json.loads(message.payload)
-    if event["id"] in seen:
+    # The ID becomes a file name, and others may publish on the broker too.
+    if event["id"] in seen or not re.fullmatch("[0-9a-f]{32}", event["id"]):
         return
     seen.add(event["id"])
     detection = event["detection"]
@@ -129,6 +131,6 @@ client = Client(
 )
 client.on_connect = on_connect
 client.on_message = on_message
-client.connect("localhost", 1883)
+client.connect("localhost", 1883)  # Encrypted: call tls_set() before.
 client.loop_forever()
 ```

@@ -43,7 +43,7 @@ All of these are in `backend/src/watchdog_app`.
 | `service.py` | Cameras, rules and events, and who hears about them |
 | `addresses.py` | The forms of camera addresses, and what they contain |
 | `finder.py` | Finds cameras to add: ONVIF devices and capture cards |
-| `inputs.py` | Checks the camera and rule settings that clients send |
+| `inputs.py` | Checks the settings of cameras, rules and users that clients send |
 | `alerts.py` | Decides which detections become events; does no input or output |
 | `storage.py` | SQLite database and event pictures |
 | `mqtt.py` | Publishes events and resends unconfirmed ones |

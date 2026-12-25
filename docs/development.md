@@ -27,10 +27,13 @@ cd backend
 uv sync --extra cpu
 mkdir builtin-models
 curl -L -o builtin-models/yolo26n.pt https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt
+echo "9b09cc8bf347f0fc8a5f7657480587f25db09b34bf33b0652110fb03a8ad4fef  builtin-models/yolo26n.pt" | sha256sum --check
 uv run --extra cpu watchdog-app
 ```
 
-In Windows PowerShell 5, write `curl.exe` instead of `curl`.
+The check matters because loading a model can run code hidden in it. In Windows
+PowerShell, compare the output of `Get-FileHash builtin-models/yolo26n.pt`
+instead, and in version 5 write `curl.exe` instead of `curl`.
 
 The app listens on `127.0.0.1` at port 8080, stores its data in
 `backend/data`, reads your own models from `backend/models`, and looks for a

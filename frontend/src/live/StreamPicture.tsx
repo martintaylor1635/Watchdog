@@ -36,7 +36,7 @@ function noticeFor(status: CameraStatus, view: StreamView): Notice | null {
       return {
         icon: offIcon,
         text: 'Camera disabled',
-        detail: 'Enable it on the Cameras page to watch it.',
+        detail: 'An administrator can enable it on the Cameras page.',
         keepPicture: false,
       };
     case 'error':
