@@ -71,10 +71,10 @@ held sideways, on a tablet and on a computer.
 ### Pictures in the documentation
 
 `docs/images` has a picture of every page, named after what it shows. Those taken
-on a phone end in `-phone`. **Retake the ones that a change affects.** Use a browser
-window of 1440 × 900 or a phone of 390 × 844 at twice the pixel density, and save
-them as WebP. Show no people, real addresses or real plates of others; the demo
-gate camera is fine.
+on a phone end in `-phone`. **Retake the ones that a change affects.** Use a
+browser window of 1440 × 900 or a phone of 390 × 844 at twice the pixel density,
+and save them as WebP. Show no people, real addresses or real plates of others;
+the demo gate camera is fine.
 
 ## Tests
 

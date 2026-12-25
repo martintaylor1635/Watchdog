@@ -17,8 +17,8 @@ alerts. To install Watchdog, see [Deployment](deployment.md).
 
 ## Find your way around
 
-The app has up to five pages. On a phone or an upright tablet you switch between them
-at the bottom of the screen, elsewhere on the left.
+The app has up to five pages. On a phone or an upright tablet you switch between
+them at the bottom of the screen, elsewhere on the left.
 
 | Page | What you do there |
 | --- | --- |
@@ -41,9 +41,10 @@ whatever your device is set to.
 
 ![The sign-in page](images/sign-in.webp)
 
-Choose **Sign in** and use the account of your organisation. You then return to the page you wanted. The **Sign out** button is
-at the bottom left, or at the top right on a phone. When your session ends, video
-stops and the login appears again.
+Choose **Sign in** and use the account of your organisation. You then return to
+the page you wanted. The **Sign out** button is at the bottom left, or at the top
+right on a phone. When your session ends, video stops and the login appears
+again.
 
 If the app says that you have no access yet, send the user ID it shows to an
 administrator. Choose **Check again** once they have added you.
@@ -58,7 +59,8 @@ administrator. Choose **Check again** once they have added you.
    streams**. [Connect cameras](cameras.md) explains this and the other ways,
    also for analogue cameras.
 3. Save. The camera shows **Connecting**, then **Online**.
-4. Open **Rules**, choose **New rule** (**New** on a phone after the first one), name it, and add the label `person`.
+4. Open **Rules**, choose **New rule** (**New** on a phone after the first one),
+   name it, and add the label `person`.
 
 Walk in front of the camera. The event appears under **Events** and is sent to
 the MQTT broker.
@@ -120,10 +122,9 @@ A camera that somebody else adds appears after you reload the page.
 
 ![A camera with a number plate and its recent events](images/camera.webp)
 
-The strip of names switches to another camera; a coloured dot marks one that is
-not online. So do the arrow keys and, on a
-touch screen, a swipe across the picture. On a phone the picture stays in view
-while you scroll.
+The strip of names switches to another camera, and so do the arrow keys and, on a
+touch screen, a swipe across the picture. A coloured dot marks a camera that is
+not online. On a phone the picture stays in view while you scroll.
 
 | Picture and details | Zoomed in | Something is wrong |
 | --- | --- | --- |
@@ -137,7 +138,8 @@ details.
 ### Zoom
 
 To look closer, pinch or double-tap the picture, or hold Ctrl and turn the mouse
-wheel. In full screen the wheel is enough. Drag to move around; the button that shows the magnification resets it.
+wheel. In full screen the wheel is enough. Drag to move around; the button that
+shows the magnification resets it.
 
 ### Full screen
 
@@ -279,8 +281,8 @@ Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 ![The users who have access](images/users.webp)
 
-Only administrators see this page. Choose **Add user**, enter the email address of the
-person's account at your login provider, and choose a role:
+Only administrators see this page. Choose **Add user**, enter the email address
+of the person's account at your login provider, and choose a role:
 
 | Role | What they can do |
 | --- | --- |

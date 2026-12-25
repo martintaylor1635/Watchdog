@@ -67,9 +67,10 @@ the interfaces in `ports.py`. The tests therefore run without PyTorch, a GPU or 
 camera.
 
 In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
-`cameras` are the pages, `users` manages access, `session` is the login, `api` holds the types and
-requests, `updates` the shared connection to `/ws/updates`, and `common` what
-several pages use. `AppShell.tsx` is the navigation and `theme.ts` the look.
+`cameras` are the pages, `users` manages access, `session` is the login, `api`
+holds the types and requests, `updates` the shared connection to `/ws/updates`,
+and `common` what several pages use. `AppShell.tsx` is the navigation and
+`theme.ts` the look.
 
 ### Live pictures in the browser
 
@@ -148,8 +149,9 @@ outlive them. They carry the names from the time of the event.
 The picture is written before the row. A crash in between leaves a picture
 without an event, which is deleted at the next start. Expired events are removed
 at start and then every hour. So are the oldest events of a camera that has more
-than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. The limit is per camera, so that
-one that raises events without end cannot push out those of the others.
+than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. The
+limit is per camera, so that one that raises events without end cannot push out
+those of the others.
 
 ## MQTT delivery
 
@@ -218,5 +220,6 @@ that a mistake in the app cannot lock everyone out.
 
 **Sockets check the session and the role before each message.** Either can end
 while a socket is open. The check compares times and searches a short list in
-memory, so it costs next to nothing per frame. A socket without a session is accepted and then closed with code 4401,
-because browsers do not tell a page why a handshake failed.
+memory, so it costs next to nothing per frame. A socket without a session is
+accepted and then closed with code 4401, because browsers do not tell a page why
+a handshake failed.

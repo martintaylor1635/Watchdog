@@ -185,8 +185,8 @@ The administration console is at <https://identity.localhost:9443/console>, with
 user `admin` and password `admin`. Users you add there are gone after
 `docker compose down`.
 
-**Use this only for development.** Its administrator password and Watchdog's client
-secret are in this repository, so it listens only on your machine.
+**Use this only for development.** Its administrator password and Watchdog's
+client secret are in this repository, so it listens only on your machine.
 
 The name `identity.localhost` makes this work without changes to your system.
 Chrome, Edge and Firefox send every `*.localhost` name to your own machine, and

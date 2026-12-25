@@ -118,8 +118,8 @@ also runs on the CPU.
 Check in this order:
 
 1. Does the live view show a box around the object? If there are no boxes at all,
-   switch on **Detection boxes** at the top. If only this one is missing, look at the camera's
-   labels and minimum confidence.
+   switch on **Detection boxes** at the top. If only this one is missing, look at
+   the camera's labels and minimum confidence.
 2. Is the rule enabled, and does it include this camera and exactly this label?
 3. Is the confidence above the rule's minimum? Open the camera and look under
    **In view now**; small tiles leave it out.

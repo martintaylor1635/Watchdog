@@ -76,9 +76,8 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 
 There is no `GET` for a single camera, rule or event.
 
-Viewers can use only the `GET` paths for the session, cameras,
-models, events and snapshots, and both WebSockets. Everything else is for
-administrators.
+Viewers can use only the `GET` paths for the session, cameras, models, events and
+snapshots, and both WebSockets. Everything else is for administrators.
 
 ## Health
 
