@@ -19,9 +19,13 @@ from urllib.request import (
 from xml.etree.ElementTree import Element
 from xml.sax.saxutils import escape
 
+from watchdog_app.onvif.deadline import DeadlineHandler, TimedRequest
 from watchdog_app.onvif.xml import InvalidXmlError, parse_xml
 
 TIMEOUT_S = 5.0
+"""Longest wait for a sign of life."""
+ANSWER_LIMIT_S = 15.0
+"""Longest time for a whole answer, further login attempts included."""
 MAX_ANSWER_BYTES = 4 * 1024 * 1024
 WSS = "http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss"
 
@@ -72,6 +76,7 @@ class SoapClient:
         # a redirect could lead the request away from the device.
         self._opener = build_opener(
             ProxyHandler({}),
+            DeadlineHandler(),
             _NoRedirects(),
             HTTPDigestAuthHandler(passwords),
         )
@@ -81,8 +86,9 @@ class SoapClient:
     ) -> Element:
         """Return the device's answer to a request, or raise `OnvifError`."""
         header = self._security() if signed and self._username else ""
-        request = Request(  # noqa: S310 - callers build only http addresses
+        request = TimedRequest(
             service_url,
+            limit_s=ANSWER_LIMIT_S,
             data=ENVELOPE.format(header=header, body=body).encode(),
             headers={
                 "Content-Type": (

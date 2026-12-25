@@ -1,12 +1,15 @@
 import socket
 import threading
+import time
 from collections.abc import Iterator
+from contextlib import suppress
 from datetime import timedelta
 
 import pytest
 
 from fake_onvif import LOGIN, FakeOnvifDevice, onvif_device
 from watchdog_app.addresses import OnvifAddress
+from watchdog_app.onvif import soap
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
@@ -137,6 +140,40 @@ def test_entities_are_refused_in_every_encoding(encoding: str) -> None:
 
     with pytest.raises(InvalidXmlError, match="not allowed"):
         parse_xml(text.encode(encoding))
+
+
+@pytest.mark.parametrize(
+    "start",
+    [b"HTTP/1.1 200 OK\r\nX: ", b"HTTP/1.1 200 OK\r\n\r\n"],
+    ids=["headers", "body"],
+)
+def test_device_that_answers_drop_by_drop_is_given_up(
+    monkeypatch: pytest.MonkeyPatch, start: bytes
+) -> None:
+    monkeypatch.setattr(soap, "ANSWER_LIMIT_S", 0.3)
+    given_up = threading.Event()
+
+    def drip(server: socket.socket) -> None:
+        connection, _ = server.accept()
+        with connection, suppress(OSError):
+            connection.sendall(start)
+            for _ in range(60):
+                if given_up.wait(0.05):
+                    return
+                connection.sendall(b"x")
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        thread = threading.Thread(target=drip, args=(server,))
+        thread.start()
+        port = server.getsockname()[1]
+        started = time.monotonic()
+        with pytest.raises(OnvifError, match="Cannot connect"):
+            describe_device(OnvifAddress.parse(f"onvif://127.0.0.1:{port}"))
+        elapsed = time.monotonic() - started
+        given_up.set()
+        thread.join()
+
+    assert elapsed < 1.5
 
 
 def test_unreachable_device_is_an_onvif_error() -> None:

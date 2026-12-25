@@ -34,7 +34,8 @@ Most cameras offer a large and a small stream. Take the large one for number
 plates and distant objects, and the small one if the processor is busy.
 
 Watchdog asks the device for the stream's address at every connection, so
-changes in the device do not break the camera.
+changes in the device do not break the camera. A device that takes longer than
+15 seconds for one answer counts as unreachable.
 
 ### What is supported
 
