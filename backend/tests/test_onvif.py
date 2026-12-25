@@ -5,13 +5,11 @@ from datetime import timedelta
 
 import pytest
 
-from fake_onvif import FakeOnvifDevice, onvif_device
+from fake_onvif import LOGIN, FakeOnvifDevice, onvif_device
 from watchdog_app.addresses import OnvifAddress
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
-
-LOGIN = "viewer:p%40ss%2F%3C%26%3Eword"
 
 
 @pytest.fixture

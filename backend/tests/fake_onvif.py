@@ -12,6 +12,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 USER = "viewer"
 PASSWORD = "p@ss/<&>word"
+LOGIN = "viewer:p%40ss%2F%3C%26%3Eword"
+"""The user name and password as addresses write them."""
 INNER_ADDRESS = "10.99.0.7"
 """What the device calls itself, unreachable from outside."""
 
@@ -68,7 +70,7 @@ PROFILES = "".join(
 
 @dataclass
 class FakeOnvifDevice:
-    """Settings of a running device, and what it was asked."""
+    """Settings of a running device, and the nonces it has seen."""
 
     port: int = 0
     http_digest: bool = False
@@ -78,13 +80,11 @@ class FakeOnvifDevice:
     media_url: str = f"http://{INNER_ADDRESS}/onvif/media"
     answer: bytes | None = None
     """Sent for everything when set."""
-    requests: list[str] = field(default_factory=list)
-    answers: list[str] = field(default_factory=list)
     nonces: set[str] = field(default_factory=set)
 
     @property
     def url(self) -> str:
-        return f"onvif://viewer:p%40ss%2F%3C%26%3Eword@127.0.0.1:{self.port}"
+        return f"onvif://{LOGIN}@127.0.0.1:{self.port}"
 
     def respond(self, path: str, request: str) -> str | None:
         """Return the answer to a request; None if it is not authorized."""
@@ -178,7 +178,6 @@ def onvif_device() -> Iterator[FakeOnvifDevice]:
         def do_POST(self) -> None:
             length = int(self.headers["Content-Length"])
             request = self.rfile.read(length).decode()
-            device.requests.append(request)
             if device.answer is not None:
                 self._send(200, device.answer)
                 return
@@ -192,7 +191,6 @@ def onvif_device() -> Iterator[FakeOnvifDevice]:
                 return
             answer = device.respond(self.path, request)
             text = ENVELOPE.format(answer or NOT_AUTHORIZED)
-            device.answers.append(text)
             self._send(200 if answer else 400, text.encode())
 
         def _send(
