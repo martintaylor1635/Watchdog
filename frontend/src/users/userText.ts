@@ -10,9 +10,12 @@ export function userName({ name, email, user_id }: User): string {
   return name ?? email ?? user_id ?? '';
 }
 
-/** Says who has the access, as an address can pass to somebody else. */
-export function tiedTo(userId: string): string {
-  return `Tied to user ID ${userId}`;
+/**
+ * Says who has the access of an address, as it can pass to somebody else. Null
+ * for people added by ID, and until someone signs in with the address.
+ */
+export function tiedTo({ email, user_id }: User): string | null {
+  return email && user_id ? `Tied to user ID ${user_id}` : null;
 }
 
 /** What the login provider vouches for, unlike the name. */

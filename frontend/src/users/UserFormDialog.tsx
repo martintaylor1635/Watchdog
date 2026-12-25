@@ -57,6 +57,7 @@ export function UserFormDialog({
     onSaved,
     onClose,
   });
+  const tie = user && tiedTo(user);
 
   return (
     <FormDialog
@@ -101,14 +102,14 @@ export function UserFormDialog({
           options={roleOptions}
           helperText="Viewers watch cameras and look back at events. Administrators also change cameras, rules and users."
         />
-        {user?.email && user.user_id && (
+        {tie && (
           <Typography
             variant="body2"
             color="textSecondary"
             sx={{ overflowWrap: 'anywhere' }}
           >
-            {tiedTo(user.user_id)}. If the address now belongs to somebody else,
-            delete this user and add them again.
+            {tie}. If the address now belongs to somebody else, delete this user
+            and add them again.
           </Typography>
         )}
       </FormSection>

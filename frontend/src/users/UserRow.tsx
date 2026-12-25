@@ -18,6 +18,7 @@ interface UserRowProps {
 export function UserRow({ user, onEdit, onDelete }: UserRowProps) {
   const name = userName(user);
   const address = userAddress(user);
+  const tie = tiedTo(user);
   return (
     <EditableListItem
       name={userIdentity(user)}
@@ -39,13 +40,13 @@ export function UserRow({ user, onEdit, onDelete }: UserRowProps) {
           {address}
         </Typography>
       )}
-      {user.email && user.user_id && (
+      {tie && (
         <Typography
           variant="body2"
           color="textSecondary"
           sx={{ overflowWrap: 'anywhere' }}
         >
-          {tiedTo(user.user_id)}
+          {tie}
         </Typography>
       )}
       {user.name === null && (
