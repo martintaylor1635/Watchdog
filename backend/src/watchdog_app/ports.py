@@ -49,9 +49,12 @@ class ModelCatalog(Protocol):
 
 
 class CameraFinder(Protocol):
-    """Finds cameras to add. Every method may take seconds."""
+    """Finds cameras to add. Every method may take seconds.
 
-    def network_devices(self) -> list[FoundDevice]:
+    Call those that are not coroutines off the event loop.
+    """
+
+    async def network_devices(self) -> list[FoundDevice]:
         """Return the ONVIF devices on the local network."""
 
     def describe(self, address: OnvifAddress) -> OnvifDevice:

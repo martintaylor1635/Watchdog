@@ -180,7 +180,7 @@ class FakeFinder:
 
     describe = staticmethod(describe_device)
 
-    def network_devices(self) -> list[FoundDevice]:
+    async def network_devices(self) -> list[FoundDevice]:
         return [FoundDevice(name="Gate", url="onvif://10.0.0.5")]
 
     def capture_devices(self) -> list[CaptureDevice]:

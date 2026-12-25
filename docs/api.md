@@ -171,7 +171,8 @@ form. An ONVIF address may have a path if the device service is not at
 ### Find cameras
 
 `GET /api/onvif/devices` takes three seconds and returns what answered, at most
-256 devices. The list is usually empty [in Docker](cameras.md#search-from-docker).
+256 devices. Requests during a search share its result. The list is usually empty
+[in Docker](cameras.md#search-from-docker).
 
 ```json
 [{ "name": "Rear gate", "url": "onvif://192.168.1.31" }]

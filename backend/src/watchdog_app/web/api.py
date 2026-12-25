@@ -266,11 +266,7 @@ class OnvifDevicesHandler(FinderHandler):
 
     async def get(self) -> None:
         """Return every device that answers within a few seconds."""
-        self.send_json(
-            await IOLoop.current().run_in_executor(
-                None, self.finder.network_devices
-            )
-        )
+        self.send_json(await self.finder.network_devices())
 
 
 class OnvifStreamsHandler(FinderHandler):
