@@ -1,8 +1,10 @@
+import { TOUCH_TARGET } from '../theme';
+
 /**
  * Puts the label of a text field above its box, where it stays readable
- * however long the label or the value is.
+ * however long the label or the value is, and makes the box easy to press.
  */
-export const labelAboveField = {
+export const formFieldStyle = {
   '& .MuiInputLabel-root': {
     position: 'static',
     transform: 'none',
@@ -19,6 +21,7 @@ export const labelAboveField = {
     top: 0,
     '& legend': { display: 'none' },
   },
+  '& .MuiInputBase-root': { minHeight: TOUCH_TARGET },
   '& .MuiInputBase-input::placeholder': { color: 'text.secondary', opacity: 1 },
   '& .MuiFormHelperText-root': { mx: 0, typography: 'body2' },
 } as const;

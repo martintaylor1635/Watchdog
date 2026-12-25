@@ -1,7 +1,7 @@
 import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import { useId } from 'react';
-import { labelAboveField } from './fieldLayout';
+import { formFieldStyle } from './formFieldStyle';
 
 interface Option<Value> {
   value: Value;
@@ -40,7 +40,7 @@ export function FormSelect<Value extends string>({
       }}
       error={Boolean(error)}
       helperText={error ?? helperText}
-      sx={{ ...labelAboveField, '& .MuiInputBase-root': { minHeight: 44 } }}
+      sx={formFieldStyle}
       slotProps={{ select: { displayEmpty: true } }}
     >
       {options.map((option) => (
