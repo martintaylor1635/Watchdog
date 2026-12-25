@@ -131,6 +131,7 @@ Check in this order:
 Look at the MQTT indicator. If it says **MQTT down**, the log shows the reason:
 
 - `broker unreachable`: the host or port is wrong, or the broker is not running.
+  With `WATCHDOG_MQTT_TLS=true`, the port may be the one without encryption.
 - `broker refused connection`: the user name or password is wrong.
 - `certificate not accepted`: the certificate has expired, is for another name, or
   is signed by an authority that Watchdog [does not know](deployment.md#use-your-own-broker).
