@@ -90,8 +90,15 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
 }
 
 /** The newest status: live updates win over the one fetched with the camera. */
+export function newestStatus(
+  camera: CameraView,
+  { statuses }: Pick<Updates, 'statuses'>,
+): CameraStatus {
+  return statuses.get(camera.id) ?? camera.status;
+}
+
 export function useCameraStatus(camera: CameraView): CameraStatus {
-  return useUpdates().statuses.get(camera.id) ?? camera.status;
+  return newestStatus(camera, useUpdates());
 }
 
 export function useUpdates(): Updates {

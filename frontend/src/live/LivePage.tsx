@@ -20,11 +20,11 @@ import { useFullscreen } from '../common/useFullscreen';
 import { useResource } from '../common/useResource';
 import { useIsAdmin } from '../session/SessionProvider';
 import { theme } from '../theme';
-import { useUpdates } from '../updates/UpdatesProvider';
+import { newestStatus, useUpdates } from '../updates/UpdatesProvider';
 import { CameraWall } from './CameraWall';
 import { OverlayToggle } from './OverlayToggle';
-import { useCompactTiles } from './useCompactTiles';
 import { useShowOverlays } from './useShowOverlays';
+import { useStoredSwitch } from './useStoredSwitch';
 
 export function LivePage() {
   const cameras = useResource(api.listCameras);
@@ -46,7 +46,7 @@ export function LivePage() {
 
 function LiveWall({ cameras }: { cameras: readonly CameraView[] }) {
   const [showOverlays, setShowOverlays] = useShowOverlays();
-  const [compact, setCompact] = useCompactTiles();
+  const [compact, setCompact] = useStoredSwitch('watchdog.compactTiles', false);
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const canBeCompact = isPhone && cameras.length > 1;
   const wallRef = useRef<HTMLDivElement>(null);
@@ -103,9 +103,9 @@ const headerControlsStyle = {
 
 /** Says how many cameras work, once one of them does not. */
 function OnlineSummary({ cameras }: { cameras: readonly CameraView[] }) {
-  const { statuses } = useUpdates();
+  const updates = useUpdates();
   const online = cameras.filter(
-    (camera) => (statuses.get(camera.id) ?? camera.status).state === 'online',
+    (camera) => newestStatus(camera, updates).state === 'online',
   ).length;
   if (online === cameras.length) return null;
   return (

@@ -83,7 +83,12 @@ class MqttPublisher:
             info = self._client.publish(
                 self._status_topic, "offline", qos=1, retain=True
             )
-            info.wait_for_publish(CLOSE_TIMEOUT_SECONDS)
+            try:
+                info.wait_for_publish(CLOSE_TIMEOUT_SECONDS)
+            except RuntimeError as error:
+                # The connection broke and the loop has yet to hear of it.
+                # The broker then announces it, with the will it was given.
+                log.warning("Could not announce going offline: %s", error)
         self._client.disconnect()
         self._client.loop_stop()
         self._set_connected(False)

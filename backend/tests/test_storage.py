@@ -1,16 +1,13 @@
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
-from app_harness import detection
-from watchdog_app.domain import Event
+from app_harness import NOON, event
 from watchdog_app.storage import EventQuery, InvalidCursorError, Storage
-
-NOON = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
 
 @pytest.fixture
@@ -18,24 +15,6 @@ def storage(tmp_path: Path) -> Iterator[Storage]:
     opened = Storage(tmp_path)
     yield opened
     opened.close()
-
-
-def event(
-    event_id: str,
-    occurred_at: datetime = NOON,
-    camera_id: str = "cam1",
-    label: str = "car",
-    plate: str | None = None,
-) -> Event:
-    return Event(
-        id=event_id,
-        occurred_at=occurred_at,
-        rule_id="r1",
-        rule_name="Cars",
-        camera_id=camera_id,
-        camera_name="Drive",
-        detection=detection(label=label, plate=plate),
-    )
 
 
 def all_pages(storage: Storage, query: EventQuery) -> list[str]:

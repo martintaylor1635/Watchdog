@@ -220,7 +220,8 @@ class OidcProvider:
                 endpoint, headers={"Authorization": f"Bearer {access_token}"}
             )
         except OidcError as error:
-            # The ID token says who signed in; only the name may be missing.
+            # The ID token says who signed in; only the name may be missing,
+            # or the email, which then gives no access.
             # WSO2 does this when one account signs in twice at once.
             log.warning("Signing in without a profile: %s", error)
             return {}

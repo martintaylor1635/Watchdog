@@ -222,16 +222,13 @@ async def test_sessions_expire(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "after", ["https://evil.example/", "//evil.example/", "evil.example"]
 )
-def test_a_login_never_leads_to_another_site(
+@async_test
+async def test_a_login_never_leads_to_another_site(
     tmp_path: Path, after: str
 ) -> None:
-    @async_test
-    async def check() -> None:
-        async with app_with_login(tmp_path) as (app, provider):
-            landed = await sign_in(app, provider, after)
-        assert landed.headers["Location"].startswith(f"{PUBLIC_URL}/")
-
-    check()
+    async with app_with_login(tmp_path) as (app, provider):
+        landed = await sign_in(app, provider, after)
+    assert landed.headers["Location"].startswith(f"{PUBLIC_URL}/")
 
 
 def _unsigned(_provider: FakeProvider, claims: Claims) -> str:
@@ -258,16 +255,13 @@ def _signed_with_another_key(_provider: FakeProvider, claims: Claims) -> str:
     "forge",
     [_unsigned, _signed_with_the_public_key, _signed_with_another_key],
 )
-def test_forged_id_tokens_are_refused(
+@async_test
+async def test_forged_id_tokens_are_refused(
     tmp_path: Path, forge: Callable[[FakeProvider, Claims], str]
 ) -> None:
-    @async_test
-    async def check() -> None:
-        async with app_with_login(tmp_path) as (app, provider):
-            provider.sign = functools.partial(forge, provider)
-            await assert_refused(app, await sign_in(app, provider))
-
-    check()
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.sign = functools.partial(forge, provider)
+        await assert_refused(app, await sign_in(app, provider))
 
 
 @pytest.mark.parametrize(
@@ -281,16 +275,13 @@ def test_forged_id_tokens_are_refused(
     ],
     ids="+".join,
 )
-def test_id_tokens_for_something_else_are_refused(
+@async_test
+async def test_id_tokens_for_something_else_are_refused(
     tmp_path: Path, changes: Claims
 ) -> None:
-    @async_test
-    async def check() -> None:
-        async with app_with_login(tmp_path) as (app, provider):
-            provider.change_claims = lambda claims: claims.update(changes)
-            await assert_refused(app, await sign_in(app, provider))
-
-    check()
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.change_claims = lambda claims: claims.update(changes)
+        await assert_refused(app, await sign_in(app, provider))
 
 
 @async_test
@@ -327,6 +318,31 @@ async def test_a_browser_only_finishes_the_login_it_started(
         callback = f"/auth/callback?{answer}"
         for cookies in ("", cookies_of(mine), "watchdog_login=forged"):
             await assert_refused(app, await visit(app, callback, cookies))
+
+
+@async_test
+async def test_a_login_refused_by_the_provider_fails(tmp_path: Path) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        started = await visit(app, "/auth/login")
+        query = parse_qs(urlsplit(started.headers["Location"]).query)
+        answer = urlencode(
+            {"error": "access_denied", "state": query["state"][0]}
+        )
+        callback = f"/auth/callback?{answer}"
+        await assert_refused(
+            app, await visit(app, callback, cookies_of(started))
+        )
+
+
+@async_test
+async def test_signing_out_without_a_session_returns_home(
+    tmp_path: Path,
+) -> None:
+    async with app_with_login(tmp_path) as (app, _):
+        left = await visit(app, "/auth/logout", method="POST")
+
+    assert left.code == 303
+    assert left.headers["Location"] == f"{PUBLIC_URL}/"
 
 
 @async_test
@@ -451,38 +467,30 @@ async def test_people_can_sign_in_at_the_same_time(tmp_path: Path) -> None:
     }
 
 
-def test_new_signing_keys_are_picked_up(
+@async_test
+async def test_new_signing_keys_are_picked_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0)
-
-    @async_test
-    async def check() -> None:
-        async with app_with_login(tmp_path) as (app, provider):
-            await sign_in(app, provider)
-            provider.key, provider.key_id = new_key(), "second"
-            provider.published = provider.jwk()
-            cookies = cookies_of(await sign_in(app, provider))
-            assert await session_user(app, cookies) is not None
-
-    check()
+    async with app_with_login(tmp_path) as (app, provider):
+        await sign_in(app, provider)
+        provider.key, provider.key_id = new_key(), "second"
+        provider.published = provider.jwk()
+        cookies = cookies_of(await sign_in(app, provider))
+        assert await session_user(app, cookies) is not None
 
 
-def test_unusable_signing_keys_do_not_stick(
+@async_test
+async def test_unusable_signing_keys_do_not_stick(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0)
-
-    @async_test
-    async def check() -> None:
-        async with app_with_login(tmp_path) as (app, provider):
-            provider.published = None
-            await assert_refused(app, await sign_in(app, provider))
-            provider.published = provider.jwk()
-            cookies = cookies_of(await sign_in(app, provider))
-            assert await session_user(app, cookies) is not None
-
-    check()
+    async with app_with_login(tmp_path) as (app, provider):
+        provider.published = None
+        await assert_refused(app, await sign_in(app, provider))
+        provider.published = provider.jwk()
+        cookies = cookies_of(await sign_in(app, provider))
+        assert await session_user(app, cookies) is not None
 
 
 @pytest.mark.parametrize(

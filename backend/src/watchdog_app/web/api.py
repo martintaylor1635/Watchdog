@@ -23,12 +23,11 @@ from watchdog_app.inputs import (
 from watchdog_app.onvif.soap import OnvifError
 from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import NotFoundError, WatchdogService
-from watchdog_app.storage import EventQuery
+from watchdog_app.storage import DEFAULT_EVENTS_PER_PAGE, EventQuery
 
 log = logging.getLogger(__name__)
 
 MAX_EVENTS_PER_PAGE = 200
-DEFAULT_EVENTS_PER_PAGE = 50
 
 
 class RequestError(Exception):

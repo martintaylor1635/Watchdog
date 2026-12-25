@@ -25,7 +25,8 @@ export function useFadingControls(fades: boolean, cameraId: string) {
     setReveals((count) => count + 1);
   }, []);
   const hide = useCallback(() => {
-    setFaded(true);
-  }, []);
+    // Remembered otherwise, which would hide them as soon as they may fade.
+    if (fades) setFaded(true);
+  }, [fades]);
   return { visible: !fades || !faded, reveal, hide };
 }
