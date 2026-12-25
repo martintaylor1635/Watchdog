@@ -147,7 +147,7 @@ outlive them. They carry the names from the time of the event.
 The picture is written before the row. A crash in between leaves a picture
 without an event, which is deleted at the next start. Expired events are removed
 at start and then every hour. So are the oldest events of a camera that has more
-than 5,000 for each day of the retention period. The limit is per camera, so that
+than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. The limit is per camera, so that
 one that raises events without end cannot push out those of the others.
 
 ## MQTT delivery
