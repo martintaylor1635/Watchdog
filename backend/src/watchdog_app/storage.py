@@ -26,6 +26,11 @@ CREATE TABLE IF NOT EXISTS accounts (
     id TEXT PRIMARY KEY,
     body TEXT NOT NULL
 );
+-- When someone's account was last deleted, by the ID of the provider.
+CREATE TABLE IF NOT EXISTS removals (
+    user_id TEXT PRIMARY KEY,
+    removed_us INTEGER NOT NULL
+);
 -- Events refer to cameras and rules by ID only, so that history outlives
 -- them. `seq` orders events that share a time.
 CREATE TABLE IF NOT EXISTS events (
@@ -170,6 +175,22 @@ class Storage:
     def delete_account(self, account_id: str) -> None:
         """Remove an account."""
         self._db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+
+    def removals(self) -> dict[str, datetime]:
+        """Return when people's accounts were last deleted, by user ID."""
+        rows = self._db.execute("SELECT user_id, removed_us FROM removals")
+        return {
+            user_id: EPOCH + removed_us * datetime.resolution
+            for user_id, removed_us in rows
+        }
+
+    def save_removal(self, user_id: str, removed_at: datetime) -> None:
+        """Remember when someone's account was deleted."""
+        self._db.execute(
+            "INSERT OR REPLACE INTO removals (user_id, removed_us)"
+            " VALUES (?, ?)",
+            (user_id, _microseconds(removed_at)),
+        )
 
     def add_event(self, event: Event, snapshot: bytes) -> None:
         """Store an event as not yet published, with its JPEG snapshot.

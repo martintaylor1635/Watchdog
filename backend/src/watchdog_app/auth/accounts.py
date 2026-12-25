@@ -36,8 +36,7 @@ class Accounts:
         self.admin_emails = frozenset(admin_emails)
         self.admin_ids = frozenset(admin_ids)
         self._accounts = {a.id: a for a in storage.accounts()}
-        # In memory like the sessions, which are what it guards against.
-        self._removed_at: dict[str, datetime] = {}
+        self._removed_at = storage.removals()
 
     def all(self) -> list[Account]:
         """Return the added accounts, without the configured ones."""
@@ -82,10 +81,12 @@ class Accounts:
     def delete(self, account_id: str) -> None:
         """Take away someone's access, also from sessions that are open."""
         account = self._account(account_id)
+        if account.user_id is not None:
+            removed_at = datetime.now(UTC)
+            self._storage.save_removal(account.user_id, removed_at)
+            self._removed_at[account.user_id] = removed_at
         self._storage.delete_account(account_id)
         del self._accounts[account_id]
-        if account.user_id is not None:
-            self._removed_at[account.user_id] = datetime.now(UTC)
 
     def _claimed_account(self, user: User) -> Account | None:
         """Return the user's account, after tying an invitation to them."""

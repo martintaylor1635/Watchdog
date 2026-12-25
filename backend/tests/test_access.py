@@ -268,6 +268,9 @@ def test_an_old_access_token_does_not_count_after_a_removal(
         roles = [accounts.role_of(old)]
         (account,) = accounts.all()
         accounts.delete(account.id)
+    # Tokens outlive a restart.
+    with closing(Storage(tmp_path)) as storage:
+        accounts = Accounts(storage, [], [])
         accounts.create({"email": "ada@b.c"})
         roles += [accounts.role_of(old), accounts.role_of(new)]
 
