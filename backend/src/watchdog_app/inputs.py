@@ -1,11 +1,10 @@
 """Checks what clients send and turns it into settings."""
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ValidationError
 
-from watchdog_app.addresses import OnvifAddress
+from watchdog_app.addresses import REDACTED, OnvifAddress, is_masked
 from watchdog_app.domain import (
     AccountChanges,
     AccountInput,
@@ -13,9 +12,6 @@ from watchdog_app.domain import (
     CameraInput,
 )
 from watchdog_app.ports import ModelCatalog
-
-REDACTED = "***"
-"""What clients see instead of a camera's password."""
 
 
 class InvalidInputError(ValueError):
@@ -30,7 +26,7 @@ def parse_camera(data: object, catalog: ModelCatalog) -> CameraInput:
     """Return valid camera settings that use only models in the catalog."""
     camera_input = _validated(CameraInput, data)
     problems = {}
-    if urlsplit(camera_input.url).password == REDACTED:
+    if is_masked(camera_input.url):
         problems["url"] = "Give the real password, or leave out the URL."
     unknown = sorted(set(camera_input.models) - catalog.names())
     if unknown:
