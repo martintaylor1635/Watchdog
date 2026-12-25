@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from tornado.ioloop import PeriodicCallback
 
 from watchdog_app.auth import make_authenticator
-from watchdog_app.config import Settings
+from watchdog_app.config import OidcSettings, Settings, load_settings
 from watchdog_app.finder import LocalCameraFinder
 from watchdog_app.mqtt import MqttPublisher
 from watchdog_app.service import WatchdogService
@@ -28,16 +28,19 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    asyncio.run(serve(Settings()))
+    # Before anything opens the database, which updates its structure.
+    settings = load_settings(Settings)
+    oidc = load_settings(OidcSettings)
+    asyncio.run(serve(settings, oidc))
 
 
-async def serve(settings: Settings) -> None:
+async def serve(settings: Settings, oidc: OidcSettings) -> None:
     """Serve until SIGINT or SIGTERM, then shut everything down."""
     stopping = asyncio.Event()
     _stop_on_signals(stopping)
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     storage = Storage(settings.data_dir)
-    authenticator = make_authenticator(settings, storage)
+    authenticator = make_authenticator(settings, oidc, storage)
     models = ModelRegistry(settings)
     service = _make_service(settings, storage, models)
     purger = _start_purging(settings, storage)

@@ -15,13 +15,6 @@ const signedIn = {
 };
 const signedOut = { ...signedIn, user: null, role: null };
 const withoutAccess = { ...signedIn, role: null };
-const withoutLogin = {
-  user: null,
-  role: 'admin',
-  login_url: null,
-  logout_url: null,
-};
-
 /** Answers `/api/session` with `state.session` and refuses the rest. */
 function stubServer(session: object) {
   const state = { session };
@@ -55,13 +48,6 @@ describe('SessionProvider', () => {
   beforeEach(() => {
     FakeWebSocket.instances = [];
     history.replaceState(null, '', '/events?label=car');
-  });
-
-  it('shows the app without a user when there is no login', async () => {
-    stubServer(withoutLogin);
-    renderApp();
-    expect(await screen.findByText('Cameras')).toBeVisible();
-    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
   it('offers a login that leads back to the same page', async () => {

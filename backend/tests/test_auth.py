@@ -3,7 +3,7 @@ import functools
 import json
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, closing
+from contextlib import asynccontextmanager
 from datetime import timedelta
 from http.cookies import SimpleCookie
 from pathlib import Path
@@ -28,11 +28,12 @@ from fake_provider import (
     new_key,
     running_provider,
 )
-from watchdog_app.auth import login, make_authenticator, oidc
+from watchdog_app.auth import login, oidc
 from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.login import OidcAuthenticator
 from watchdog_app.auth.oidc import OidcProvider
 from watchdog_app.config import Settings
+from watchdog_app.main import main
 from watchdog_app.storage import Storage
 
 PUBLIC_URL = "https://watchdog.example"
@@ -595,18 +596,42 @@ def test_the_public_url_is_a_bare_web_address(url: str) -> None:
         Settings(public_url=url)
 
 
-@pytest.mark.parametrize("issuer", ["", "https://login.example"])
-def test_a_forgotten_login_setting_is_noticed(
+@pytest.mark.parametrize(
+    ("variables", "problems"),
+    [
+        ({"WATCHDOG_AUTH": "none"}, ["- WATCHDOG_AUTH: ", "'oidc'"]),
+        (
+            {"WATCHDOG_OIDC_CLIENT_SECRET": "hunter2"},
+            ["- WATCHDOG_OIDC_ISSUER: ", "- WATCHDOG_OIDC_CLIENT_ID: "],
+        ),
+        (
+            {
+                "WATCHDOG_OIDC_ISSUER": "https://login.example",
+                "WATCHDOG_OIDC_CLIENT_ID": "watchdog",
+                "WATCHDOG_OIDC_CLIENT_SECRET": "hunter2",
+            },
+            ["set WATCHDOG_OIDC_ADMIN_EMAILS or"],
+        ),
+    ],
+    ids=["switched off", "no provider", "no administrator"],
+)
+def test_watchdog_does_not_start_without_a_login(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-    issuer: str,
+    variables: dict[str, str],
+    problems: list[str],
 ) -> None:
-    monkeypatch.setenv("WATCHDOG_OIDC_ISSUER", issuer)
-    with closing(Storage(tmp_path)) as storage:
-        make_authenticator(Settings(auth="none"), storage)
+    monkeypatch.setenv("WATCHDOG_DATA_DIR", str(tmp_path))
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
 
-    assert ("There is no login" in caplog.text) == bool(issuer)
+    with pytest.raises(SystemExit) as stopped:
+        main()
+
+    message = str(stopped.value)
+    assert all(problem in message for problem in problems)
+    assert "hunter2" not in message
+    assert not list(tmp_path.iterdir())
 
 
 @async_test

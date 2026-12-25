@@ -8,7 +8,7 @@ import ButtonBase from '@mui/material/ButtonBase';
 import { NavLink, Outlet } from 'react-router';
 import { BrandMark } from './common/BrandMark';
 import { MqttIndicator } from './common/MqttIndicator';
-import { useSession } from './session/SessionProvider';
+import { useIsAdmin } from './session/SessionProvider';
 import { SignedInUser } from './session/SignedInUser';
 import { LANDSCAPE_PHONE, surface, WITH_SIDE_NAV } from './theme';
 
@@ -21,23 +21,10 @@ const adminSections = [
   ...viewerSections,
   { to: '/rules', label: 'Rules', Icon: NotificationsNoneIcon, end: false },
   { to: '/cameras', label: 'Cameras', Icon: VideocamOutlinedIcon, end: true },
+  { to: '/users', label: 'Users', Icon: PeopleOutlinedIcon, end: false },
 ] as const;
 
-const usersSection = {
-  to: '/users',
-  label: 'Users',
-  Icon: PeopleOutlinedIcon,
-  end: false,
-} as const;
-
-type Section = (typeof adminSections)[number] | typeof usersSection;
-
-function useSections(): readonly Section[] {
-  const { role, login_url: loginUrl } = useSession();
-  if (role !== 'admin') return viewerSections;
-  // Without a login there is nobody to tell apart.
-  return loginUrl ? [...adminSections, usersSection] : adminSections;
-}
+type Section = (typeof adminSections)[number];
 
 const SIDE_NAV_WIDTH = '76px';
 const BOTTOM_NAV_HEIGHT = '58px';
@@ -77,7 +64,7 @@ export function AppShell() {
 }
 
 function Navigation() {
-  const sections = useSections();
+  const sections = useIsAdmin() ? adminSections : viewerSections;
   return (
     <Box
       sx={{

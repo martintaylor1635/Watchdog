@@ -19,6 +19,9 @@ After the images are built, Watchdog needs no internet connection.
 
 ## Start and stop
 
+[Connect your login provider](authentication.md#connect-your-provider) first;
+Watchdog does not start without one.
+
 | Task | Command |
 | --- | --- |
 | Start on the CPU | `docker compose up --build -d` |
@@ -46,16 +49,21 @@ version.
 
 ### Demo cameras
 
+With the [local login server](authentication.md#local-development-with-wso2),
 `--profile demo` adds two looping sample cameras and, if there are none yet,
 creates cameras and rules for them:
 
 ```shell
-docker compose --profile demo up --build -d
+docker compose -f compose.yaml -f compose.identity.yaml --profile demo up --build -d
 ```
 
 The demo cameras do not restart with Docker; run the command again. To remove
-them, run `docker compose --profile demo down`, start without the profile, and
-delete the two cameras in the app.
+them, run the command with `down` in place of `up --build -d`, start without the
+profile, and delete the two cameras in the app.
+
+With your own provider, `docker compose --profile demo up --build -d` starts the
+sample cameras too, but you add them yourself. Their addresses are
+`rtsp://demo-cameras:8554/street` and `rtsp://demo-cameras:8554/gate`.
 
 ## Settings
 
@@ -126,43 +134,27 @@ A few more variables matter only when you run Watchdog
 
 ## Access from other devices
 
-**Watchdog has no login by default.** Anyone who can open the app can then
-watch every camera and change every setting. That is why it listens only on its
-own machine.
-
-HTTPS also lets phones keep their screen on while somebody watches.
+Watchdog itself does not encrypt its connections. That is why it listens only on
+its own machine.
 
 To reach it from elsewhere, keep `WATCHDOG_BIND` as it is and run a reverse
-proxy with HTTPS on the same machine. For the login, either connect Watchdog to
-an [OpenID Connect provider](authentication.md), which also tells viewers and
-administrators apart, or let the proxy ask for a
-password. The proxy must:
+proxy with HTTPS on the same machine. HTTPS also lets phones keep their screen on
+while somebody watches. Set `WATCHDOG_PUBLIC_URL` to the address in the browser,
+such as `https://watchdog.example.com`, because people return there after they
+sign in. The proxy must:
 
 - pass WebSocket connections through, for `/ws/`;
 - keep the original `Host` header, because Watchdog refuses WebSockets whose
-  `Origin` does not match it;
-- if it asks for the password, protect every path, including `/api/` and `/ws/`.
+  `Origin` does not match it.
 
-This is a [Caddy](https://caddyserver.com/) example. Caddy meets the first two
-points by default. Leave out `basic_auth` if Watchdog itself has a login. Create
-the password hash with `caddy hash-password`.
+This is a [Caddy](https://caddyserver.com/) example. Caddy meets both points by
+default.
 
 ```caddyfile
 watchdog.example.com {
-    basic_auth {
-        martin <password hash>
-    }
     reverse_proxy 127.0.0.1:8080
 }
 ```
-
-If Watchdog itself has no login, also set `WATCHDOG_PUBLIC_URL` to the address in
-the browser, such as `https://watchdog.example.com`. **Without a login, Watchdog
-answers only to that address, IP addresses and `localhost`**. Otherwise a website,
-or a device in your network with a name such as `camera.local`, could point its own
-name at Watchdog and control it through the browser of anyone who visits. Programs
-in other containers that use a name such as `app` need the header
-`Host: localhost`.
 
 Other websites cannot show Watchdog in a frame.
 
@@ -254,8 +246,11 @@ The [changelog](../CHANGELOG.md) lists what has changed. Check these settings in
 
 - **`WATCHDOG_MAX_EVENTS_PER_DAY`**: the first start deletes the oldest events of
   a camera that has more than [this allows](#disk-space-for-events).
-- **`WATCHDOG_PUBLIC_URL`**: without a login of its own, Watchdog refuses requests
-  for a [name that it does not know](#access-from-other-devices).
+- **`WATCHDOG_OIDC_…`**: Watchdog does not start
+  [without a login](authentication.md#update-from-a-version-without-a-login) any
+  more.
+- **`WATCHDOG_PUBLIC_URL`**: people [return to this address](#access-from-other-devices)
+  after they sign in.
 - **`WATCHDOG_MQTT_BIND`**: `WATCHDOG_BIND` no longer opens the
   [bundled broker](#open-the-bundled-broker) to other devices.
 
@@ -286,7 +281,7 @@ scrolled out of view, and hidden browser tabs, use nothing.
 
 ## Security and privacy checklist
 
-- [ ] The app is reachable only locally, or it has a login and HTTPS.
+- [ ] The app is reachable only locally, or through HTTPS.
 - [ ] The Users page lists only people who may see every camera, and few
       administrators.
 - [ ] The broker needs a password if other machines can reach it.

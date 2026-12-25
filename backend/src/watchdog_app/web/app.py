@@ -1,15 +1,12 @@
 """Builds the Tornado application."""
 
-import logging
 import secrets
-from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
 from tornado.httpserver import HTTPServer
-from tornado.httputil import HTTPServerRequest
 from tornado.iostream import IOStream
-from tornado.web import Application, RequestHandler
+from tornado.web import Application
 
 from watchdog_app.auth.authenticator import Authenticator, Route
 from watchdog_app.ports import CameraFinder, ModelCatalog
@@ -45,43 +42,6 @@ MAX_CONNECTIONS = 500
 anybody could use up the memory that the cameras need."""
 MAX_SOCKET_MESSAGE_BYTES = 1024
 """Clients have nothing to say on the sockets."""
-
-log = logging.getLogger(__name__)
-
-
-class UnknownHostHandler(RequestHandler):
-    """Refuses requests for a name that may belong to another website."""
-
-    async def prepare(self) -> None:
-        """Say how to allow the name, whatever the method."""
-        host = self.request.host_name
-        log.warning("Refused a request for the unknown host %r", host)
-        self.set_status(HTTPStatus.MISDIRECTED_REQUEST)
-        self.set_header("Content-Type", "text/plain; charset=UTF-8")
-        self.set_header("X-Content-Type-Options", "nosniff")
-        self.finish(
-            f"Watchdog has no login and does not know the name {host}.\n"
-            "If this is its address, set WATCHDOG_PUBLIC_URL to it.\n"
-        )
-
-
-class WatchdogApplication(Application):
-    """Answers only requests for names that the authenticator accepts."""
-
-    def __init__(
-        self,
-        routes: list[Route],
-        authenticator: Authenticator,
-        **settings: Any,
-    ) -> None:
-        super().__init__(routes, **settings)
-        self._authenticator = authenticator
-
-    def find_handler(self, request: HTTPServerRequest, **kwargs: Any) -> Any:
-        """Choose the handler for a request."""
-        if self._authenticator.serves(request.host_name):
-            return super().find_handler(request, **kwargs)
-        return self.get_handler_delegate(request, UnknownHostHandler)
 
 
 class BoundedServer(HTTPServer):
@@ -130,6 +90,7 @@ def make_app(
     }
     api = {**sockets, "catalog": catalog}
     finding = {**api, "finder": finder}
+    managing = {**api, "accounts": authenticator.accounts}
     routes: list[Route] = [
         (r"/api/health", HealthHandler, api),
         (r"/api/session", SessionHandler, api),
@@ -143,23 +104,17 @@ def make_app(
         (r"/api/rules/([^/]+)", RuleHandler, api),
         (r"/api/events", EventsHandler, api),
         (r"/api/events/([^/]+)/snapshot", SnapshotHandler, api),
+        (r"/api/users", AccountsHandler, managing),
+        (r"/api/users/([^/]+)", AccountHandler, managing),
         (r"/api/.*", NotFoundHandler, api),
         (r"/ws/cameras/([^/]+)", FrameSocket, sockets),
         (r"/ws/updates", UpdatesSocket, sockets),
         *authenticator.routes(),
     ]
-    if authenticator.accounts is not None:
-        managing = {**api, "accounts": authenticator.accounts}
-        # Before the route that answers every other path of the API.
-        routes[:0] = [
-            (r"/api/users", AccountsHandler, managing),
-            (r"/api/users/([^/]+)", AccountHandler, managing),
-        ]
     if static_dir is not None:
         routes.append((r"/(.*)", FrontendHandler, {"path": str(static_dir)}))
-    return WatchdogApplication(
+    return Application(
         routes,
-        authenticator,
         default_handler_class=NotFoundHandler,
         default_handler_args=api,
         websocket_ping_interval=PING_INTERVAL_SECONDS,

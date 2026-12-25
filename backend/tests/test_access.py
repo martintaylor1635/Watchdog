@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from tornado.httpclient import HTTPResponse
 
-from app_harness import Harness, async_test, frame, running_app, settle
+from app_harness import Harness, async_test, frame, settle
 from fake_provider import SUBJECT, FakeProvider
 from test_auth import app_with_login, cookies_of, sign_in
 from watchdog_app.auth.accounts import Accounts
@@ -274,18 +274,6 @@ def test_a_login_needs_an_administrator(
 
     assert settings.admin_emails == {"ada@b.c", "bob@b.c"}
     assert settings.admin_ids == {"client-1"}
-
-
-@async_test
-async def test_without_a_login_everyone_is_administrator(
-    tmp_path: Path,
-) -> None:
-    async with running_app(tmp_path) as app:
-        session = await app.fetch("/api/session")
-        users = await app.fetch("/api/users")
-
-    assert json.loads(session.body)["role"] == "admin"
-    assert users.code == 404
 
 
 @async_test

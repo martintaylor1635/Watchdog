@@ -201,10 +201,10 @@ to the tracked result.
 **Full precision on the GPU.** Half precision produces invalid numbers on GTX 16
 cards.
 
-**The login is optional and done elsewhere.** Watchdog stores no passwords; an
-OpenID Connect provider checks them. Without a provider there is no login, and
-the Compose files publish the ports only on the local machine. HTTPS belongs in
-the reverse proxy.
+**The login is required and done elsewhere.** Watchdog stores no passwords; an
+OpenID Connect provider checks them. There is no way to switch the login off, so
+nobody can do so by mistake. The Compose files publish the ports only on the local
+machine, as HTTPS belongs in the reverse proxy.
 
 **Sessions are in memory.** That needs no storage or clean-up and lets sign-out
 take effect at once, also for open WebSockets. The price is that a restart ends

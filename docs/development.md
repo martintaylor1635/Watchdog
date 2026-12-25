@@ -6,7 +6,9 @@ Read [Architecture](architecture.md) first for the threading rules.
 
 ## Run the front-end with live reload
 
-Start the app in Docker, then:
+Start the app in Docker with the
+[local login server](authentication.md#local-development-with-wso2) and
+`WATCHDOG_PUBLIC_URL=http://localhost:5173`, then:
 
 ```shell
 cd frontend
@@ -14,13 +16,13 @@ npm run dev
 ```
 
 Open the address that Vite prints. It forwards `/api`, `/auth` and `/ws` to
-`localhost:8080`. [Local development with WSO2](authentication.md#local-development-with-wso2)
-adds a login.
+`localhost:8080`.
 
 ## Run the back-end without Docker
 
 Install the detection libraries with either `cpu` or `gpu`. The GPU download is
-several gigabytes. Then fetch the built-in model and start the app:
+several gigabytes. Then fetch the built-in model, set the `WATCHDOG_OIDC_…`
+variables of [your login provider](authentication.md#settings), and start the app:
 
 ```shell
 cd backend

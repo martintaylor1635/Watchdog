@@ -12,12 +12,16 @@ from pathlib import Path
 from typing import Any
 
 from tornado.httpclient import AsyncHTTPClient, HTTPRequest, HTTPResponse
+from tornado.httputil import HTTPServerRequest
 from tornado.netutil import bind_sockets
 from tornado.websocket import WebSocketClientConnection, websocket_connect
 
+from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.authenticator import (
     Authenticator,
-    NoAuthentication,
+    Route,
+    Session,
+    User,
 )
 from watchdog_app.domain import (
     AnalysedFrame,
@@ -29,6 +33,7 @@ from watchdog_app.domain import (
     Event,
     FoundDevice,
     ModelInfo,
+    Role,
 )
 from watchdog_app.onvif.device import describe_device
 from watchdog_app.ports import FrameListener, StatusListener
@@ -187,6 +192,22 @@ class FakeFinder:
         return [CaptureDevice(name="Card", url="v4l2:///dev/video0")]
 
 
+class SignedInAdministrator:
+    """Takes every request for one of the same administrator."""
+
+    login_url = "http://localhost:8080/auth/login"
+    logout_url = "/auth/logout"
+
+    def __init__(self, storage: Storage) -> None:
+        self.accounts = Accounts(storage, admin_emails=(), admin_ids=["1"])
+
+    async def session(self, _request: HTTPServerRequest) -> Session:
+        return Session(User("1", "Ada"), find_role=lambda: Role.ADMIN)
+
+    def routes(self) -> list[Route]:
+        return []
+
+
 @dataclass
 class Harness:
     """A running server and its fakes."""
@@ -276,7 +297,7 @@ async def running_app(
             service,
             catalog,
             FakeFinder(),
-            authenticator or NoAuthentication("http://localhost:8080"),
+            authenticator or SignedInAdministrator(storage),
             static_dir,
         )
     )

@@ -10,6 +10,7 @@ from pydantic import (
     Field,
     FilePath,
     SecretStr,
+    ValidationError,
     model_validator,
 )
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -61,13 +62,12 @@ class Settings(BaseSettings):
     A rule for one label with the default cooldown raises at most 2,880 a day.
     """
 
-    auth: Literal["none", "oidc"] = "none"
-    """How people sign in; `oidc` also needs the `OidcSettings`."""
+    auth: Literal["oidc"] = "oidc"
+    """How people sign in; `oidc` needs the `OidcSettings`."""
     public_url: Annotated[str, AfterValidator(_origin)] = (
         "http://localhost:8080"
     )
-    """Where browsers reach Watchdog; they return here after signing in.
-    Without a login, this name and local ones are the only ones served."""
+    """Where browsers reach Watchdog; they return here after signing in."""
     session_hours: float = Field(default=12, gt=0)
     """How long people stay signed in."""
 
@@ -129,3 +129,27 @@ class OidcSettings(BaseSettings):
                 " or nobody can give others access"
             )
         return self
+
+
+def load_settings[T: BaseSettings](kind: type[T]) -> T:
+    """Read settings, or exit and name the variables that need attention."""
+    try:
+        return kind()
+    except ValidationError as error:
+        prefix = kind.model_config.get("env_prefix", "")
+        problems = [
+            f"- {prefix}{str(problem['loc'][0]).upper()}: {problem['msg']}"
+            if problem["loc"]
+            else f"- {problem['msg']}"
+            for problem in error.errors(include_input=False)
+        ]
+        raise SystemExit(
+            "\n".join(
+                [
+                    "Watchdog cannot start until these settings are right:",
+                    *problems,
+                    "docs/authentication.md and docs/deployment.md explain"
+                    " them.",
+                ]
+            )
+        ) from None

@@ -3,7 +3,7 @@
 The web app uses this API for everything, so your own software can do the same.
 The base address is `http://localhost:8080`.
 
-If a login is [set up](authentication.md), every request and WebSocket needs an
+Every request and WebSocket needs an
 [access token](authentication.md#programs-that-use-the-api) in the header
 `Authorization: Bearer <token>`. The examples below leave it out.
 
@@ -76,7 +76,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 
 There is no `GET` for a single camera, rule or event.
 
-With a login, viewers can use only the `GET` paths for the session, cameras,
+Viewers can use only the `GET` paths for the session, cameras,
 models, events and snapshots, and both WebSockets. Everything else is for
 administrators.
 
@@ -102,9 +102,8 @@ This path never needs a login.
 ```
 
 `user` is `null` when nobody is signed in. `role` is `viewer`, `admin`, or `null`
-for people without access; without a login it is always `admin`. `login_url` is `null` when Watchdog
-runs without a login. A browser opens `login_url`, with the path to return to in
-the parameter `next`, and signs out with a `POST` form to `logout_url`.
+for people without access. A browser opens `login_url`, with the path to return to
+in the parameter `next`, and signs out with a `POST` form to `logout_url`.
 
 ## Cameras
 
@@ -246,8 +245,7 @@ that never fires.
 
 ## Users
 
-These paths exist only with a login. See
-[Who has access](authentication.md#who-has-access).
+See [Who has access](authentication.md#who-has-access).
 
 ```json
 {

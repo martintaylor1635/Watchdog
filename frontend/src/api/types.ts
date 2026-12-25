@@ -163,15 +163,24 @@ export interface UserList {
   configured_admins: string[];
 }
 
-/** Who is signed in, and where to sign in or out. */
-export interface Session {
-  user: { id: string; name: string } | null;
-  /** Null when nobody is signed in, or somebody without access. */
-  role: Role | null;
-  /** Null when Watchdog runs without a login. */
-  login_url: string | null;
-  logout_url: string | null;
+interface SessionLinks {
+  login_url: string;
+  logout_url: string;
 }
+
+export interface SignedOut extends SessionLinks {
+  user: null;
+  role: null;
+}
+
+export interface SignedIn extends SessionLinks {
+  user: { id: string; name: string };
+  /** Null when nobody gave them access. */
+  role: Role | null;
+}
+
+/** Who is signed in, and where to sign in or out. */
+export type Session = SignedOut | SignedIn;
 
 export interface ApiErrorBody {
   error: { message: string; fields: Record<string, string> };

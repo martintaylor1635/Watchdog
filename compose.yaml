@@ -15,7 +15,7 @@ services:
       WATCHDOG_MQTT_TLS: ${WATCHDOG_MQTT_TLS:-false}
       WATCHDOG_EVENT_RETENTION_DAYS: ${WATCHDOG_EVENT_RETENTION_DAYS:-30}
       WATCHDOG_MAX_EVENTS_PER_DAY: ${WATCHDOG_MAX_EVENTS_PER_DAY:-5000}
-      WATCHDOG_AUTH: ${WATCHDOG_AUTH:-none}
+      WATCHDOG_AUTH: ${WATCHDOG_AUTH:-oidc}
       WATCHDOG_PUBLIC_URL: ${WATCHDOG_PUBLIC_URL:-http://localhost:${WATCHDOG_HTTP_PORT:-8080}}
       WATCHDOG_SESSION_HOURS: ${WATCHDOG_SESSION_HOURS:-12}
       WATCHDOG_OIDC_ISSUER: ${WATCHDOG_OIDC_ISSUER:-}
@@ -26,8 +26,8 @@ services:
       WATCHDOG_OIDC_ADMIN_IDS: ${WATCHDOG_OIDC_ADMIN_IDS:-}
       WATCHDOG_OIDC_TRUST_EMAILS: ${WATCHDOG_OIDC_TRUST_EMAILS:-}
       WATCHDOG_OIDC_API_AUDIENCE: ${WATCHDOG_OIDC_API_AUDIENCE:-}
-    # Login is off unless configured, so only this machine can
-    # connect by default.
+    # The connection is not encrypted, so only this machine can connect by
+    # default; docs/deployment.md explains how to open it to others.
     ports:
       - "${WATCHDOG_BIND:-127.0.0.1}:${WATCHDOG_HTTP_PORT:-8080}:8080"
     volumes:
@@ -46,7 +46,8 @@ services:
       - mqtt-data:/mosquitto/data
     restart: unless-stopped
 
-  # Two looping sample cameras: docker compose --profile demo up
+  # Two looping sample cameras. With compose.identity.yaml, demo-setup adds
+  # them to Watchdog.
   demo-cameras:
     profiles: [demo]
     image: watchdog-demo-cameras
@@ -55,16 +56,6 @@ services:
       dockerfile: deploy/demo/Dockerfile
     ports:
       - "127.0.0.1:8554:8554"
-
-  demo-setup:
-    profiles: [demo]
-    image: python:3.13-slim
-    command: ["python", "/setup.py", "http://app:8080"]
-    volumes:
-      - ./deploy/demo/setup.py:/setup.py:ro
-    depends_on:
-      app:
-        condition: service_healthy
 
 volumes:
   data:

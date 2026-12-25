@@ -109,10 +109,6 @@ class OidcAuthenticator:
         session = self._sessions.get(cookie.value) if cookie else None
         return session if session and session.active else None
 
-    def serves(self, _host: str) -> bool:
-        """Accept every name: a session is only sent to the one it is for."""
-        return True
-
     def routes(self) -> list[Route]:
         """Return the routes that the browser visits to sign in and out."""
         args: dict[str, object] = {"authenticator": self}
@@ -173,7 +169,7 @@ class OidcAuthenticator:
         keys = [
             key
             for key, session in self._sessions.items()
-            if session.user and session.user.id == user.id
+            if session.user.id == user.id
         ]
         for key in keys[: len(keys) - MAX_SESSIONS_PER_USER + 1]:
             self.end_session(key)

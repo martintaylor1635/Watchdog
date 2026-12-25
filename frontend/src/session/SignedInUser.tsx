@@ -6,10 +6,9 @@ import Typography from '@mui/material/Typography';
 import { WITH_SIDE_NAV } from '../theme';
 import { useSession } from './SessionProvider';
 
-/** The user's name and a way out; nothing when Watchdog has no login. */
+/** The user's name and a way out. */
 export function SignedInUser() {
   const { user, logout_url: logoutUrl } = useSession();
-  if (!user || !logoutUrl) return null;
   return (
     // A form, because signing out navigates to the identity provider.
     <Box

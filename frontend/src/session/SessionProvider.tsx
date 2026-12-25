@@ -7,13 +7,13 @@ import {
   type ReactNode,
 } from 'react';
 import { api, errorMessage } from '../api/client';
-import type { Session } from '../api/types';
+import type { Session, SignedIn } from '../api/types';
 import { LoadState } from '../common/LoadState';
 import { onAccessRefused } from './accessRefused';
 import { NoAccessPage } from './NoAccessPage';
 import { SignInPage } from './SignInPage';
 
-const SessionContext = createContext<Session | null>(null);
+const SessionContext = createContext<SignedIn | null>(null);
 
 /** Shows its children to people with a role, and others what they need. */
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -38,14 +38,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [load]);
 
   if (!session) return <LoadState error={error} onRetry={load} />;
-  if (session.login_url && !session.user) {
-    return <SignInPage loginUrl={session.login_url} />;
-  }
+  if (!session.user) return <SignInPage loginUrl={session.login_url} />;
   if (!session.role) return <NoAccessPage session={session} onRetry={load} />;
   return <SessionContext value={session}>{children}</SessionContext>;
 }
 
-export function useSession(): Session {
+export function useSession(): SignedIn {
   const session = use(SessionContext);
   if (!session) throw new Error('useSession needs a SessionProvider.');
   return session;

@@ -13,12 +13,15 @@ are pull requests.
 
 Make a [backup](docs/deployment.md#data-and-backup), then check these points:
 
+- **Watchdog no longer runs without a login.** It does not start until you
+  [connect an OpenID Connect provider](docs/authentication.md#connect-your-provider)
+  and name an administrator. Remove `WATCHDOG_AUTH=none` from `.env`. Programs
+  that use the API need an access token.
 - **The first start deletes the oldest events of a camera that has more than the
   new limit**, 150,000 with the default settings. To keep more, raise
   `WATCHDOG_MAX_EVENTS_PER_DAY` first.
-- If you open Watchdog by a name, such as `watchdog.local`, and it has no login
-  of its own, set `WATCHDOG_PUBLIC_URL` to that address. Programs in other
-  containers can send the header `Host: localhost` instead.
+- Unless you open Watchdog at `http://localhost:8080`, set `WATCHDOG_PUBLIC_URL`
+  to the address in the browser. People return there after they sign in.
 - If other devices use the bundled MQTT broker, set `WATCHDOG_MQTT_BIND`.
   `WATCHDOG_BIND` no longer opens it.
 - If you run Watchdog without Docker and open it from other devices, set
@@ -28,15 +31,14 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
 
 #### Login and roles
 
-- An optional login through an OpenID Connect provider, with
-  `WATCHDOG_AUTH=oidc`. It is off by default. ([#1], [#3])
+- A login through an OpenID Connect provider. ([#1], [#3])
 - Two roles: viewers watch cameras and look back at events, and administrators
   can change everything. ([#9])
 - A Users page where administrators give people access, by email address or user
   ID. Changes apply at once. The settings name the first administrators. ([#9])
 - Access to the API with the provider's access tokens. ([#1])
-- `compose.identity.yaml`, which starts a WSO2 Identity Server to try the login
-  during development. ([#1])
+- `compose.identity.yaml`, which starts a WSO2 Identity Server to try Watchdog
+  with. ([#1])
 
 #### Cameras
 
@@ -80,8 +82,10 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   rules read as sentences. ([#6])
 - Live pictures that are scrolled out of view stop streaming, to save data and
   battery. ([#6])
-- Without a login, Watchdog answers only to IP addresses, `localhost` and the
-  host in `WATCHDOG_PUBLIC_URL`. Other names get status 421. ([#13], [#17])
+- The demo cameras are set up only together with `compose.identity.yaml`. With
+  your own login provider you add them yourself.
+- If settings are missing or wrong, the log names them in plain words instead of
+  showing a Python error.
 - `WATCHDOG_BIND` opens only the web app, no longer the bundled broker. ([#18])
 - Without Docker, the app listens only on `127.0.0.1` unless `WATCHDOG_LISTEN`
   says otherwise. ([#13])
@@ -97,6 +101,10 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   pictures for interlaced video. ([#8])
 - The code is tidied throughout, with more tests, among them the first for MQTT
   delivery. ([#6], [#10], [#11], [#12])
+
+### Removed
+
+- Running without a login.
 
 ### Fixed
 
@@ -130,8 +138,9 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
 
 These changes follow a security audit of the whole app.
 
-- A website can no longer control a Watchdog without a login through the browser
-  of somebody who visits it (DNS rebinding). ([#13], [#17])
+- Everyone has to sign in. Before, anyone who could reach Watchdog could watch
+  every camera and change every setting, and so could a website through the
+  browser of somebody who visited it (DNS rebinding).
 - Other websites can no longer show Watchdog in a frame. ([#13])
 - The web server no longer reveals which files exist outside its folder. ([#13])
 - Requests are limited to 1 MiB, slow clients are cut off, and at most 500

@@ -67,10 +67,11 @@ capture, MQTT or Docker files, also try the demo cameras and say so in the pull
 request:
 
 ```shell
-docker compose --profile demo up --build
+docker compose -f compose.yaml -f compose.identity.yaml --profile demo up --build
 ```
 
-If you change the login, try it against the [local WSO2 server](docs/authentication.md#local-development-with-wso2).
+This also starts a [local WSO2 server](docs/authentication.md#local-development-with-wso2)
+to sign in with. Use it to try changes to the login too.
 
 ## Code style
 

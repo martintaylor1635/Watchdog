@@ -161,11 +161,12 @@ make tracking steadier.
 This is intended. See
 [Access from other devices](deployment.md#access-from-other-devices).
 
-### "Watchdog has no login and does not know the name …"
+### "Watchdog cannot start until these settings are right"
 
-Watchdog has no login of its own and the browser opened it by a name that a
-website could have. Set `WATCHDOG_PUBLIC_URL` to that address, as in
-[Access from other devices](deployment.md#access-from-other-devices).
+The log lists the variables to set or correct in `.env`. Without a login provider
+Watchdog does not start; see
+[Connect your provider](authentication.md#connect-your-provider). If it names
+`WATCHDOG_AUTH`, remove that variable.
 
 ### "Signing in did not work"
 

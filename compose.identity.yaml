@@ -1,11 +1,11 @@
-# Login through a local WSO2 Identity Server, for development only:
+# Login through a local WSO2 Identity Server, to try Watchdog and for
+# development only:
 # docker compose -f compose.yaml -f compose.identity.yaml up --build
 # Browsers resolve every *.localhost name to this machine and Docker resolves
 # the alias below, so both reach the server under the name in its tokens.
 services:
   app:
     environment:
-      WATCHDOG_AUTH: oidc
       WATCHDOG_OIDC_ISSUER: https://identity.localhost:9443/oauth2/token
       WATCHDOG_OIDC_CLIENT_ID: &client-id watchdog_local_client
       WATCHDOG_OIDC_CLIENT_SECRET: &client-secret watchdog_local_secret
@@ -63,14 +63,22 @@ services:
       identity:
         condition: service_healthy
 
+  # Adds the sample cameras and some rules, with --profile demo.
   demo-setup:
+    profiles: [demo]
+    image: python:3.13-slim
+    command: ["python", "/setup.py", "http://app:8080"]
     environment:
       TOKEN_URL: https://identity.localhost:9443/oauth2/token
       CLIENT_ID: *client-id
       CLIENT_SECRET: *client-secret
       SSL_CERT_FILE: *certificate
     volumes:
+      - ./deploy/demo/setup.py:/setup.py:ro
       - identity-tls:/identity:ro
+    depends_on:
+      app:
+        condition: service_healthy
 
 volumes:
   identity-tls:

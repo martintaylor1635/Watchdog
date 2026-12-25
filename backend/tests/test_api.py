@@ -17,7 +17,6 @@ from app_harness import (
     settle,
 )
 from fake_onvif import onvif_device
-from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
 from watchdog_app.storage import EventPage, EventQuery, Storage
 from watchdog_app.web import app as web_app
@@ -343,36 +342,6 @@ async def test_files_beside_the_front_end_stay_unknown(tmp_path: Path) -> None:
         ]
 
     assert [answer.body for answer in answers] == [b"<p>app</p>"] * 3
-
-
-@pytest.mark.parametrize(
-    ("host", "code"),
-    [
-        ("localhost:8080", 200),
-        ("watchdog.localhost", 200),
-        ("192.168.1.20:8080", 200),
-        ("[::1]:8080", 200),
-        ("watchdog.example.com", 200),
-        ("evil.example", 421),
-        ("camera.local", 421),
-        ("camera", 421),
-        ("127.0.0.1.evil.example", 421),
-        ("localhost.evil.example:8080", 421),
-    ],
-)
-@async_test
-async def test_without_a_login_only_own_names_are_served(
-    tmp_path: Path, host: str, code: int
-) -> None:
-    own = NoAuthentication("https://watchdog.example.com")
-    async with running_app(tmp_path, authenticator=own) as app:
-        cameras = await app.fetch("/api/cameras", headers={"Host": host})
-        deleted = await app.fetch(
-            "/api/cameras/any", "DELETE", headers={"Host": host}
-        )
-
-    assert cameras.code == code
-    assert deleted.code == (404 if code == 200 else 421)
 
 
 @async_test

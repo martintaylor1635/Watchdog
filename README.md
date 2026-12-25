@@ -16,20 +16,25 @@ The [user guide](docs/user-guide.md) shows every page.
 
 ## Quick start
 
-You need Docker with Compose. To try it with two sample cameras:
+You need Docker with Compose. To try it with two sample cameras and a local login
+server:
 
 ```shell
-docker compose --profile demo up --build
+docker compose -f compose.yaml -f compose.identity.yaml --profile demo up --build
 ```
 
-Open <http://localhost:8080>. For your own cameras, leave out `--profile demo`
-and add them on the Cameras page.
+Open <http://localhost:8080> and sign in as `demo`.
+[Local development with WSO2](docs/authentication.md#local-development-with-wso2)
+says where to find the password, and why the browser warns about a certificate.
 
-With an NVIDIA GPU, add the GPU file:
+To use it for real, [connect your login provider](docs/authentication.md#connect-your-provider)
+in `.env`, start Watchdog, and add your cameras on the Cameras page:
 
 ```shell
-docker compose -f compose.yaml -f compose.gpu.yaml up --build
+docker compose up --build
 ```
+
+With an NVIDIA GPU, add `-f compose.gpu.yaml` after `-f compose.yaml`.
 
 To watch the alerts arrive:
 
@@ -37,10 +42,10 @@ To watch the alerts arrive:
 docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 ```
 
-**There is no login by default**, so the web app and the MQTT broker listen only
-on this machine. Watchdog can require one through any
-[OpenID Connect provider](docs/authentication.md), where administrators choose
-who may watch and who may change things. Read
+**Everyone has to sign in**, through an
+[OpenID Connect provider](docs/authentication.md) of your choice. Administrators
+decide who may watch and who may change things. The web app and the MQTT broker,
+which has no login, listen only on this machine. Read
 [Access from other devices](docs/deployment.md#access-from-other-devices) before
 you open it to others.
 
@@ -52,7 +57,7 @@ you open it to others.
 | [Connect cameras](docs/cameras.md) | Connect ONVIF, RTSP and analogue cameras |
 | [Detection and alerts](docs/detection-and-alerts.md) | Understand and tune detection, plates and rules |
 | [Deployment](docs/deployment.md) | Install, configure, secure, back up and update |
-| [Authentication](docs/authentication.md) | Require a login, or try it with a local WSO2 server |
+| [Authentication](docs/authentication.md) | Connect your login provider, or try it with a local WSO2 server |
 | [Troubleshooting](docs/troubleshooting.md) | Find out why something does not work |
 | [MQTT events](docs/mqtt.md) | Receive alerts in other software |
 | [HTTP and WebSocket API](docs/api.md) | Control Watchdog from other software |

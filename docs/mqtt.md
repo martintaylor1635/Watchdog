@@ -68,9 +68,8 @@ docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 If two rules match the same detection, each publishes its own event.
 
 The message does not contain the picture. Get it from the web app at
-`/api/events/<id>/snapshot`. If Watchdog has a login, send an
-[access token](authentication.md#programs-that-use-the-api) with that request;
-the example below does not.
+`/api/events/<id>/snapshot`, with an
+[access token](authentication.md#programs-that-use-the-api).
 
 ## Delivery
 
@@ -95,16 +94,21 @@ its connection, the broker sets it within about 45 seconds.
 
 This needs Python and `pip install paho-mqtt`. It keeps its place on the broker
 while it is stopped, skips duplicates, and downloads the picture of each event.
+Set `WATCHDOG_TOKEN` to an access token of a program that has access. Tokens
+expire, so a program that runs for long has to fetch new ones.
 
 ```python
 import json
+import os
 import re
-from urllib.request import urlretrieve
+from pathlib import Path
+from urllib.request import Request, urlopen
 
 from paho.mqtt.client import Client
 from paho.mqtt.enums import CallbackAPIVersion
 
 WATCHDOG = "http://localhost:8080"
+HEADERS = {"Authorization": f"Bearer {os.environ['WATCHDOG_TOKEN']}"}
 seen = set()
 
 
@@ -121,7 +125,8 @@ def on_message(client, userdata, message):
     detection = event["detection"]
     print(event["camera_name"], detection["label"], detection["plate"])
     url = f"{WATCHDOG}/api/events/{event['id']}/snapshot"
-    urlretrieve(url, f"{event['id']}.jpg")
+    with urlopen(Request(url, headers=HEADERS)) as picture:
+        Path(f"{event['id']}.jpg").write_bytes(picture.read())
 
 
 client = Client(

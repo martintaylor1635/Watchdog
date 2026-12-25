@@ -7,10 +7,10 @@ import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { ADD_CAMERA_PARAM, CamerasPage } from './CamerasPage';
 
 const session = {
-  user: null,
+  user: { id: '1', name: 'Ada' },
   role: 'admin',
-  login_url: null,
-  logout_url: null,
+  login_url: '/auth/login',
+  logout_url: '/auth/logout',
 };
 
 function BackButton() {

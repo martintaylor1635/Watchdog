@@ -26,7 +26,7 @@ at the bottom of the screen, elsewhere on the left.
 | Events | Look back at what raised an alert |
 | Rules | Decide what raises an alert |
 | Cameras | Add, change, switch off and delete cameras |
-| Users | Choose who has access, if your installation has a login |
+| Users | Choose who has access |
 
 The last three are only for [administrators](#users).
 
@@ -41,8 +41,7 @@ whatever your device is set to.
 
 ![The sign-in page](images/sign-in.webp)
 
-If your installation has a login, choose **Sign in** and use the account of your
-organisation. You then return to the page you wanted. The **Sign out** button is
+Choose **Sign in** and use the account of your organisation. You then return to the page you wanted. The **Sign out** button is
 at the bottom left, or at the top right on a phone. When your session ends, video
 stops and the login appears again.
 
@@ -280,8 +279,7 @@ Set the cooldown to 0 to hear about every object. Raise it for busy places.
 
 ![The users who have access](images/users.webp)
 
-This page exists only if your installation has a [login](authentication.md), and
-only administrators see it. Choose **Add user**, enter the email address of the
+Only administrators see this page. Choose **Add user**, enter the email address of the
 person's account at your login provider, and choose a role:
 
 | Role | What they can do |

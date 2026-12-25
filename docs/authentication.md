@@ -1,13 +1,7 @@
 # Authentication
 
-Watchdog can require a login. **It is off by default**, and then anyone who can
-open the app can watch every camera and change every setting. `WATCHDOG_AUTH`
-chooses the mechanism:
-
-| Value | Who can use Watchdog |
-| --- | --- |
-| `none` | Everyone who can reach it |
-| `oidc` | People who sign in at your OpenID Connect provider and [have access](#who-has-access) |
+Everyone has to sign in to use Watchdog, through an OpenID Connect provider. It
+does not start until you connect one.
 
 OpenID Connect (OIDC) is the login layer on top of OAuth 2.0. Keycloak, Microsoft
 Entra ID, Okta, Auth0, Google and WSO2 Identity Server all offer it. Watchdog
@@ -28,7 +22,6 @@ whom no administrator added can sign in, but see nothing.
 3. Put the result in `.env`:
 
    ```dotenv
-   WATCHDOG_AUTH=oidc
    WATCHDOG_PUBLIC_URL=https://watchdog.example.com
    WATCHDOG_OIDC_ISSUER=https://login.example.com/realms/home
    WATCHDOG_OIDC_CLIENT_ID=watchdog
@@ -82,6 +75,14 @@ user IDs change, for example because you move to another provider, delete those
 users and add them again. Addresses in `WATCHDOG_OIDC_ADMIN_EMAILS` are not tied
 to an ID: remove them when they pass to somebody else.
 
+### Update from a version without a login
+
+Older versions could run without a login. This one does not start until you have
+[connected a provider](#connect-your-provider), also if `.env` still says
+`WATCHDOG_AUTH=none`: remove that line. Programs that use the API need an
+[access token](#programs-that-use-the-api) from now on. Your cameras, rules and
+events stay.
+
 ### Update from a version without roles
 
 Watchdog does not start until you name an administrator in `.env`. Everyone else
@@ -92,7 +93,7 @@ access until you add them.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `WATCHDOG_AUTH` | `none` | `none` or `oidc` |
+| `WATCHDOG_AUTH` | `oidc` | How people sign in; `oidc` is the only way so far |
 | `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | Where browsers open Watchdog; no path |
 | `WATCHDOG_SESSION_HOURS` | `12` | How long people stay signed in |
 | `WATCHDOG_OIDC_ISSUER` | required | The provider |
@@ -104,8 +105,8 @@ access until you add them.
 | `WATCHDOG_OIDC_SCOPES` | `openid profile email` | What to ask the provider for; must contain `openid` |
 | `WATCHDOG_OIDC_API_AUDIENCE` | none | Allows [access tokens](#programs-that-use-the-api) with this audience |
 
-`required` applies only with `WATCHDOG_AUTH=oidc`. Watchdog does not start if one
-is missing. One of the two lists of administrators must not be empty.
+Watchdog does not start if a required one is missing. One of the two lists of
+administrators must not be empty.
 
 If your provider's certificate comes from a private authority, mount that
 authority's certificate into the container and point `SSL_CERT_FILE` at it, as
@@ -167,7 +168,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/cameras
 
 ## Local development with WSO2
 
-`compose.identity.yaml` adds a WSO2 Identity Server that is ready to use:
+`compose.identity.yaml` adds a WSO2 Identity Server that is ready to use. With
+`--profile demo` you also get [sample cameras](deployment.md#demo-cameras):
 
 ```shell
 docker compose -f compose.yaml -f compose.identity.yaml --profile demo up --build
@@ -180,8 +182,8 @@ before `-f compose.identity.yaml`.
 1. Open <http://localhost:8080> and choose **Sign in**.
 2. The browser warns about the certificate, which was made on your machine. Accept
    it for `identity.localhost`.
-3. Sign in as `demo`, who is an administrator. Each `docker compose up` makes a new password; this shows
-   the current one:
+3. Sign in as `demo`, who is an administrator. Each `docker compose up` makes a
+   new password; this shows the current one:
 
    ```shell
    docker logs --tail 1 watchdog-identity-setup-1
@@ -243,16 +245,15 @@ Every mechanism implements `Authenticator` in
 | Member | Purpose |
 | --- | --- |
 | `session(request)` | Returns whose request this is, or `None` to refuse it |
-| `accounts` | Who has access, for the Users page; `None` if that is decided elsewhere |
-| `serves(host)` | Tells whether to answer requests for a host name |
+| `accounts` | Who has access, for the Users page |
 | `routes()` | Adds the paths that signing in needs, if any |
 | `login_url`, `logout_url` | Tell the web app where to send people |
 
-1. Write the class in `auth/`. A proxy that already identifies people, for
-   example, needs only `session`, which reads a header; `serves` can return `True`.
+1. Write the class in `auth/`.
 2. Add its name to `Settings.auth` in `config.py`, and a settings class if it
    needs its own variables.
-3. Create it in `make_authenticator` in `auth/__init__.py`.
+3. Load those settings in `main.py`, and create the class in `make_authenticator`
+   in `auth/__init__.py`, both by the value of `Settings.auth`.
 4. Pass the variables on in `compose.yaml` and describe them on this page.
 
 The API, the WebSockets and the web app need no changes. New API handlers require

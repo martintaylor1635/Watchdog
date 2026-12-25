@@ -24,10 +24,10 @@ const camera: CameraView = {
 
 const answers = {
   '/api/session': {
-    user: null,
+    user: { id: '1', name: 'Ada' },
     role: 'viewer',
-    login_url: null,
-    logout_url: null,
+    login_url: '/auth/login',
+    logout_url: '/auth/logout',
   },
   '/api/cameras': [camera],
   '/api/events?camera_id=gate&limit=10': { events: [], next_cursor: null },
