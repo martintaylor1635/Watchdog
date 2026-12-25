@@ -48,3 +48,25 @@ def test_plate_without_a_vehicle_follows_the_camera_settings(
     for found in analysed.detections:
         assert (found.box.x1, found.box.y1) == (0.1, 0.1)
         assert (found.box.x2, found.box.y2) == (0.5, 0.5)
+
+
+@pytest.mark.parametrize(
+    ("size", "scaled"),
+    [
+        ((640, 480), (640, 480)),
+        ((2560, 1440), (1280, 720)),
+        ((1080, 1920), (1080, 1920)),
+        ((1280, 20_000), (164, 2560)),
+        ((1, 20_000), (1, 2560)),
+    ],
+)
+def test_pictures_have_a_greatest_width_and_height(
+    size: tuple[int, int], scaled: tuple[int, int]
+) -> None:
+    width, height = size
+    image = np.zeros((height, width, 3), np.uint8)
+    analyser = FrameAnalyser(camera(), [], None, "")
+
+    analysed = analyser.analyse(Frame(image, datetime.now(UTC), 0))
+
+    assert (analysed.width, analysed.height) == scaled

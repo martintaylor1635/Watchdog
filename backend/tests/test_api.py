@@ -20,7 +20,8 @@ from fake_onvif import onvif_device
 from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
 from watchdog_app.storage import EventPage, EventQuery, Storage
-from watchdog_app.web.app import MAX_BODY_BYTES
+from watchdog_app.web.api import MAX_WAITING_SEARCHES
+from watchdog_app.web.app import MAX_BODY_BYTES, MAX_CONNECTIONS
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
 
@@ -337,22 +338,23 @@ async def test_files_beside_the_front_end_stay_unknown(tmp_path: Path) -> None:
     async with running_app(tmp_path / "data", static_dir=static) as app:
         answers = [
             await app.fetch(path)
-            for path in ("/%2e%2e/secret", "/%2e%2e/nothing")
+            for path in ("/%2e%2e/secret", "/%2e%2e/nothing", "/%00")
         ]
 
-    assert [answer.body for answer in answers] == [b"<p>app</p>"] * 2
+    assert [answer.body for answer in answers] == [b"<p>app</p>"] * 3
 
 
 @pytest.mark.parametrize(
     ("host", "code"),
     [
         ("localhost:8080", 200),
-        ("watchdog", 200),
-        ("Garage.local.", 200),
+        ("watchdog.localhost", 200),
         ("192.168.1.20:8080", 200),
         ("[::1]:8080", 200),
         ("watchdog.example.com", 200),
         ("evil.example", 421),
+        ("camera.local", 421),
+        ("camera", 421),
         ("127.0.0.1.evil.example", 421),
         ("localhost.evil.example:8080", 421),
     ],
@@ -447,3 +449,66 @@ async def test_onvif_streams_are_listed_or_the_problem(tmp_path: Path) -> None:
     assert not any(b"hunter2" in r.body for r in refused)
     assert created["url"] == f"onvif://viewer:***@127.0.0.1:{device.port}"
     assert created["analogue"] is True
+
+
+@async_test
+async def test_connections_beyond_the_limit_are_closed(
+    tmp_path: Path,
+) -> None:
+    async with running_app(tmp_path) as app:
+        sockets = [await app.connect("/ws/updates") for _ in range(3)]
+        idle = [
+            await asyncio.open_connection("127.0.0.1", app.port)
+            for _ in range(MAX_CONNECTIONS)
+        ]
+        async with asyncio.timeout(5):
+            reader, extra = await asyncio.open_connection(
+                "127.0.0.1", app.port
+            )
+            assert await reader.read() == b""
+            extra.close()
+            for _, writer in idle:
+                writer.close()
+                await writer.wait_closed()
+            while (await app.fetch("/api/health")).code != 200:
+                await asyncio.sleep(0.01)
+
+    assert len(sockets) == 3
+
+
+@async_test
+async def test_searches_beyond_the_limit_are_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    release = threading.Event()
+
+    def slow_search(_storage: Storage, _query: EventQuery) -> EventPage:
+        release.wait(5)
+        return EventPage([], None)
+
+    monkeypatch.setattr(Storage, "events", slow_search)
+    async with running_app(tmp_path) as app:
+        clients = [
+            asyncio.create_task(get_status(app.port, "/api/events"))
+            for _ in range(MAX_WAITING_SEARCHES + 1)
+        ]
+        async with asyncio.timeout(5):
+            done, waiting = await asyncio.wait(
+                clients, return_when=asyncio.FIRST_COMPLETED
+            )
+            release.set()
+            answers = await asyncio.gather(*waiting)
+            later = await get_status(app.port, "/api/events")
+
+    assert [task.result() for task in done] == [503]
+    assert set(answers) == {200}
+    assert later == 200
+
+
+async def get_status(port: int, path: str) -> int:
+    """Send a request of its own; the usual client allows ten at a time."""
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(f"GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
+    status_line = await reader.readline()
+    writer.close()
+    return int(status_line.split()[1])

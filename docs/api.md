@@ -45,6 +45,7 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | 405 | The path does not support this method |
 | 415 | The `Content-Type` is not `application/json` |
 | 422 | A value is not valid; see `fields` |
+| 503 | Too many searches for events are waiting; try again later |
 
 ## Overview
 
@@ -150,11 +151,12 @@ This returns 201 and the camera:
 `status.state` is `connecting`, `online`, `error` or `disabled`. `message`
 explains an error, without the address, as viewers see it too.
 
-**Passwords are not returned.** They appear as `***`, and a URL with `***` as its
-password is refused. This also covers options in the path or query named
-`password`, `passwd`, `pass`, `pwd`, `pw` or `psw`. If a camera takes the password
-in another place, administrators can see it. Viewers get `null` instead of the
-URL. To keep the stored URL, leave `url` out of the `PATCH`.
+**Passwords are not returned.** They appear as `***`, and a URL with `***` as
+its password is refused. This also covers options in the path or query named
+`password`, `passwd`, `pass`, `pwd`, `pw` or `psw`. If a camera takes the
+password in another place, administrators can see it. An unencoded `@` in a path
+looks like the end of a login; write it as `%40`. Viewers get `null` instead of
+the URL. To keep the stored URL, leave `url` out of the `PATCH`.
 
 A `PATCH` that changes anything restarts the camera. `DELETE` returns 204, closes
 its live connections, and keeps its events.
@@ -318,8 +320,8 @@ The server sends one binary message for each analysed picture:
 ```
 
 `detections` holds the same objects as `detection` in an event. `width` and
-`height` are those of the JPEG, which is at most 1280 pixels wide. `inference_ms`
-includes plate reading.
+`height` are those of the JPEG, which is at most 1280 pixels wide and 2560 high.
+`inference_ms` includes plate reading.
 
 - A client that is slow to receive misses pictures; it does not fall behind.
 - A camera that is disabled or failing sends nothing, and the connection stays

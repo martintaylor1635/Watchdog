@@ -60,6 +60,8 @@ login goes in clear text to a device that asks for it that way (RTSP Basic), as
 some real cameras do. Therefore:
 
 - check the address before you enter a password;
+- add only devices that you trust: a camera can also send Watchdog on to another
+  address in your network, although it does not see the answer;
 - give the camera a **separate user** that can only view video, with a password
   that you use nowhere else;
 - keep cameras in a network of their own if you can.

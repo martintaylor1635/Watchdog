@@ -169,7 +169,7 @@ least once".
 | --- | --- |
 | Camera unreachable or stream lost | Error state, then retries after 1, 2, 4 … up to 30 s |
 | Unexpected error in a camera thread | Logged with its traceback; the camera restarts after 10 s |
-| Model missing or broken | That camera shows an error until it is changed or the app restarts |
+| Model missing or broken | That camera shows an error until it is changed, switched off and on, or the app restarts |
 | Broker down or refusing the login | Events queue in SQLite; reconnects continue |
 | Login provider down | Nobody can sign in; existing sessions go on |
 | Slow live viewer | Skips frames |

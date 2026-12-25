@@ -75,6 +75,10 @@ def test_capture_address_is_taken_apart() -> None:
             "rtsp://cam/user=admin&password=pw&channel=1",
             "rtsp://cam/user=admin&password=***&channel=1",
         ),
+        (
+            "rtsp://cam/user=a_password=p_w_channel=1_stream=0.sdp",
+            "rtsp://cam/user=a_password=***_channel=1_stream=0.sdp",
+        ),
         ("rtsp://cam/live?usr=a&PWD=p/w?", "rtsp://cam/live?usr=a&PWD=***"),
     ],
 )

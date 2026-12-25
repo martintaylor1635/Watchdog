@@ -6,7 +6,7 @@ from vision_fakes import FakeModel, rows
 
 from watchdog_app.config import Settings
 from watchdog_app.vision.detector import ModelError, Predictor
-from watchdog_app.vision.models import ModelRegistry
+from watchdog_app.vision.models import ModelFactory, ModelRegistry
 
 
 class RecordingFactory:
@@ -31,9 +31,7 @@ def dirs(tmp_path: Path) -> tuple[Path, Path]:
     return builtin, user
 
 
-def registry(
-    dirs: tuple[Path, Path], factory: RecordingFactory
-) -> ModelRegistry:
+def registry(dirs: tuple[Path, Path], factory: ModelFactory) -> ModelRegistry:
     builtin, user = dirs
     settings = Settings(builtin_models_dir=builtin, models_dir=user)
     return ModelRegistry(settings, factory)
@@ -111,7 +109,7 @@ def test_describe_skips_a_broken_model_with_a_warning(
         models.load("broken.pt")
 
 
-def test_broken_file_is_tried_again_only_once_it_changed(
+def test_model_list_tries_a_broken_file_again_once_it_changed(
     dirs: tuple[Path, Path],
 ) -> None:
     broken = dirs[1] / "broken.pt"
@@ -120,10 +118,29 @@ def test_broken_file_is_tried_again_only_once_it_changed(
     models = registry(dirs, factory)
 
     assert models.describe() == models.describe() == []
-    with pytest.raises(ModelError, match="bad file"):
-        models.load("broken.pt")
     assert len(factory.paths) == 1
 
     broken.write_bytes(b"another attempt")
     models.describe()
     assert len(factory.paths) == 2
+
+
+def test_camera_gets_a_model_once_the_reason_for_its_failure_is_gone(
+    dirs: tuple[Path, Path],
+) -> None:
+    (dirs[1] / "large.pt").touch()
+    full = True
+
+    def load(path: Path, _device: str) -> Predictor:
+        if full:
+            raise RuntimeError("/secret/path: the GPU is full")
+        return FakeModel(path.name, rows())
+
+    models = registry(dirs, load)
+    with pytest.raises(ModelError, match="The log says why") as failure:
+        models.load("large.pt")
+    full = False
+
+    assert "secret" not in str(failure.value)
+    assert models.load("large.pt")
+    assert [info.name for info in models.describe()] == ["large.pt"]

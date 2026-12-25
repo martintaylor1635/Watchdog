@@ -155,10 +155,11 @@ watchdog.example.com {
 
 If Watchdog itself has no login, also set `WATCHDOG_PUBLIC_URL` to the address in
 the browser, such as `https://watchdog.example.com`. **Without a login, Watchdog
-answers only to names that no website can have**: that address, IP addresses, names
-without a dot, and names that end in `.local`, `.lan`, `.internal`, `.home.arpa`
-or `.localhost`. Otherwise a website could point its own name at Watchdog and
-control it through the browser of anyone who visits.
+answers only to that address, IP addresses and `localhost`**. Otherwise a website,
+or a device in your network with a name such as `camera.local`, could point its own
+name at Watchdog and control it through the browser of anyone who visits. Programs
+in other containers that use a name such as `app` need the header
+`Host: localhost`.
 
 Other websites cannot show Watchdog in a frame.
 

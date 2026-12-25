@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -78,21 +79,35 @@ def test_events_until_a_time_include_all_that_share_it(
     assert all_pages(storage, query) == ["second", "first", "before"]
 
 
-@pytest.mark.usefixtures("storage")
-@pytest.mark.parametrize("column", ["camera_id", "label"])
+@pytest.mark.parametrize(
+    ("query", "column"),
+    [
+        (EventQuery(camera_id="none"), "camera_id"),
+        (EventQuery(label="none"), "label"),
+    ],
+)
 def test_filters_without_a_match_do_not_read_every_event(
-    tmp_path: Path, column: str
+    storage: Storage,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    query: EventQuery,
+    column: str,
 ) -> None:
-    filtered = {
-        "camera_id": "SELECT body FROM events WHERE camera_id = 'none'",
-        "label": "SELECT body FROM events WHERE label = 'none'",
-    }
-    newest_first = " ORDER BY occurred_us DESC, seq DESC LIMIT 1"
+    statements: list[str] = []
+    connect = sqlite3.connect
 
+    def traced(*args: Any, **options: Any) -> sqlite3.Connection:
+        connection: sqlite3.Connection = connect(*args, **options)
+        connection.set_trace_callback(statements.append)
+        return connection
+
+    monkeypatch.setattr(sqlite3, "connect", traced)
+    storage.events(query)
+    monkeypatch.undo()
+
+    [sql] = [text for text in statements if text.startswith("SELECT")]
     with closing(sqlite3.connect(tmp_path / "watchdog.db")) as db:
-        plan = db.execute(
-            "EXPLAIN QUERY PLAN " + filtered[column] + newest_first
-        ).fetchall()
+        plan = db.execute(f"EXPLAIN QUERY PLAN {sql}").fetchall()
 
     assert [step[-1].partition(" (")[2] for step in plan] == [f"{column}=?)"]
 
@@ -115,9 +130,11 @@ def test_outbox_keeps_unacknowledged_events_in_order_across_restarts(
     storage.close()
 
     with closing(Storage(tmp_path)) as reopened:
-        unpublished = [e.id for e in reopened.unpublished()]
+        unpublished = [e.id for e in reopened.unpublished(5)]
+        oldest = [e.id for e in reopened.unpublished(1)]
 
     assert unpublished == ["late", "third"]
+    assert oldest == ["late"]
 
 
 def test_purge_removes_old_events_with_their_snapshots(

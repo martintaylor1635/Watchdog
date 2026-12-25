@@ -25,6 +25,9 @@ from watchdog_app.vision.plates import (
 
 JPEG_QUALITY = 80
 JPEG_MAX_WIDTH = 1280
+JPEG_MAX_HEIGHT = 2560
+"""Room for upright pictures; without it a camera could fill the disk with
+very high ones."""
 FPS_WINDOW = 30
 
 
@@ -145,11 +148,12 @@ def _clamp(value: float) -> float:
 
 
 def _encode_jpeg(image: Image) -> tuple[bytes, int, int]:
-    """Encode for viewers, scaled down to at most JPEG_MAX_WIDTH."""
+    """Encode for viewers, scaled down to the greatest size they get."""
     height, width = image.shape[:2]
-    if width > JPEG_MAX_WIDTH:
-        height = round(height * JPEG_MAX_WIDTH / width)
-        width = JPEG_MAX_WIDTH
+    scale = min(JPEG_MAX_WIDTH / width, JPEG_MAX_HEIGHT / height)
+    if scale < 1:
+        width = max(1, round(width * scale))
+        height = max(1, round(height * scale))
         image = np.asarray(
             cv2.resize(image, (width, height), interpolation=cv2.INTER_AREA),
             dtype=np.uint8,

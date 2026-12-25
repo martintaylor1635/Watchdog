@@ -27,8 +27,8 @@ UNSAFE_TOPIC_CHARACTERS = re.compile(r"[^A-Za-z0-9_-]")
 class Outbox(Protocol):
     """Events waiting for the broker's acknowledgement."""
 
-    def unpublished(self) -> list[Event]:
-        """Return the events not yet acknowledged, oldest first."""
+    def unpublished(self, limit: int) -> list[Event]:
+        """Return the oldest events not yet acknowledged."""
 
     def mark_published(self, event_id: str) -> None:
         """Record that the broker acknowledged an event."""
@@ -182,15 +182,12 @@ class MqttPublisher:
     def _send_waiting(self) -> None:
         """Send unpublished events, as many as may be in flight."""
         in_flight = set(self._in_flight.values())
-        waiting = [
-            event
-            for event in self._outbox.unpublished()
-            if event.id not in in_flight
-        ]
-        room = MAX_IN_FLIGHT - len(in_flight)
-        for event in waiting[:room]:
-            self._send(event)
-        self._behind = len(waiting) > room
+        # Those in flight are the oldest, so they are among these.
+        oldest = self._outbox.unpublished(MAX_IN_FLIGHT)
+        for event in oldest:
+            if event.id not in in_flight:
+                self._send(event)
+        self._behind = len(oldest) == MAX_IN_FLIGHT
 
     def _handle_disconnected(self, reason: str) -> None:
         if self.connected:
