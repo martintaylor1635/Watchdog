@@ -89,6 +89,8 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   your own login provider you add them yourself.
 - If settings are missing or wrong, the log names them in plain words instead of
   showing a Python error.
+- `WATCHDOG_VEHICLE_LABELS` takes labels separated by commas. A JSON list still
+  works.
 - `WATCHDOG_BIND` opens only the web app, no longer the bundled broker. ([#18])
 - Without Docker, the app listens only on `127.0.0.1` unless `WATCHDOG_LISTEN`
   says otherwise. ([#13])

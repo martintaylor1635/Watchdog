@@ -1,5 +1,6 @@
 """Application settings, read from `WATCHDOG_*` environment variables."""
 
+import json
 from pathlib import Path
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -28,15 +29,19 @@ def _origin(url: str) -> str:
     return url.rstrip("/")
 
 
-def _split_at_commas(text: object) -> object:
+def _read_list(text: object) -> object:
+    """Split a list at its commas, or read it as JSON if it looks like it."""
     if not isinstance(text, str):
         return text
+    if text.lstrip().startswith("["):
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            raise ValueError("is not a valid JSON list") from None
     return [item for part in text.split(",") if (item := part.strip())]
 
 
-type CommaSeparated[T] = Annotated[
-    frozenset[T], NoDecode, BeforeValidator(_split_at_commas)
-]
+type ListOf[T] = Annotated[frozenset[T], NoDecode, BeforeValidator(_read_list)]
 
 
 class Settings(BaseSettings):
@@ -77,7 +82,7 @@ class Settings(BaseSettings):
     """Stock models shipped with the image."""
     device: str = "cpu"
     """Torch device for detection, such as `cpu` or `cuda:0`."""
-    vehicle_labels: frozenset[str] = frozenset(
+    vehicle_labels: ListOf[str] = frozenset(
         {"car", "truck", "bus", "motorcycle", "van", "vehicle"}
     )
     """Labels whose detections are searched for number plates."""
@@ -111,9 +116,9 @@ class OidcSettings(BaseSettings):
     client_id: str
     client_secret: SecretStr
     scopes: str = "openid profile email"
-    admin_emails: CommaSeparated[Email] = frozenset()
+    admin_emails: ListOf[Email] = frozenset()
     """People who are always administrators."""
-    admin_ids: CommaSeparated[UserId] = frozenset()
+    admin_ids: ListOf[UserId] = frozenset()
     """The same, by the `sub` claim that the provider sends for them."""
     trust_emails: bool = False
     """Accept addresses that the provider does not say it has verified."""

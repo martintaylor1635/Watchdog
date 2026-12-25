@@ -111,7 +111,7 @@ from `.env`. Set them in a file named `compose.override.yaml`:
 services:
   app:
     environment:
-      WATCHDOG_VEHICLE_LABELS: '["car", "truck", "bus", "forklift"]'
+      WATCHDOG_VEHICLE_LABELS: car, truck, bus, forklift
 ```
 
 Compose reads that file by itself only when you use neither `-f` nor
@@ -122,7 +122,7 @@ Compose reads that file by itself only when you use neither `-f` nor
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
 | `WATCHDOG_MQTT_CA_FILE` | public authorities | File with the certificate that [your broker's](#use-your-own-broker) is signed with |
-| `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, as a JSON list |
+| `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, separated by commas |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
 | `WATCHDOG_PLATE_OCR` | `cct-xs-v2-global-model` | Model that reads plates |
