@@ -71,7 +71,8 @@ the MQTT broker.
 
 Every enabled camera has a tile with its name and frame rate. The dot is green
 while its picture is live. If a camera is not online, the top of the page says
-how many are, such as **5/7 online**. Select a tile for the large view.
+how many are, such as **5/7 online**, or just **5/7** on a phone. Select a tile
+for the large view.
 
 Each detected object has a box, a label and, on larger pictures, the model's
 confidence. A yellow tag shows a number plate. The **Detection boxes** button

@@ -109,8 +109,17 @@ function OnlineSummary({ cameras }: { cameras: readonly CameraView[] }) {
   ).length;
   if (online === cameras.length) return null;
   return (
-    <Typography variant="body2" noWrap sx={{ color: 'text.secondary' }}>
-      {online}/{cameras.length} online
+    <Typography
+      variant="body2"
+      noWrap
+      title="Cameras online"
+      sx={{ flexShrink: 0, color: 'text.secondary' }}
+    >
+      {online}/{cameras.length}
+      {/* The phone header has no room for the word next to its buttons. */}
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+        {' online'}
+      </Box>
     </Typography>
   );
 }
