@@ -6,7 +6,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
-from urllib.parse import urlsplit
 
 import cv2
 import numpy as np
@@ -36,7 +35,10 @@ class VideoSource(Protocol):
 
 
 class SourceError(Exception):
-    """A camera cannot be opened; the message tells people why."""
+    """A camera cannot be opened; the message tells people why.
+
+    Everyone who may watch sees it, so it must not contain the address.
+    """
 
 
 StreamOpener = Callable[[str], VideoSource | None]
@@ -62,15 +64,6 @@ def open_stream(url: str) -> VideoSource | None:
         return capture
     capture.release()
     return None
-
-
-def describe_address(url: str) -> str:
-    """Name the camera's host and port without credentials or path."""
-    parts = urlsplit(url)
-    if parts.scheme == "v4l2":
-        return parts.path
-    host = parts.hostname or "unknown host"
-    return f"{host}:{parts.port}" if parts.port else host
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +107,6 @@ def capture_frames(
     report: StatusReport,
 ) -> None:
     """Decode frames into `latest` until stopped, retrying with backoff."""
-    address = describe_address(url)
     delay = FIRST_RETRY_S
     while not stopped.is_set():
         try:
@@ -128,7 +120,7 @@ def capture_frames(
                 source.release()
             if received:
                 delay = FIRST_RETRY_S
-            problem = f"Lost the stream from the camera at {address}."
+            problem = "Lost the stream from the camera."
         if stopped.is_set():
             return
         report(CameraState.ERROR, f"{problem} Retrying in {delay:g} s.")
@@ -140,9 +132,8 @@ def _open(opener: StreamOpener, url: str) -> VideoSource:
     source = opener(url)
     if source is None:
         raise SourceError(
-            f"Cannot connect to the camera at {describe_address(url)}. Check "
-            "the address, user name and password, and that the camera is "
-            "on the network."
+            "Cannot connect to the camera. Check the address, user name and "
+            "password, and that the camera is on the network."
         )
     return source
 

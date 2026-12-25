@@ -133,7 +133,7 @@ def test_analysed_frames_carry_scaled_jpeg_and_fractional_boxes(
     ]
 
 
-def test_reconnects_after_failures_and_reports_without_password(
+def test_reconnects_after_failures_and_reports_without_address(
     recorder: Recorder, make_manager: Callable[..., CameraManager]
 ) -> None:
     sources = iter([None, Source(frames=3), Source()])
@@ -150,8 +150,15 @@ def test_reconnects_after_failures_and_reports_without_password(
         CameraState.ONLINE,
     ]
     messages = [s.message or "" for s in recorder.statuses[1::2]]
-    assert all("cam.local:554" in message for message in messages)
-    assert not any("s3cret" in message for message in messages)
+    assert ["Cannot connect" in message for message in messages] == [
+        True,
+        False,
+    ]
+    assert not any(
+        secret in message
+        for message in messages
+        for secret in ("cam.local", "554", "s3cret")
+    )
 
 
 def test_no_listener_is_called_after_stop_returns(

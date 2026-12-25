@@ -90,8 +90,9 @@ def test_problems_are_explained(
 ) -> None:
     card.install(monkeypatch, tmp_path)
 
-    with pytest.raises(SourceError, match=message):
+    with pytest.raises(SourceError, match=message) as caught:
         capture_card.open_card(PAL_CARD)
+    assert PAL_CARD.device not in str(caught.value)
 
 
 def test_adapter_without_settings_still_works(
@@ -106,8 +107,9 @@ def test_adapter_without_settings_still_works(
 
 
 def test_missing_card_is_explained() -> None:
-    with pytest.raises(SourceError, match="no capture card"):
+    with pytest.raises(SourceError, match="no capture card") as caught:
         capture_card.open_card(CaptureAddress("/dev/video987", None, None))
+    assert "video987" not in str(caught.value)
 
 
 @pytest.mark.parametrize(

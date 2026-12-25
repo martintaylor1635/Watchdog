@@ -48,7 +48,11 @@ SECURITY = (
 
 
 class OnvifError(Exception):
-    """An ONVIF device cannot be used; the message is meant for people."""
+    """An ONVIF device cannot be used; the message is meant for people.
+
+    It becomes the camera's status, which viewers see, so it must not
+    contain the address.
+    """
 
 
 class RefusedError(OnvifError):
@@ -65,7 +69,6 @@ class SoapClient:
     """Calls the services of one device on behalf of one user."""
 
     def __init__(self, host: str, username: str, password: str) -> None:
-        self._host = host
         self._username = username
         self._password = password
         self.clock_offset = timedelta()
@@ -103,8 +106,8 @@ class SoapClient:
             raise self._refusal(error) from None
         except (URLError, OSError, HTTPException):
             raise OnvifError(
-                f"Cannot connect to {self._host}. Check the address, and "
-                "that ONVIF is switched on in the device."
+                "Cannot connect to the device. Check the address, and that "
+                "ONVIF is switched on in the device."
             ) from None
         except ValueError:
             # The device wants a kind of login that urllib does not know.
@@ -132,7 +135,7 @@ class SoapClient:
             return parse_xml(answer)
         except InvalidXmlError:
             raise OnvifError(
-                f"{self._host} does not answer like an ONVIF device."
+                "The device does not answer like an ONVIF device."
             ) from None
 
     def _refusal(self, error: HTTPError) -> OnvifError:
@@ -153,7 +156,7 @@ class SoapClient:
         if any(code.endswith("NotAuthorized") for code in codes):
             return RefusedError()
         return OnvifError(
-            f"{self._host} could not answer an ONVIF request "
+            "The device could not answer an ONVIF request "
             f"(status {error.code})."
         )
 

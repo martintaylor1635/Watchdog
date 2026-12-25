@@ -148,7 +148,7 @@ This returns 201 and the camera:
 | `analogue` | true or false | `false` | Corrects [analogue video](cameras.md#analogue-cameras) |
 
 `status.state` is `connecting`, `online`, `error` or `disabled`. `message`
-explains an error.
+explains an error, without the address, as viewers see it too.
 
 **Passwords are never returned.** They appear as `***`, and a URL with `***` as
 its password is refused. Viewers get `null` instead of the URL. To keep the stored URL, leave `url` out of the `PATCH`.

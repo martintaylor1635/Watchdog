@@ -121,8 +121,9 @@ def test_other_devices_are_refused(
 ) -> None:
     device.answer = answer
 
-    with pytest.raises(OnvifError):
+    with pytest.raises(OnvifError) as caught:
         describe_device(OnvifAddress.parse(device.url))
+    assert "127.0.0.1" not in str(caught.value)
 
 
 def test_absurd_numbers_count_as_missing(device: FakeOnvifDevice) -> None:
@@ -181,8 +182,9 @@ def test_unreachable_device_is_an_onvif_error() -> None:
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
-        with pytest.raises(OnvifError, match="Cannot connect"):
+        with pytest.raises(OnvifError, match="Cannot connect") as caught:
             describe_device(OnvifAddress.parse(f"onvif://127.0.0.1:{port}"))
+    assert "127.0.0.1" not in str(caught.value)
 
 
 MATCH = """<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope"
