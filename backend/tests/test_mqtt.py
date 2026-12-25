@@ -1,4 +1,5 @@
 import asyncio
+import gc
 import ssl
 import threading
 from datetime import UTC, datetime, timedelta
@@ -188,11 +189,9 @@ def self_signed(path: Path, address: str) -> ssl.SSLContext:
     ],
     ids=["good", "unknown authority", "other name"],
 )
-# Paho leaves a socket whose certificate it refused to the garbage collector.
-@pytest.mark.filterwarnings(
-    "ignore:Exception ignored in. <ssl.SSLSocket"
-    ":pytest.PytestUnraisableExceptionWarning"
-)
+# Paho leaves a socket whose certificate it refused to the garbage collector,
+# which must not come across it during another test.
+@pytest.mark.filterwarnings("ignore:unclosed <ssl.SSLSocket:ResourceWarning")
 @async_test
 async def test_encrypted_connection_needs_a_valid_certificate(
     tmp_path: Path,
@@ -217,6 +216,7 @@ async def test_encrypted_connection_needs_a_valid_certificate(
                 await asyncio.sleep(0.01)
         connected = publisher.connected
         publisher.close()
+        gc.collect()
 
     assert connected == (problem is None)
     assert (problem or "") in caplog.text
