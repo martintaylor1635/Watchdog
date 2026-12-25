@@ -1,3 +1,5 @@
+import errno
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -194,6 +196,36 @@ def test_a_flood_of_events_does_not_wait_for_the_next_purge(
 
     assert most == 5 + SURPLUS_BATCH - 1
     assert newest == f"e{3 * SURPLUS_BATCH - 1}"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs POSIX permissions")
+@pytest.mark.parametrize("exists", [False, True])
+def test_other_local_users_cannot_open_the_data(
+    tmp_path: Path, exists: bool
+) -> None:
+    data_dir = tmp_path / "parent" / "data"
+    if exists:
+        data_dir.mkdir(parents=True)
+        data_dir.chmod(0o755)
+
+    Storage(data_dir).close()
+
+    assert data_dir.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_directory_of_somebody_else_still_works(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def refuse(_path: Path, _mode: int) -> None:
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(Path, "chmod", refuse)
+    with closing(Storage(tmp_path)) as storage:
+        storage.add_event(event("kept"), b"kept")
+
+    assert "Operation not permitted" in caplog.text
 
 
 def test_snapshots_without_events_are_removed_at_start(

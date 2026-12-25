@@ -166,6 +166,8 @@ These changes follow a security audit of the whole app.
   person who is added with the same email address.
 - A camera password is also masked if the user name contains an `@`, as email
   addresses do.
+- Without Docker, other users of the machine can no longer open the data
+  directory, which holds camera passwords and pictures.
 - The image builds only with the known file of the built-in detection model, as
   loading a model can run code hidden in it. ([#18])
 - The example MQTT subscriber checks event IDs before it uses them as file names.

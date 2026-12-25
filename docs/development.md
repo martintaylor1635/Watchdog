@@ -38,7 +38,7 @@ PowerShell, compare the output of `Get-FileHash builtin-models/yolo26n.pt`
 instead, and in version 5 write `curl.exe` instead of `curl`.
 
 The app listens on `127.0.0.1` at port 8080, stores its data in
-`backend/data`, reads your own models from `backend/models`, and looks for a
+`backend/data`, which only your user can open, reads your own models from `backend/models`, and looks for a
 broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`;
 `npm run dev` works only with port 8080. For the GPU, use `--extra gpu` and set
 `WATCHDOG_DEVICE=cuda:0`.

@@ -108,8 +108,9 @@ class Storage:
     def __init__(
         self, data_dir: Path, max_events_per_camera: int = sys.maxsize
     ) -> None:
+        _make_private(data_dir)
         self.snapshot_dir = data_dir / "snapshots"
-        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+        self.snapshot_dir.mkdir(exist_ok=True)
         self._path = data_dir / "watchdog.db"
         self._db = sqlite3.connect(self._path, autocommit=True)
         self._db.execute("PRAGMA journal_mode = WAL")
@@ -313,6 +314,23 @@ class Storage:
             if not self.has_event(path.stem):
                 log.info("Removing snapshot without event: %s", path.name)
                 path.unlink(missing_ok=True)
+
+
+def _make_private(data_dir: Path) -> None:
+    """Create the directory if needed, and keep other local users out of it.
+
+    It holds camera passwords and pictures of people.
+    """
+    data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        data_dir.chmod(0o700)
+    except OSError as error:
+        # A mounted directory can belong to somebody else.
+        log.warning(
+            "Other users of this machine may be able to read %s: %s",
+            data_dir,
+            error.strerror,
+        )
 
 
 def _parse_cursor(cursor: str) -> tuple[int, int]:

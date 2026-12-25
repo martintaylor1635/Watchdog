@@ -38,7 +38,6 @@ async def serve(settings: Settings, oidc: OidcSettings) -> None:
     """Serve until SIGINT or SIGTERM, then shut everything down."""
     stopping = asyncio.Event()
     _stop_on_signals(stopping)
-    settings.data_dir.mkdir(parents=True, exist_ok=True)
     storage = Storage(settings.data_dir, settings.max_events_per_camera)
     authenticator = make_authenticator(settings, oidc, storage)
     models = ModelRegistry(settings)
