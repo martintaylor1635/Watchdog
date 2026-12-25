@@ -1,31 +1,17 @@
 import { act, render, screen } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import type { CameraView } from '../api/types';
 import { SessionProvider } from '../session/SessionProvider';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { frameMessage, testHeader } from '../test/frameMessage';
 import { stubLivePictures } from '../test/stubLivePictures';
+import { testCamera } from '../test/testCamera';
 import { testSession } from '../test/testSession';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { CameraPage } from './CameraPage';
 
-const camera: CameraView = {
-  id: 'gate',
-  name: 'Gate',
-  url: null,
-  enabled: true,
-  models: ['yolo26n.pt'],
-  labels: [],
-  confidence: 0.4,
-  anpr: false,
-  max_fps: 15,
-  analogue: false,
-  status: { camera_id: 'gate', state: 'online', message: null },
-};
-
 const answers = {
   '/api/session': testSession('viewer'),
-  '/api/cameras': [camera],
+  '/api/cameras': [testCamera()],
   '/api/events?camera_id=gate&limit=10': { events: [], next_cursor: null },
 };
 

@@ -1,22 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { CameraView } from '../api/types';
+import { testCamera } from '../test/testCamera';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { CameraFormDialog } from './CameraFormDialog';
 
-const camera: CameraView = {
-  id: 'gate',
-  name: 'Gate',
+const camera = testCamera({
   url: 'rtsp://admin:***@10.0.0.5:554/stream1',
-  enabled: true,
-  models: ['yolo26n.pt'],
-  labels: [],
-  confidence: 0.4,
   anpr: true,
-  max_fps: 15,
-  analogue: false,
-  status: { camera_id: 'gate', state: 'online', message: null },
-};
+});
 
 function serve(patchResponse: () => Response) {
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
