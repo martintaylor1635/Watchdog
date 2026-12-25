@@ -1,13 +1,21 @@
 import Box from '@mui/material/Box';
 import { useEffect, useRef, useState } from 'react';
-import { snapshotUrl } from '../api/client';
+import { ApiError, loadSnapshot } from '../api/client';
 import type { Event } from '../api/types';
 import { labelText } from '../common/detectionDisplay';
 import { SceneRenderer } from '../live/SceneRenderer';
 
 interface Loaded {
   eventId: string;
-  found: boolean;
+  /** Why there is no picture; null when it is shown. */
+  problem: string | null;
+}
+
+function problemText(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'The snapshot cannot be shown.';
+  return error.status === 404
+    ? 'No snapshot is kept for this event.'
+    : error.message;
 }
 
 /**
@@ -26,20 +34,20 @@ export function SnapshotView({ event }: { event: Event }) {
     if (!canvas) return;
     const renderer = new SceneRenderer(canvas);
     let current = true;
-    fetch(snapshotUrl(event.id))
-      .then(async (response) => {
-        if (!response.ok) throw new Error(response.statusText);
-        const bitmap = await createImageBitmap(await response.blob());
+    loadSnapshot(event.id)
+      .then(async (jpeg) => {
+        const bitmap = await createImageBitmap(jpeg);
         if (!current) {
           bitmap.close();
           return;
         }
         setRatio(bitmap.width / bitmap.height);
         renderer.show(bitmap, [event.detection]);
-        setLoaded({ eventId: event.id, found: true });
+        setLoaded({ eventId: event.id, problem: null });
       })
-      .catch(() => {
-        if (current) setLoaded({ eventId: event.id, found: false });
+      .catch((failure: unknown) => {
+        if (!current) return;
+        setLoaded({ eventId: event.id, problem: problemText(failure) });
       });
     return () => {
       current = false;
@@ -49,7 +57,7 @@ export function SnapshotView({ event }: { event: Event }) {
 
   // Never show the previous event's picture next to this one's details.
   const settled = loaded?.eventId === event.id;
-  const shown = settled && loaded.found;
+  const shown = settled && loaded.problem === null;
   return (
     <Box
       sx={{
@@ -84,9 +92,7 @@ export function SnapshotView({ event }: { event: Event }) {
             color: 'text.secondary',
           }}
         >
-          {settled
-            ? 'No snapshot is kept for this event.'
-            : 'Loading snapshot…'}
+          {settled ? loaded.problem : 'Loading snapshot…'}
         </Box>
       )}
     </Box>
