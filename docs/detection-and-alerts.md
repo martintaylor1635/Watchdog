@@ -51,10 +51,10 @@ appearance. As a result:
 
 ## Number plate recognition (ANPR)
 
-ANPR is also called ALPR or licence plate recognition. Reading happens in two steps: one model finds the plate inside a vehicle's box,
-and another reads its characters. A plate is reported only after **two reads
-agree**. After three matching reads Watchdog stops reading that vehicle, which
-keeps the cost low.
+ANPR is also called ALPR or licence plate recognition. Reading happens in two
+steps: one model finds the plate inside a vehicle's box, and another reads its
+characters. A plate is reported only after **two reads agree**. After three
+matching reads Watchdog stops reading that vehicle, which keeps the cost low.
 
 If no vehicle is in view, Watchdog searches the whole picture once a second. This
 covers cameras so close that only the plate is visible. Such a plate appears with
