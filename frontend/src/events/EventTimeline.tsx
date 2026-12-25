@@ -30,7 +30,7 @@ export const timelineItemsStyle = {
 
 /** Events newest first under the day they happened; one opens large. */
 export function EventTimeline({ events }: { events: Event[] }) {
-  const { openedEvent, show, close } = useOpenedEvent();
+  const { openedEvent, show, close } = useOpenedEvent(events);
   return (
     <>
       {groupByDay(events).map(({ day, events: eventsOfDay }) => (

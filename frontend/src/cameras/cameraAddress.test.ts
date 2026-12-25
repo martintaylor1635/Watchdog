@@ -19,11 +19,19 @@ describe('onvifUrl', () => {
     expect(onvifUrl(login)).toBe('onvif://cam:8000');
   });
 
-  it.each(['https://cam:8000', ' HTTPS://cam ', 'rtsp://cam/stream'])(
+  it.each(['https://cam:8000', ' HTTPS://cam '])(
     'does not turn %s into an unencrypted ONVIF address',
     (address) => {
       expect(onvifUrl({ address, username: 'admin', password: 'x' })).toBe('');
       expect(onvifAddressProblem(address)).toMatch(/without encryption/);
+    },
+  );
+
+  it.each(['rtsp://cam/stream', 'RTSPS://cam'])(
+    'sends "%s" to the form for streams',
+    (address) => {
+      expect(onvifUrl({ address, username: 'admin', password: 'x' })).toBe('');
+      expect(onvifAddressProblem(address)).toMatch(/Choose RTSP/);
     },
   );
 

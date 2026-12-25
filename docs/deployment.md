@@ -155,12 +155,17 @@ watchdog.example.com {
 
 If Watchdog itself has no login, also set `WATCHDOG_PUBLIC_URL` to the address in
 the browser, such as `https://watchdog.example.com`. **Without a login, Watchdog
-answers only to names that no website can have**: that address, IP addresses, names
-without a dot, and names that end in `.local`, `.lan`, `.internal`, `.home.arpa`
-or `.localhost`. Otherwise a website could point its own name at Watchdog and
-control it through the browser of anyone who visits.
+answers only to that address, IP addresses and `localhost`**. Otherwise a website,
+or a device in your network with a name such as `camera.local`, could point its own
+name at Watchdog and control it through the browser of anyone who visits. Programs
+in other containers that use a name such as `app` need the header
+`Host: localhost`.
 
 Other websites cannot show Watchdog in a frame.
+
+Watchdog keeps at most 500 connections open, so that a flood of them does not
+stop the cameras. It does not divide them among visitors: if Watchdog is on the
+internet, limit the connections and requests of each address in the proxy.
 
 A VPN to the machine's network does not help by itself while Watchdog listens
 only on `127.0.0.1`; it still needs the proxy or a different `WATCHDOG_BIND`.

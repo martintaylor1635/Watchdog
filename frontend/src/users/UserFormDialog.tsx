@@ -1,3 +1,4 @@
+import Typography from '@mui/material/Typography';
 import { api } from '../api/client';
 import type { Role, User } from '../api/types';
 import { FormDialog } from '../common/FormDialog';
@@ -5,7 +6,7 @@ import { FormSection } from '../common/FormSection';
 import { FormSelect } from '../common/FormSelect';
 import { FormTextField } from '../common/FormTextField';
 import { useForm } from '../common/useForm';
-import { roleNames, userIdentity } from './userText';
+import { roleNames, tiedTo, userIdentity } from './userText';
 
 const identityOptions = [
   { value: 'email', label: 'Email address' },
@@ -100,6 +101,16 @@ export function UserFormDialog({
           options={roleOptions}
           helperText="Viewers watch cameras and look back at events. Administrators also change cameras, rules and users."
         />
+        {user?.email && user.user_id && (
+          <Typography
+            variant="body2"
+            color="textSecondary"
+            sx={{ overflowWrap: 'anywhere' }}
+          >
+            {tiedTo(user.user_id)}. If the address now belongs to somebody else,
+            delete this user and add them again.
+          </Typography>
+        )}
       </FormSection>
     </FormDialog>
   );

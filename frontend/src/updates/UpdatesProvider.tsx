@@ -20,12 +20,10 @@ interface Updates {
   mqttConnected: boolean | null;
   statuses: ReadonlyMap<string, CameraStatus>;
   /**
-   * Grows each time the socket opens, the first time included; events that
-   * occurred before were not sent.
+   * Grows each time the socket opens, the first time included; changes
+   * before that were not sent.
    */
   openings: number;
-  /** Grows on every reconnect; data fetched before it may have missed events. */
-  reconnects: number;
   subscribeToEvents: (listener: EventListener) => () => void;
 }
 
@@ -38,7 +36,6 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
     new Map(),
   );
   const [openings, setOpenings] = useState(0);
-  const reconnects = Math.max(0, openings - 1);
   const listeners = useRef(new Set<EventListener>());
 
   useEffect(() => {
@@ -86,17 +83,9 @@ export function UpdatesProvider({ children }: { children: ReactNode }) {
       mqttConnected,
       statuses,
       openings,
-      reconnects,
       subscribeToEvents,
     }),
-    [
-      connected,
-      mqttConnected,
-      statuses,
-      openings,
-      reconnects,
-      subscribeToEvents,
-    ],
+    [connected, mqttConnected, statuses, openings, subscribeToEvents],
   );
   return <UpdatesContext value={value}>{children}</UpdatesContext>;
 }

@@ -42,9 +42,9 @@ class ModelRegistry:
     def describe(self) -> list[ModelInfo]:
         """Return every usable detection model with its labels."""
         infos = []
-        for name, (_, builtin) in sorted(self._scan().items()):
+        for name, (path, builtin) in sorted(self._scan().items()):
             try:
-                model = self.load(name)
+                model = self._instance(path.resolve(), retry=False)
             except ModelError as error:
                 log.warning("Skipping model %s: %s", name, error)
                 continue
@@ -60,22 +60,30 @@ class ModelRegistry:
                 f"Model {name} was not found. Put it in {self._user_dir} "
                 "or choose another model."
             )
-        path = found[0].resolve()
-        with self._loading:
-            if path not in self._loaded:
-                self._loaded[path] = self._load_unless_failed(path)
-            return self._loaded[path]
+        # The reason for an earlier failure, such as a full GPU, may be gone.
+        return self._instance(found[0].resolve(), retry=True)
 
-    def _load_unless_failed(self, path: Path) -> Predictor:
-        """Load a file, but not again if it failed and has not changed.
+    def _instance(self, path: Path, *, retry: bool) -> Predictor:
+        """Return a file's model, loading it on first use.
 
-        Every request for the model list asks for every file, and cameras
+        Without `retry`, a file that failed is left alone until it changes:
+        every request for the model list asks for every file, and cameras
         that start meanwhile have to wait.
         """
-        version = _version(path)
-        failed_version, reason = self._failed.get(path, (None, ""))
-        if reason and failed_version == version:
+        with self._loading:
+            if path not in self._loaded:
+                if not retry:
+                    self._raise_known_failure(path)
+                self._loaded[path] = self._load_file_noting_failure(path)
+            return self._loaded[path]
+
+    def _raise_known_failure(self, path: Path) -> None:
+        version, reason = self._failed.get(path, (None, ""))
+        if reason and version == _version(path):
             raise ModelError(reason)
+
+    def _load_file_noting_failure(self, path: Path) -> Predictor:
+        version = _version(path)
         try:
             return self._load_file(path)
         except ModelError as error:
@@ -88,9 +96,11 @@ class ModelRegistry:
         except ModelError:
             raise
         except Exception as error:
+            # The message becomes the camera's status, which viewers see; the
+            # library's own can hold paths of the server.
             log.exception("Cannot load model %s", path)
             raise ModelError(
-                f"Model {path.name} cannot be loaded: {error}"
+                f"Model {path.name} cannot be loaded. The log says why."
             ) from error
 
     def _scan(self) -> dict[str, tuple[Path, bool]]:

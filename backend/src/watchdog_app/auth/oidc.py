@@ -36,10 +36,13 @@ ALGORITHMS = frozenset(
 )
 """Public-key signatures only; `none` and shared secrets are refused."""
 CLOCK_SKEW_SECONDS = 60
+METADATA_RETRY_SECONDS = 5
+"""Least time between downloads of the metadata, however many log in."""
 KEY_REFRESH_SECONDS = 30
+"""Least time between downloads of the keys, whatever tokens ask for."""
 KEY_LIFETIME_SECONDS = 60 * 60
 """How long a key is trusted without asking the provider again."""
-"""Least time between downloads of the keys, whatever tokens ask for."""
+MAX_NAME_LENGTH = 200
 NAME_CLAIMS = ("name", "preferred_username", "username", "email")
 
 
@@ -73,6 +76,8 @@ class OidcProvider:
         self._scopes = scopes
         self._trust_emails = trust_emails
         self._metadata: dict[str, Any] | None = None
+        self._metadata_loading = asyncio.Lock()
+        self._metadata_tried_at: float | None = None
         self._signing_keys = SigningKeys(self._download_keys)
 
     async def authorization_url(
@@ -172,17 +177,30 @@ class OidcProvider:
 
     async def _load_metadata(self) -> dict[str, Any]:
         # Loaded on first use, so Watchdog starts while the provider is down.
-        if self._metadata is None:
-            metadata = await _fetch_json(
-                self._issuer.rstrip("/") + "/.well-known/openid-configuration"
+        async with self._metadata_loading:
+            if self._metadata is None:
+                if not _is_older(
+                    self._metadata_tried_at, METADATA_RETRY_SECONDS
+                ):
+                    raise OidcError("The provider failed a moment ago.")
+                try:
+                    self._metadata = await self._download_metadata()
+                finally:
+                    # Noted afterwards, or those who waited for an attempt
+                    # that took long would each make another one.
+                    self._metadata_tried_at = time.monotonic()
+            return self._metadata
+
+    async def _download_metadata(self) -> dict[str, Any]:
+        metadata = await _fetch_json(
+            self._issuer.rstrip("/") + "/.well-known/openid-configuration"
+        )
+        if metadata.get("issuer") != self._issuer:
+            raise OidcError(
+                f"The provider calls itself {metadata.get('issuer')!r},"
+                f" not {self._issuer!r}."
             )
-            if metadata.get("issuer") != self._issuer:
-                raise OidcError(
-                    f"The provider calls itself {metadata.get('issuer')!r},"
-                    f" not {self._issuer!r}."
-                )
-            self._metadata = metadata
-        return self._metadata
+        return metadata
 
     async def _endpoint(self, name: str) -> str:
         endpoint = (await self._load_metadata()).get(name)
@@ -280,7 +298,9 @@ class SigningKeys:
     ) -> None:
         self._download = download
         self._keys: list[dict[str, Any]] = []
-        self._refreshed_at: float | None = None
+        self._tried_at: float | None = None
+        # Apart from the attempts, or a failed one would renew old keys.
+        self._loaded_at: float | None = None
         self._refreshing = asyncio.Lock()
 
     async def find(self, key_id: str | None) -> dict[str, Any]:
@@ -290,7 +310,9 @@ class SigningKeys:
             # Requests that need the same download wait for its result.
             async with self._refreshing:
                 key = self._known(key_id)
-                if key is None and self._older_than(KEY_REFRESH_SECONDS):
+                if key is None and _is_older(
+                    self._tried_at, KEY_REFRESH_SECONDS
+                ):
                     await self._refresh()
                     key = self._known(key_id)
         if key is None:
@@ -298,28 +320,28 @@ class SigningKeys:
         return key
 
     def _known(self, key_id: str | None) -> dict[str, Any] | None:
-        if self._older_than(KEY_LIFETIME_SECONDS):
+        if _is_older(self._loaded_at, KEY_LIFETIME_SECONDS):
             return None
         for key in self._keys:
             if key.get("use") != "enc" and key_id in (None, key.get("kid")):
                 return key
         return None
 
-    def _older_than(self, seconds: float) -> bool:
-        return (
-            self._refreshed_at is None
-            or time.monotonic() - self._refreshed_at > seconds
-        )
-
     async def _refresh(self) -> None:
         # Noted before the download, so that a failed one counts as well.
-        self._refreshed_at = time.monotonic()
+        self._tried_at = time.monotonic()
         self._keys = await self._download()
+        self._loaded_at = self._tried_at
+
+
+def _is_older(moment: float | None, seconds: float) -> bool:
+    return moment is None or time.monotonic() - moment > seconds
 
 
 def _name(claims: dict[str, Any]) -> str:
     names = (claims.get(claim) for claim in NAME_CLAIMS)
-    return str(next((name for name in names if name), claims["sub"]))
+    name = str(next((name for name in names if name), claims["sub"]))
+    return name[:MAX_NAME_LENGTH]
 
 
 def _with_query(url: str, query: dict[str, str]) -> str:

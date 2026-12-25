@@ -22,8 +22,8 @@ class FakeOutbox:
         self.waiting = {e.id: e for e in events}
         self.confirmed: asyncio.Queue[str] = asyncio.Queue()
 
-    def unpublished(self) -> list[Event]:
-        return list(self.waiting.values())
+    def unpublished(self, limit: int) -> list[Event]:
+        return list(self.waiting.values())[:limit]
 
     def mark_published(self, event_id: str) -> None:
         del self.waiting[event_id]

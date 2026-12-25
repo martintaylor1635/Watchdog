@@ -15,8 +15,12 @@ REDACTED = "***"
 LOGIN = re.compile(r"(://[^:@]*:)(.*)@", re.DOTALL)
 """A user name and password, up to the last `@`: people forget to encode
 characters in the password that normally end the host."""
-PASSWORD_OPTION = re.compile(r"((?:pass(?:word|wd)?|pwd?|psw)=)([^&]*)", re.I)
-"""Some cameras take the password as a part of the path or query."""
+PASSWORD_OPTION = re.compile(
+    r"((?:pass(?:word|wd)?|pwd?|psw)=)(.*?)(?=&|_(?:channel|stream)=|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+"""Some cameras take the password as a part of the path or query, and some
+recorders join these parts with underscores."""
 
 
 def require_camera_address(url: str) -> str:

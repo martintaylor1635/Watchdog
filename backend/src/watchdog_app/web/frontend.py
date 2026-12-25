@@ -17,7 +17,10 @@ class FrontendHandler(StaticFileHandler):
         if url_path.startswith(ASSETS):
             return url_path
         root = Path(self.root).resolve()
-        file = (root / url_path).resolve()
+        try:
+            file = (root / url_path).resolve()
+        except ValueError:  # A null byte cannot be in any name.
+            return INDEX
         # Checked first, or the answer tells which files the server has.
         if file.is_relative_to(root) and file.is_file():
             return url_path

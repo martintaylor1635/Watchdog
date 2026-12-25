@@ -3,10 +3,11 @@ import functools
 import json
 import time
 from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from datetime import timedelta
 from http.cookies import SimpleCookie
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jwt
@@ -27,7 +28,7 @@ from fake_provider import (
     new_key,
     running_provider,
 )
-from watchdog_app.auth import login, oidc
+from watchdog_app.auth import login, make_authenticator, oidc
 from watchdog_app.auth.accounts import Accounts
 from watchdog_app.auth.login import OidcAuthenticator
 from watchdog_app.auth.oidc import OidcProvider
@@ -233,12 +234,32 @@ async def test_only_the_newest_sessions_of_a_user_stay(
 async def test_logins_that_wait_for_the_provider_are_limited(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 0)
+    monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 1)
+    started, release = asyncio.Event(), asyncio.Event()
+    redeem = OidcProvider.redeem
+
+    async def slow_redeem(*args: Any) -> oidc.Login:
+        started.set()
+        await release.wait()
+        return await redeem(*args)
+
+    monkeypatch.setattr(OidcProvider, "redeem", slow_redeem)
     async with app_with_login(tmp_path) as (app, provider):
+        monkeypatch.setattr(login, "LOGIN_QUEUE_SECONDS", 0.1)
+        first = asyncio.create_task(sign_in(app, provider))
+        await started.wait()
         await assert_refused(app, await sign_in(app, provider))
-        monkeypatch.setattr(login, "MAX_LOGINS_FINISHING", 1)
-        for _ in range(2):
-            cookies = cookies_of(await sign_in(app, provider))
+
+        monkeypatch.setattr(login, "LOGIN_QUEUE_SECONDS", 5)
+        monkeypatch.setattr(login, "MAX_LOGINS_UNFINISHED", 1)
+        async with asyncio.timeout(3):
+            await assert_refused(app, await sign_in(app, provider))
+        monkeypatch.setattr(login, "MAX_LOGINS_UNFINISHED", 2)
+        patient = asyncio.create_task(sign_in(app, provider))
+        await asyncio.sleep(0.1)
+        release.set()
+        for finished in await asyncio.gather(first, patient):
+            cookies = cookies_of(finished)
             assert await session_user(app, cookies) is not None
 
 
@@ -390,13 +411,16 @@ async def test_signing_out_without_a_session_returns_home(
 
 @async_test
 async def test_a_missing_provider_does_not_break_the_app(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async with app_with_login(tmp_path) as (app, provider):
         provider.issuer += "/renamed"
-        landed = await visit(app, "/auth/login")
-        await assert_refused(app, landed)
+        await assert_refused(app, await visit(app, "/auth/login"))
         provider.issuer = provider.issuer.removesuffix("/renamed")
+        # Not every visitor makes Watchdog ask the provider again, not even
+        # those who waited for an answer that took long.
+        await assert_refused(app, await visit(app, "/auth/login"))
+        monkeypatch.setattr(oidc, "METADATA_RETRY_SECONDS", 0)
         recovered = await sign_in(app, provider)
         user = await session_user(app, cookies_of(recovered))
 
@@ -537,6 +561,20 @@ async def test_withdrawn_signing_keys_are_forgotten(
 
 
 @async_test
+async def test_old_signing_keys_stay_expired_when_the_download_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with app_with_login(tmp_path) as (app, provider):
+        await sign_in(app, provider)
+        monkeypatch.setattr(oidc, "KEY_LIFETIME_SECONDS", 0.3)
+        monkeypatch.setattr(oidc, "KEY_REFRESH_SECONDS", 0.2)
+        await asyncio.sleep(0.4)
+        provider.published = None
+        for _ in range(2):
+            await assert_refused(app, await sign_in(app, provider))
+
+
+@async_test
 async def test_unusable_signing_keys_do_not_stick(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -555,3 +593,42 @@ async def test_unusable_signing_keys_do_not_stick(
 def test_the_public_url_is_a_bare_web_address(url: str) -> None:
     with pytest.raises(ValueError, match="must"):
         Settings(public_url=url)
+
+
+@pytest.mark.parametrize("issuer", ["", "https://login.example"])
+def test_a_forgotten_login_setting_is_noticed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    issuer: str,
+) -> None:
+    monkeypatch.setenv("WATCHDOG_OIDC_ISSUER", issuer)
+    with closing(Storage(tmp_path)) as storage:
+        make_authenticator(Settings(auth="none"), storage)
+
+    assert ("There is no login" in caplog.text) == bool(issuer)
+
+
+@async_test
+async def test_visitors_share_one_long_wait_for_the_provider(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    attempts = 0
+
+    async def time_out(_url: str) -> Claims:
+        nonlocal attempts
+        attempts += 1
+        await asyncio.sleep(0.2)
+        raise oidc.OidcError("timeout")
+
+    monkeypatch.setattr(oidc, "_fetch_json", time_out)
+    monkeypatch.setattr(oidc, "METADATA_RETRY_SECONDS", 0.1)
+    provider = OidcProvider("https://id.example", "id", "secret", "openid")
+
+    results = await asyncio.gather(
+        *(provider.logout_url("token", PUBLIC_URL) for _ in range(5)),
+        return_exceptions=True,
+    )
+
+    assert all(isinstance(result, oidc.OidcError) for result in results)
+    assert attempts == 1

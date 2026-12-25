@@ -201,10 +201,11 @@ class Storage:
         """Return where an event's snapshot is kept."""
         return self.snapshot_dir / f"{event_id}.jpg"
 
-    def unpublished(self) -> list[Event]:
-        """Return the events the broker has not acknowledged, oldest first."""
+    def unpublished(self, limit: int) -> list[Event]:
+        """Return the oldest events that the broker has not acknowledged."""
         rows = self._db.execute(
-            "SELECT body FROM events WHERE published = 0 ORDER BY seq"
+            "SELECT body FROM events WHERE published = 0 ORDER BY seq LIMIT ?",
+            (limit,),
         )
         return [Event.model_validate_json(body) for (body,) in rows]
 

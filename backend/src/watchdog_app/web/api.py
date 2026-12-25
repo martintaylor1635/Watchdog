@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from http import HTTPStatus
@@ -21,14 +22,12 @@ from watchdog_app.inputs import InvalidInputError, parse_onvif_address
 from watchdog_app.onvif.soap import OnvifError
 from watchdog_app.ports import CameraFinder, ModelCatalog
 from watchdog_app.service import NotFoundError, WatchdogService
-from watchdog_app.storage import DEFAULT_EVENTS_PER_PAGE, EventQuery
+from watchdog_app.storage import DEFAULT_EVENTS_PER_PAGE, EventPage, EventQuery
 
 log = logging.getLogger(__name__)
 
 MAX_EVENTS_PER_PAGE = 200
-EVENT_READER = ThreadPoolExecutor(1, thread_name_prefix="event-reader")
-"""Reads events one query at a time, so that many requests for a slow search
-cannot take the threads that other work needs."""
+MAX_WAITING_SEARCHES = 50
 
 
 class RequestError(Exception):
@@ -43,6 +42,38 @@ class RequestError(Exception):
         super().__init__(message)
         self.status = status
         self.fields = fields or {}
+
+
+class EventReader:
+    """Reads events one query at a time and lets only a few wait.
+
+    Many requests for a slow search can then neither take the threads that
+    other work needs nor make everyone else wait for long.
+    """
+
+    def __init__(self) -> None:
+        self._thread = ThreadPoolExecutor(1, thread_name_prefix="event-reader")
+        self._waiting = 0
+
+    async def read(
+        self, search: Callable[[EventQuery], EventPage], query: EventQuery
+    ) -> EventPage:
+        """Return what the search finds, or refuse if too many wait."""
+        if self._waiting >= MAX_WAITING_SEARCHES:
+            raise RequestError(
+                HTTPStatus.SERVICE_UNAVAILABLE,
+                "Too many people search events now. Try again in a moment.",
+            )
+        self._waiting += 1
+        try:
+            return await IOLoop.current().run_in_executor(
+                self._thread, search, query
+            )
+        finally:
+            self._waiting -= 1
+
+
+EVENT_READER = EventReader()
 
 
 def as_request_error(error: object) -> RequestError | None:
@@ -338,9 +369,7 @@ class EventsHandler(ApiHandler):
             limit=self._limit(),
             cursor=self._argument("cursor"),
         )
-        page = await IOLoop.current().run_in_executor(
-            EVENT_READER, self.service.events, query
-        )
+        page = await EVENT_READER.read(self.service.events, query)
         self.send_json(
             {"events": page.events, "next_cursor": page.next_cursor}
         )

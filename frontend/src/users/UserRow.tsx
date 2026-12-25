@@ -1,7 +1,13 @@
 import Typography from '@mui/material/Typography';
 import type { User } from '../api/types';
 import { EditableListItem } from '../common/EditableListItem';
-import { roleNames, userIdentity, userName } from './userText';
+import {
+  roleNames,
+  tiedTo,
+  userAddress,
+  userIdentity,
+  userName,
+} from './userText';
 
 interface UserRowProps {
   user: User;
@@ -11,7 +17,7 @@ interface UserRowProps {
 
 export function UserRow({ user, onEdit, onDelete }: UserRowProps) {
   const name = userName(user);
-  const address = user.email ?? user.user_id;
+  const address = userAddress(user);
   return (
     <EditableListItem
       name={userIdentity(user)}
@@ -31,6 +37,15 @@ export function UserRow({ user, onEdit, onDelete }: UserRowProps) {
           sx={{ overflowWrap: 'anywhere' }}
         >
           {address}
+        </Typography>
+      )}
+      {user.email && user.user_id && (
+        <Typography
+          variant="body2"
+          color="textSecondary"
+          sx={{ overflowWrap: 'anywhere' }}
+        >
+          {tiedTo(user.user_id)}
         </Typography>
       )}
       {user.name === null && (

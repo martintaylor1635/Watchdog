@@ -114,4 +114,15 @@ describe('UsersPage', () => {
     expect(navigationLinks()).toEqual(['Live', 'Events']);
     expect(fetchMock).not.toHaveBeenCalledWith('/api/users', expect.anything());
   });
+
+  it('shows whose access it is when an address may have a new owner', async () => {
+    const user = userEvent.setup();
+    renderUsersPage('admin', [{ ...invited, user_id: 'id-7', name: 'Ada' }]);
+    expect(await screen.findByText('Tied to user ID id-7')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: /^Edit/ }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(/Tied to user ID id-7/),
+    ).toBeVisible();
+  });
 });
