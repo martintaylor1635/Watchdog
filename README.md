@@ -34,7 +34,8 @@ in `.env`, start Watchdog, and add your cameras on the Cameras page:
 docker compose up --build
 ```
 
-With an NVIDIA GPU, add `-f compose.gpu.yaml` after `-f compose.yaml`.
+With an NVIDIA GPU, begin either command with
+`docker compose -f compose.yaml -f compose.gpu.yaml`.
 
 To watch the alerts arrive:
 

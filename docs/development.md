@@ -87,13 +87,18 @@ gate camera is fine.
 | `test_sockets.py` | WebSockets, stale results, lost connections |
 | `test_addresses.py` | Which camera addresses are accepted |
 | `test_onvif.py` | Search, login and streams, against a fake device |
+| `test_finder.py` | Requests that share one search for cameras |
 | `test_storage.py` | Paging, retention, the event queue |
+| `test_mqtt.py` | Delivery, resending and encryption, against a fake broker |
+| `test_main.py` | Deleting old events at the start |
 | `vision/` | Reconnects, filters, plate voting, model files, analogue video |
 
 `app_harness.py` starts the real server with a fake camera runner, model list and
-publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave, and
-`fake_onvif.py` an encoder with two cameras. `vision/vision_fakes.py` replaces models. Front-end tests are next to
-the code they test, in files ending in `.test.ts` or `.test.tsx`.
+publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave,
+`fake_onvif.py` an encoder with two cameras, and `fake_broker.py` an MQTT broker
+that can lose its client. `vision/vision_fakes.py` replaces models. Front-end
+tests are next to the code they test, in files ending in `.test.ts` or
+`.test.tsx`.
 
 ## Common changes
 

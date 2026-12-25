@@ -42,6 +42,7 @@ All of these are in `backend/src/watchdog_app`.
 | `main.py` | Creates the parts, starts them, shuts them down |
 | `service.py` | Cameras, rules and events, and who hears about them |
 | `addresses.py` | The forms of camera addresses, and what they contain |
+| `emails.py` | The one spelling in which email addresses are compared |
 | `finder.py` | Finds cameras to add: ONVIF devices and capture cards |
 | `inputs.py` | Checks the settings of cameras, rules and users that clients send |
 | `alerts.py` | Decides which detections become events; does no input or output |

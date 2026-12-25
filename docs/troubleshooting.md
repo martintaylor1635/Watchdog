@@ -175,7 +175,7 @@ Watchdog does not start; see
 - `The provider calls itself …`: copy that value to `WATCHDOG_OIDC_ISSUER`,
   including any final slash.
 - `certificate verify failed`: the provider uses a private certificate. See
-  [Connect your provider](authentication.md#settings).
+  [Settings](authentication.md#settings).
 - `invalid_client`: the client ID or secret is wrong.
 - `The answer does not match a login in progress`: the login took more than ten
   minutes, was started in two tabs, or Watchdog restarted. Try again. If it

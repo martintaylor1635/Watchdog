@@ -81,6 +81,7 @@ Put these in `.env`, then run `docker compose up -d`.
 | `WATCHDOG_MQTT_TLS` | `false` | `true` [encrypts](#use-your-own-broker) the connection to the broker |
 | `WATCHDOG_MQTT_BIND` | `127.0.0.1` | Address the [bundled broker](#open-the-bundled-broker) listens on |
 | `WATCHDOG_EVENT_RETENTION_DAYS` | `30` | Days to keep events and pictures |
+| `WATCHDOG_MAX_EVENTS_PER_DAY` | `5000` | Events that a camera can have [for each of those days](#disk-space-for-events) |
 | `WATCHDOG_CAPTURE_DEVICE` | `/dev/video0` | [Capture card](cameras.md#capture-card), with its Compose file |
 | `WATCHDOG_VIDEO_GROUP` | `44` | Number of the group that may use the card |
 
