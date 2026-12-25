@@ -16,6 +16,10 @@ MODEL_SUFFIXES = frozenset({".pt", ".onnx"})
 ModelFactory = Callable[[Path, str], Predictor]
 
 
+type FileVersion = tuple[int, int]
+"""When a file last changed, and its size."""
+
+
 class ModelRegistry:
     """Finds model files and keeps one loaded instance of each."""
 
@@ -27,6 +31,8 @@ class ModelRegistry:
         self._device = settings.device
         self._factory = factory
         self._loaded: dict[Path, Predictor] = {}
+        self._failed: dict[Path, tuple[FileVersion | None, str]] = {}
+        """The version that could not be loaded, and why."""
         self._loading = threading.Lock()
 
     def names(self) -> frozenset[str]:
@@ -57,8 +63,24 @@ class ModelRegistry:
         path = found[0].resolve()
         with self._loading:
             if path not in self._loaded:
-                self._loaded[path] = self._load_file(path)
+                self._loaded[path] = self._load_unless_failed(path)
             return self._loaded[path]
+
+    def _load_unless_failed(self, path: Path) -> Predictor:
+        """Load a file, but not again if it failed and has not changed.
+
+        Every request for the model list asks for every file, and cameras
+        that start meanwhile have to wait.
+        """
+        version = _version(path)
+        failed_version, reason = self._failed.get(path, (None, ""))
+        if reason and failed_version == version:
+            raise ModelError(reason)
+        try:
+            return self._load_file(path)
+        except ModelError as error:
+            self._failed[path] = (version, str(error))
+            raise
 
     def _load_file(self, path: Path) -> Predictor:
         try:
@@ -90,3 +112,11 @@ class ModelRegistry:
                     ):
                         found[path.name] = (path, builtin)
         return found
+
+
+def _version(path: Path) -> FileVersion | None:
+    try:
+        status = path.stat()
+    except OSError:
+        return None
+    return status.st_mtime_ns, status.st_size
