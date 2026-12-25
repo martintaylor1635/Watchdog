@@ -5,7 +5,7 @@ import { FormSection } from '../common/FormSection';
 import { FormSelect } from '../common/FormSelect';
 import { FormTextField } from '../common/FormTextField';
 import { useForm } from '../common/useForm';
-import { roleNames, userName } from './userText';
+import { roleNames, userIdentity } from './userText';
 
 const identityOptions = [
   { value: 'email', label: 'Email address' },
@@ -59,7 +59,7 @@ export function UserFormDialog({
 
   return (
     <FormDialog
-      title={user ? `Edit ${userName(user)}` : 'Add user'}
+      title={user ? `Edit ${userIdentity(user)}` : 'Add user'}
       error={message}
       busy={busy}
       changed={changed}

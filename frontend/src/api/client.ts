@@ -30,11 +30,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(
+/** Returns the response to a request that the server accepted. */
+async function send(
   method: string,
   path: string,
   body?: unknown,
-): Promise<T> {
+): Promise<Response> {
   const init: RequestInit =
     body === undefined
       ? { method }
@@ -53,6 +54,15 @@ async function request<T>(
     reportAccessRefused();
   }
   if (!response.ok) throw await errorFrom(response);
+  return response;
+}
+
+async function request<T>(
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<T> {
+  const response = await send(method, path, body);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }
@@ -120,6 +130,11 @@ export const api = {
 
 export function snapshotUrl(eventId: string): string {
   return `/api/events/${encodeURIComponent(eventId)}/snapshot`;
+}
+
+export async function loadSnapshot(eventId: string): Promise<Blob> {
+  const response = await send('GET', snapshotUrl(eventId));
+  return response.blob();
 }
 
 export function errorMessage(error: unknown): string {

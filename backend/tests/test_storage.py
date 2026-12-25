@@ -1,3 +1,4 @@
+import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
 from dataclasses import replace
@@ -65,6 +66,37 @@ def test_filters_by_camera_label_and_plate_substring(storage: Storage) -> None:
     assert ids(EventQuery(label="person")) == ["4"]
 
 
+def test_events_until_a_time_include_all_that_share_it(
+    storage: Storage,
+) -> None:
+    moments = {"before": -1, "first": 0, "second": 0, "after": 1}
+    for event_id, microseconds in moments.items():
+        moment = NOON + timedelta(microseconds=microseconds)
+        storage.add_event(event(event_id, moment), b"")
+
+    query = EventQuery(until=NOON, limit=1)
+    assert all_pages(storage, query) == ["second", "first", "before"]
+
+
+@pytest.mark.usefixtures("storage")
+@pytest.mark.parametrize("column", ["camera_id", "label"])
+def test_filters_without_a_match_do_not_read_every_event(
+    tmp_path: Path, column: str
+) -> None:
+    filtered = {
+        "camera_id": "SELECT body FROM events WHERE camera_id = 'none'",
+        "label": "SELECT body FROM events WHERE label = 'none'",
+    }
+    newest_first = " ORDER BY occurred_us DESC, seq DESC LIMIT 1"
+
+    with closing(sqlite3.connect(tmp_path / "watchdog.db")) as db:
+        plan = db.execute(
+            "EXPLAIN QUERY PLAN " + filtered[column] + newest_first
+        ).fetchall()
+
+    assert [step[-1].partition(" (")[2] for step in plan] == [f"{column}=?)"]
+
+
 @pytest.mark.parametrize("cursor", ["yesterday", f"{2**63}.1", f"1.{2**63}"])
 def test_rejects_a_cursor_it_did_not_issue(
     storage: Storage, cursor: str
@@ -99,6 +131,24 @@ def test_purge_removes_old_events_with_their_snapshots(
     assert [e.id for e in storage.events(EventQuery()).events] == ["new"]
     assert not storage.snapshot_path("old").exists()
     assert storage.snapshot_path("new").read_bytes() == b"new"
+
+
+def test_a_busy_camera_loses_only_its_own_oldest_events(
+    storage: Storage,
+) -> None:
+    storage.add_event(event("quiet", NOON, camera_id="cam2"), b"")
+    for number in range(4):
+        moment = NOON + timedelta(seconds=number // 2)
+        storage.add_event(event(f"busy{number}", moment), b"")
+
+    assert storage.purge_surplus(max_per_camera=3) == 1
+    assert storage.purge_surplus(max_per_camera=3) == 0
+
+    kept = [e.id for e in storage.events(EventQuery()).events]
+    assert kept == ["busy3", "busy2", "busy1", "quiet"]
+    assert sorted(p.stem for p in storage.snapshot_dir.iterdir()) == sorted(
+        kept
+    )
 
 
 def test_snapshots_without_events_are_removed_at_start(

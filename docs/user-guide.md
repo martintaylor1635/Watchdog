@@ -185,8 +185,9 @@ and hyphens. The cross in a filter clears it.
 ### How long events are kept
 
 Events and their pictures are deleted after 30 days, unless the
-[retention setting](deployment.md#settings) says otherwise. Deleting a camera or
-a rule keeps its events.
+[retention setting](deployment.md#settings) says otherwise. A camera with a very
+large number of events [loses its oldest ones sooner](deployment.md#disk-space-for-events).
+Deleting a camera or a rule keeps its events.
 
 ## Cameras
 
@@ -292,6 +293,10 @@ person's account at your login provider, and choose a role:
 
 Watchdog sends no invitation; tell them to sign in. If their address is not
 accepted, add them by the user ID that the app shows them.
+
+Some login providers let people choose their own name. Watchdog therefore puts the
+email address or user ID before the name when you change or delete a user; check
+that one.
 
 You can change the role or delete the user at any time. Both apply at once, also
 where they are signed in now. The administrators under the list come from the

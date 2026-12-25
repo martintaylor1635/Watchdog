@@ -104,6 +104,10 @@ The vision threads hand results to the loop with `add_callback`. Paho, the MQTT
 library, has one more thread, and its callbacks are handed over the same way.
 Loading models for `/api/models` runs in an executor.
 
+Lists of events are the one exception to the loop's ownership of the database. A
+search for a part of a plate can read every event, so one separate thread runs
+these queries, each on a read-only connection of its own.
+
 Three rules keep this correct:
 
 1. Ultralytics models are not thread-safe. Cameras share one instance of each
@@ -142,7 +146,9 @@ outlive them. They carry the names from the time of the event.
 
 The picture is written before the row. A crash in between leaves a picture
 without an event, which is deleted at the next start. Expired events are removed
-at start and then every hour.
+at start and then every hour. So are the oldest events of a camera that has more
+than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. The limit is per camera, so that
+one that raises events without end cannot push out those of the others.
 
 ## MQTT delivery
 

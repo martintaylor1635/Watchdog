@@ -53,6 +53,12 @@ class Settings(BaseSettings):
     static_dir: Path | None = None
     """Built front-end; when unset only the API is served."""
     event_retention_days: int = Field(default=30, ge=1)
+    max_events_per_day: int = Field(default=5_000, ge=1)
+    """How many events a camera may have for each day of the retention, or
+    one camera could fill the disk.
+
+    A rule for one label with the default cooldown raises at most 2,880 a day.
+    """
 
     auth: Literal["none", "oidc"] = "none"
     """How people sign in; `oidc` also needs the `OidcSettings`."""

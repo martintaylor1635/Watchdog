@@ -85,13 +85,22 @@ def _make_service(
 
 
 def _start_purging(settings: Settings, storage: Storage) -> PeriodicCallback:
-    """Remove expired events now, and regularly from then on."""
+    """Remove expired and surplus events now, and regularly from then on."""
 
     def purge() -> None:
         retention = timedelta(days=settings.event_retention_days)
         removed = storage.purge(datetime.now(UTC) - retention)
         if removed:
             log.info("Removed %d events past the retention period", removed)
+        limit = settings.max_events_per_day * settings.event_retention_days
+        surplus = storage.purge_surplus(limit)
+        if surplus:
+            log.warning(
+                "Removed %d events, as a camera had more than %d;"
+                " WATCHDOG_MAX_EVENTS_PER_DAY changes this",
+                surplus,
+                limit,
+            )
 
     purge()
     purger = PeriodicCallback(purge, PURGE_INTERVAL_MS)

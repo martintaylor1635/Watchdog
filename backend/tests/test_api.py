@@ -19,7 +19,7 @@ from app_harness import (
 from fake_onvif import onvif_device
 from watchdog_app.auth.authenticator import NoAuthentication
 from watchdog_app.domain import Camera
-from watchdog_app.storage import Storage
+from watchdog_app.storage import EventPage, EventQuery, Storage
 from watchdog_app.web.app import MAX_BODY_BYTES
 
 SECRET_URL = "rtsp://admin:hunter2@cam.local:554/stream"
@@ -187,6 +187,9 @@ async def test_matching_frames_become_events(tmp_path: Path) -> None:
         await app.fetch(f"/api/cameras/{camera_id}", "DELETE")
 
         found = body(await app.fetch("/api/events?plate=b1-2"))
+        before_all = body(
+            await app.fetch("/api/events?until=1970-01-01T00:00:00Z")
+        )
         not_found = body(await app.fetch("/api/events?label=person"))
         event = found["events"][0]
         snapshot = await app.fetch(f"/api/events/{event['id']}/snapshot")
@@ -199,6 +202,7 @@ async def test_matching_frames_become_events(tmp_path: Path) -> None:
         assert event["camera_name"] == "Drive"
         assert event["detection"]["plate"] == "AB12CD"
         assert not_found["events"] == []
+        assert before_all["events"] == []
         assert [e.id for e in app.publisher.published] == [event["id"]]
         assert snapshot.body == JPEG
         assert snapshot.headers["Content-Type"] == "image/jpeg"
@@ -232,6 +236,8 @@ async def test_rules_are_listed_changed_and_removed(tmp_path: Path) -> None:
         ("limit=201", "limit"),
         ("limit=many", "limit"),
         ("cursor=x", "cursor"),
+        ("until=yesterday", "until"),
+        ("until=2026-12-24T12:00:00", "until"),
     ],
 )
 @async_test
@@ -243,6 +249,26 @@ async def test_bad_event_queries_name_the_field(
 
     assert response.code == 422
     assert set(body(response)["error"]["fields"]) == {field}
+
+
+@async_test
+async def test_events_are_read_off_the_event_loop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    threads: list[threading.Thread] = []
+    async with running_app(tmp_path) as app:
+        read_events = app.service.events
+
+        def noting_the_thread(query: EventQuery) -> EventPage:
+            threads.append(threading.current_thread())
+            return read_events(query)
+
+        monkeypatch.setattr(app.service, "events", noting_the_thread)
+        response = await app.fetch("/api/events?plate=ab")
+
+    assert response.code == 200
+    assert len(threads) == 1
+    assert threads[0] is not threading.main_thread()
 
 
 @async_test

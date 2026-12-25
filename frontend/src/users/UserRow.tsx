@@ -1,7 +1,7 @@
 import Typography from '@mui/material/Typography';
 import type { User } from '../api/types';
 import { EditableListItem } from '../common/EditableListItem';
-import { roleNames, userName } from './userText';
+import { roleNames, userIdentity, userName } from './userText';
 
 interface UserRowProps {
   user: User;
@@ -14,7 +14,7 @@ export function UserRow({ user, onEdit, onDelete }: UserRowProps) {
   const address = user.email ?? user.user_id;
   return (
     <EditableListItem
-      name={name}
+      name={userIdentity(user)}
       onEdit={onEdit}
       onDelete={onDelete}
       heading={

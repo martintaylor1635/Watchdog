@@ -12,7 +12,7 @@ import { PageHeader } from '../common/PageHeader';
 import { useResource } from '../common/useResource';
 import { UserFormDialog } from './UserFormDialog';
 import { UserRow } from './UserRow';
-import { userName } from './userText';
+import { userIdentity } from './userText';
 
 type Dialog = { kind: 'form'; user?: User } | { kind: 'delete'; user: User };
 
@@ -79,7 +79,7 @@ export function UsersPage() {
       )}
       {dialog?.kind === 'delete' && (
         <ConfirmDeleteDialog
-          subject={`user “${userName(dialog.user)}”`}
+          subject={`user “${userIdentity(dialog.user)}”`}
           consequence="They lose access at once, also where they are signed in now. Their account at your login provider stays."
           onConfirm={async () => {
             await api.deleteUser(dialog.user.id);

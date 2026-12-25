@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { testEvent } from './eventFixture';
+import { noFilter } from './eventFilter';
 import { useEventFeed } from './useEventFeed';
 
 describe('useEventFeed', () => {
@@ -77,8 +78,11 @@ describe('useEventFeed', () => {
       { wrapper: UpdatesProvider },
     );
 
+    const updates = FakeWebSocket.instances.at(-1);
     act(() => {
-      const [updates] = FakeWebSocket.instances;
+      updates?.open();
+    });
+    act(() => {
       updates?.receiveJson({ type: 'event', event: testEvent('3') });
     });
     // The server read the page before the third event.
@@ -97,6 +101,45 @@ describe('useEventFeed', () => {
       '2',
       '1',
     ]);
+  });
+
+  it('misses no event around the first opening of the socket', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    const answers: ((ids: string[]) => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            answers.push((ids) => {
+              const events = ids.map((id) => testEvent(id));
+              resolve(Response.json({ events, next_cursor: null }));
+            });
+          }),
+      ),
+    );
+    const { result } = renderHook(() => useEventFeed(noFilter, 50), {
+      wrapper: UpdatesProvider,
+    });
+    const ids = () => result.current.events.map((shown) => shown.id);
+    answers[0]?.(['1']);
+    await waitFor(() => {
+      expect(ids()).toEqual(['1']);
+    });
+
+    const updates = FakeWebSocket.instances.at(-1);
+    act(() => {
+      updates?.open();
+    });
+    act(() => {
+      updates?.receiveJson({ type: 'event', event: testEvent('3') });
+    });
+    // The server read the list before the last event.
+    answers[1]?.(['2', '1']);
+
+    await waitFor(() => {
+      expect(ids()).toEqual(['3', '2', '1']);
+    });
   });
 
   it('drops older events that arrive after the filter changed', async () => {
@@ -145,7 +188,7 @@ describe('useEventFeed', () => {
     });
 
     expect(ids()).toEqual(['car']);
-    expect(result.current.nextCursor).toBe('shared');
+    expect(result.current.older).toEqual({ cursor: 'shared' });
     expect(result.current.loadingMore).toBe(false);
   });
 
@@ -181,7 +224,7 @@ describe('useEventFeed', () => {
     await waitFor(() => {
       expect(ids()).toEqual(['4', '3', '2', '1', '0']);
     });
-    expect(result.current.nextCursor).toBe('after 0');
+    expect(result.current.older).toEqual({ cursor: 'after 0' });
 
     // Too much was missed to know what lies between, so the list starts anew.
     firstPage = ['9', '8'];
@@ -191,6 +234,79 @@ describe('useEventFeed', () => {
     await waitFor(() => {
       expect(ids()).toEqual(['9', '8']);
     });
-    expect(result.current.nextCursor).toBe('after 8');
+    expect(result.current.older).toEqual({ cursor: 'after 8' });
+  });
+
+  it('drops the oldest of too many live events and can load them', async () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket);
+    const at = (number: number) =>
+      new Date(Date.UTC(2026, 11, 24) + number * 1000).toISOString();
+    const numbered = (number: number) => ({
+      ...testEvent(String(number)),
+      occurred_at: at(number),
+    });
+    let newest = 1;
+    // Answers like the server, with the number of an event as the cursor.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        const query = new URL(url, 'http://localhost').searchParams;
+        const until = query.get('until');
+        const cursor = query.get('cursor');
+        let next = cursor ? Number(cursor) - 1 : newest;
+        while (until && at(next) > until) next -= 1;
+        const ids = [next, next - 1].filter((number) => number >= 0);
+        const last = ids.at(-1) ?? 0;
+        return Promise.resolve(
+          Response.json({
+            events: ids.map(numbered),
+            next_cursor: last > 0 ? String(last) : null,
+          }),
+        );
+      }),
+    );
+    const { result } = renderHook(() => useEventFeed(noFilter, 2), {
+      wrapper: UpdatesProvider,
+    });
+    const updates = FakeWebSocket.instances.at(-1);
+    await act(async () => {
+      updates?.open();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(result.current.loaded).toBe(true);
+    });
+    const receive = (count: number) => {
+      act(() => {
+        for (let sent = 0; sent < count; sent += 1) {
+          newest += 1;
+          updates?.receiveJson({ type: 'event', event: numbered(newest) });
+        }
+      });
+    };
+    const ids = () => result.current.events.map((shown) => Number(shown.id));
+    const countdown = (from: number, to: number) =>
+      Array.from({ length: from - to + 1 }, (_, index) => from - index);
+    expect(result.current.older).toBeNull();
+
+    receive(502);
+    expect(ids()).toEqual(countdown(503, 4));
+
+    for (const oldest of [3, 1, 0]) {
+      await act(() => result.current.loadMore());
+      expect(ids()).toEqual(countdown(503, oldest));
+    }
+    expect(result.current.older).toBeNull();
+
+    // More than the maximum stays when someone asked for it.
+    receive(1);
+    expect(ids()).toEqual(countdown(504, 1));
+    let older = Promise.resolve();
+    act(() => {
+      older = result.current.loadMore();
+    });
+    receive(1);
+    await act(() => older);
+    expect(ids()).toEqual(countdown(505, 0));
   });
 });

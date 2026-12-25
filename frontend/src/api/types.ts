@@ -126,6 +126,8 @@ export interface EventQuery {
   label?: string;
   /** Substring of the plate. */
   plate?: string;
+  /** Only events at or before this time. */
+  until?: string;
   limit?: number;
   cursor?: string;
 }

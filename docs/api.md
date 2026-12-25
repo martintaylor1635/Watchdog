@@ -272,6 +272,7 @@ newest first.
 | `camera_id` | Only this camera |
 | `label` | Only this label, exactly |
 | `plate` | Plates containing this text; ignores case, spaces and hyphens |
+| `until` | Only events at or before this time, such as `2026-12-24T17:00:00Z` |
 | `limit` | Events per page, 1 to 200; the default is 50 |
 | `cursor` | Continue after an earlier page |
 

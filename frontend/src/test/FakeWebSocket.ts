@@ -6,6 +6,8 @@ export class FakeWebSocket {
   onmessage: ((message: { data: unknown }) => void) | null = null;
   onclose: ((close: { code: number }) => void) | null = null;
 
+  private opened = false;
+
   constructor(readonly url: string) {
     FakeWebSocket.instances.push(this);
   }
@@ -14,9 +16,15 @@ export class FakeWebSocket {
     this.onclose?.({ code: 1000 });
   }
 
-  /** Opens the socket and delivers a text message as JSON. */
-  receiveJson(value: unknown): void {
+  open(): void {
+    if (this.opened) return;
+    this.opened = true;
     this.onopen?.();
+  }
+
+  /** Delivers a text message as JSON, on a socket that is open by then. */
+  receiveJson(value: unknown): void {
+    this.open();
     this.onmessage?.({ data: JSON.stringify(value) });
   }
 }
