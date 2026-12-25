@@ -1,27 +1,12 @@
 import { act, render } from '@testing-library/react';
-import type { FrameHeader } from '../api/types';
 import { FakeWebSocket } from '../test/FakeWebSocket';
+import { frameMessage, testHeader } from '../test/frameMessage';
 import { useFrameStream, type StreamView } from './useFrameStream';
 
-const header: FrameHeader = {
-  captured_at: '2026-01-01T00:00:00Z',
-  width: 1280,
-  height: 720,
-  fps: 8,
-  inference_ms: 40,
-  detections: [],
-};
-
-function frameMessage(): ArrayBuffer {
-  const json = new TextEncoder().encode(JSON.stringify(header));
-  const message = new Uint8Array(4 + json.length);
-  new DataView(message.buffer).setUint32(0, json.length);
-  message.set(json, 4);
-  return message.buffer;
-}
-
 function pushFrame() {
-  FakeWebSocket.instances.at(-1)?.onmessage?.({ data: frameMessage() });
+  FakeWebSocket.instances.at(-1)?.onmessage?.({
+    data: frameMessage(testHeader()),
+  });
 }
 
 async function receiveFrame() {
