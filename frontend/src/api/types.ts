@@ -168,7 +168,7 @@ interface SessionLinks {
   logout_url: string;
 }
 
-export interface SignedOut extends SessionLinks {
+interface SignedOut extends SessionLinks {
   user: null;
   role: null;
 }
