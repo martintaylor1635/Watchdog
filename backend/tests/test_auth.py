@@ -657,3 +657,47 @@ async def test_visitors_share_one_long_wait_for_the_provider(
 
     assert all(isinstance(result, oidc.OidcError) for result in results)
     assert attempts == 1
+
+
+@async_test
+async def test_one_client_cannot_take_all_places_for_logins(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(login, "MAX_LOGINS_PER_CLIENT", 1)
+    started, release = asyncio.Event(), asyncio.Event()
+    redeem = OidcProvider.redeem
+
+    async def slow_redeem(*args: Any) -> oidc.Login:
+        started.set()
+        await release.wait()
+        return await redeem(*args)
+
+    monkeypatch.setattr(OidcProvider, "redeem", slow_redeem)
+    async with app_with_login(tmp_path) as (app, provider):
+
+        async def sign_in_from(forwarded_for: str) -> HTTPResponse:
+            begun = await visit(app, "/auth/login")
+            answer = provider.approve(begun.headers["Location"])
+            return await app.client.fetch(
+                f"http://127.0.0.1:{app.port}/auth/callback?{answer}",
+                headers={
+                    "Cookie": cookies_of(begun),
+                    "X-Forwarded-For": forwarded_for,
+                },
+                follow_redirects=False,
+                raise_error=False,
+            )
+
+        first = asyncio.create_task(sign_in_from("2001:db8::1"))
+        async with asyncio.timeout(5):
+            await started.wait()
+            same = await sign_in_from("198.51.100.1, 2001:db8::2")
+            other = asyncio.create_task(sign_in_from("2001:db8:0:1::1"))
+            await asyncio.sleep(0.1)
+            release.set()
+            finished = [await first, await other]
+
+        await assert_refused(app, same)
+        for response in finished:
+            cookies = cookies_of(response)
+            assert await session_user(app, cookies) is not None

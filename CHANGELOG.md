@@ -65,6 +65,7 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   5,000 for each day of the retention period by default. ([#14], [#16])
 - `WATCHDOG_MQTT_TLS` and `WATCHDOG_MQTT_CA_FILE`, which encrypt the connection
   to your own broker and check its certificate. ([#18])
+- `WATCHDOG_RTSPS_CA_FILE`, the certificates that `rtsps://` cameras must have.
 - `WATCHDOG_MQTT_BIND`, the address the bundled broker listens on. ([#18])
 - The parameter `until` of `GET /api/events`. ([#14])
 - API paths for the session, users, ONVIF devices and capture cards. ([#1],
@@ -150,21 +151,36 @@ These changes follow a security audit of the whole app.
 - The web server no longer reveals which files exist outside its folder. ([#13])
 - Requests are limited to 1 MiB, slow clients are cut off, and at most 500
   connections stay open. ([#13], [#17])
-- One camera can no longer fill the disk with events. ([#14])
+- One camera can no longer fill the disk with events. ([#14]) The limit also holds
+  between the hourly checks.
+- At most 500 WebSockets stay open, 200 of the same user. Before, they had no
+  limit.
 - At most 50 searches for events wait at once. Further ones get status 503.
   ([#17])
+- At most 10 of them can be of the same person, whose further ones get status
+  429, so that nobody can keep the others from searching.
+- One network address can finish at most 40 of the 120 logins that wait at a time,
+  so that it cannot keep everyone else from signing in.
+- Decoding video takes a limited amount of memory, also when a camera changes to
+  a far larger picture while it streams.
 - Streams above 8192 × 8192 pixels are refused, and pictures for viewers are at
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or
   query. ([#15])
+- A deleted user whose login is still open no longer gets the access of the next
+  person who is added with the same email address.
+- A camera password is also masked if the user name contains an `@`, as email
+  addresses do.
+- Without Docker, other users of the machine can no longer open the data
+  directory, which holds camera passwords and pictures.
 - The image builds only with the known file of the built-in detection model, as
   loading a model can run code hidden in it. ([#18])
 - The example MQTT subscriber checks event IDs before it uses them as file names.
   ([#18])
 
 Some risks remain, and the documentation explains them: `rtsps://`
-[does not check certificates](docs/cameras.md#rtsp), and a hostile camera can ask
-for its password in clear text.
+[checks certificates only if you set it up](docs/cameras.md#rtsp), and a hostile
+camera can ask for its password in clear text.
 
 ## [0.1.0] - 2026-12-24
 

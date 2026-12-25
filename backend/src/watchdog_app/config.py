@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     plate_detector: str = "yolo-v9-t-384-license-plate-end2end"
     plate_ocr: str = "cct-xs-v2-global-model"
 
+    rtsps_ca_file: FilePath | None = None
+    """Certificates that `rtsps://` cameras must have or be signed with;
+    without it nobody checks them."""
+
     mqtt_host: str = "localhost"
     mqtt_port: int = 1883
     mqtt_username: str | None = None
@@ -98,6 +102,11 @@ class Settings(BaseSettings):
     mqtt_ca_file: FilePath | None = None
     """Certificates to trust instead of those of public authorities."""
     mqtt_topic_prefix: str = "watchdog"
+
+    @property
+    def max_events_per_camera(self) -> int:
+        """How many events a camera may have in all."""
+        return self.max_events_per_day * self.event_retention_days
 
 
 class OidcSettings(BaseSettings):

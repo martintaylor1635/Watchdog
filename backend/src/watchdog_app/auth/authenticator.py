@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
 type Route = tuple[str, type, dict[str, object]]
 """A path pattern, its handler and the handler's arguments."""
+LONG_AGO = datetime.min.replace(tzinfo=UTC)
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,8 @@ class User:
     name: str
     email: str | None = None
     """Normalized; None unless the provider vouches for it."""
+    vouched_at: datetime = LONG_AGO
+    """When the provider said so; the address may have a new owner since."""
 
 
 @dataclass

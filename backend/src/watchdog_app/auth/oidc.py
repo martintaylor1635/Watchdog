@@ -105,6 +105,8 @@ class OidcProvider:
         self, code: str, redirect_uri: str, nonce: str, verifier: str
     ) -> Login:
         """Exchange an authorisation code for the user who signed in."""
+        # Before the provider answers, so never later than what it says.
+        asked_at = datetime.now(UTC)
         tokens = await self._request_tokens(
             {
                 "grant_type": "authorization_code",
@@ -126,6 +128,7 @@ class OidcProvider:
             id=claims["sub"],
             name=_name({**profile, **claims}),
             email=self._vouched_email(email_source),
+            vouched_at=asked_at,
         )
         return Login(user, id_token)
 
@@ -140,13 +143,15 @@ class OidcProvider:
         if "nonce" in claims:
             raise OidcError("This is an ID token, not an access token.")
         try:
+            issued_at = datetime.fromtimestamp(float(claims["iat"]), UTC)
             expires_at = datetime.fromtimestamp(float(claims["exp"]), UTC)
         except (OSError, OverflowError, ValueError) as error:
-            raise OidcError(f"The expiry is not a date: {error}") from error
+            raise OidcError(f"A time is not a date: {error}") from error
         user = User(
             id=claims["sub"],
             name=_name(claims),
             email=self._vouched_email(claims),
+            vouched_at=issued_at,
         )
         return user, expires_at
 

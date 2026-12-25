@@ -70,7 +70,9 @@ Someone added on the Users page by email is tied to their user ID when they
 first use Watchdog. If they were also added by user ID, both become one user,
 with the role of the user ID. After that a new address does not matter, and
 whoever gets the old address later has no access. The Users page shows the ID.
-To give the address's new owner access, delete the user and add them again. If
+To give the address's new owner access, delete the user and add them again. The
+deleted user has to sign in again before their address counts, so a login that is
+still open does not get the new owner's access. If
 user IDs change, for example because you move to another provider, delete those
 users and add them again. Addresses in `WATCHDOG_OIDC_ADMIN_EMAILS` are not tied
 to an ID: remove them when they pass to somebody else.

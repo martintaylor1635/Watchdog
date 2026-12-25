@@ -1,10 +1,14 @@
 """Keep the newest frame of a camera, reconnecting when it fails."""
 
+import ctypes
+import logging
 import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cache
+from pathlib import Path
 from typing import Protocol
 
 import cv2
@@ -12,6 +16,8 @@ import numpy as np
 from numpy.typing import NDArray
 
 from watchdog_app.domain import CameraState
+
+log = logging.getLogger(__name__)
 
 Image = NDArray[np.uint8]
 StatusReport = Callable[[CameraState, str | None], None]
@@ -22,6 +28,9 @@ FIRST_RETRY_S = 1.0
 LAST_RETRY_S = 30.0
 MAX_PIXELS = 8192 * 8192
 """Twice what 8K cameras send; a decoded picture of it takes 200 MB."""
+MAX_DECODER_BLOCK_BYTES = 3 * MAX_PIXELS + 4096
+"""The most memory that FFmpeg may take at a time: such a picture, and some
+bytes that it adds for alignment."""
 
 
 class VideoSource(Protocol):
@@ -47,8 +56,28 @@ StreamOpener = Callable[[str], VideoSource | None]
 """Returns None, or raises `SourceError` if it knows the reason."""
 
 
+@cache
+def limit_decoder_memory() -> None:
+    """Keep FFmpeg from decoding pictures far larger than Watchdog accepts.
+
+    It decodes some before OpenCV tells their size, and a stream can change to
+    a larger one at any time. OpenCV passes no limit on, so this sets it in the
+    copy of FFmpeg that comes with OpenCV.
+    """
+    packages = Path(cv2.__file__).parent.parent
+    libraries = list(packages.glob("opencv_python*.libs/libavutil-*.so*"))
+    if not libraries:
+        log.warning("Cannot limit the memory that decoding video takes")
+    for library in libraries:
+        set_limit = ctypes.CDLL(str(library)).av_max_alloc
+        set_limit.argtypes = [ctypes.c_size_t]
+        set_limit.restype = None
+        set_limit(MAX_DECODER_BLOCK_BYTES)
+
+
 def open_stream(url: str) -> VideoSource | None:
     """Open an RTSP stream over TCP, or return None if it cannot be read."""
+    limit_decoder_memory()
     # OpenCV takes FFmpeg options only from the environment. TCP avoids the
     # smeared frames that lost UDP packets cause.
     os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = "rtsp_transport;tcp"

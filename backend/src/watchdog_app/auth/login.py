@@ -4,10 +4,12 @@ import asyncio
 import json
 import logging
 import secrets
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from ipaddress import IPv6Address, ip_address, ip_network
 from typing import Any, Self
 
 from tornado.httputil import HTTPServerRequest
@@ -35,6 +37,9 @@ LOGIN_QUEUE_SECONDS = 15
 """How long further logins wait for their turn."""
 MAX_LOGINS_UNFINISHED = 120
 """Those that wait included; each can hold a request of 1 MiB."""
+MAX_LOGINS_PER_CLIENT = 40
+"""How many of them can come from one network address. More than one person may
+share it, so it still allows as many as finish at the same time."""
 
 
 @dataclass(kw_only=True)
@@ -96,7 +101,7 @@ class OidcAuthenticator:
         self._api_audience = api_audience
         self._sessions: dict[str, BrowserSession] = {}
         self._finishing = asyncio.Semaphore(MAX_LOGINS_FINISHING)
-        self._unfinished = 0
+        self._unfinished: Counter[str] = Counter()
 
     async def session(self, request: HTTPServerRequest) -> Session | None:
         """Return the session of a bearer token or else of the cookie."""
@@ -136,16 +141,21 @@ class OidcAuthenticator:
         )
         return key
 
-    async def finish_login(self, code: str, attempt: LoginAttempt) -> Login:
+    async def finish_login(
+        self, code: str, attempt: LoginAttempt, client: str
+    ) -> Login:
         """Let the provider say who signed in, a few people at a time.
 
         Anyone can send made-up codes, and each costs a request to the
         provider. Waiting in line lets real logins get through a burst of
-        them, though not through a flood that never ends.
+        them, and no client can take all the places in it.
         """
-        if self._unfinished >= MAX_LOGINS_UNFINISHED:
+        if (
+            self._unfinished.total() >= MAX_LOGINS_UNFINISHED
+            or self._unfinished[client] >= MAX_LOGINS_PER_CLIENT
+        ):
             raise OidcError("Too many logins are waiting.")
-        self._unfinished += 1
+        self._unfinished[client] += 1
         try:
             await self._wait_for_turn()
             try:
@@ -155,7 +165,9 @@ class OidcAuthenticator:
             finally:
                 self._finishing.release()
         finally:
-            self._unfinished -= 1
+            self._unfinished[client] -= 1
+            if not self._unfinished[client]:
+                del self._unfinished[client]
 
     async def _wait_for_turn(self) -> None:
         try:
@@ -197,6 +209,24 @@ class OidcAuthenticator:
 
     def _role_finder(self, user: User) -> Callable[[], Role | None]:
         return lambda: self.accounts.role_of(user)
+
+
+def client_network(request: HTTPServerRequest) -> str:
+    """Return whom to count a request for.
+
+    A reverse proxy adds the address of its client at the end of a header.
+    Without a proxy anyone can invent that, so rely on it for limits only.
+    """
+    forwarded = ",".join(request.headers.get_list("X-Forwarded-For"))
+    address = forwarded.rpartition(",")[2].strip() or request.remote_ip or ""
+    try:
+        ip = ip_address(address)
+    except ValueError:
+        return request.remote_ip or ""
+    if isinstance(ip, IPv6Address):
+        # One customer of a provider gets at least this many addresses.
+        return str(ip_network((ip, 64), strict=False))
+    return str(ip)
 
 
 class OidcHandler(RequestHandler):
@@ -262,7 +292,7 @@ class CallbackHandler(OidcHandler):
         try:
             attempt = self._take_attempt()
             login = await self.authenticator.finish_login(
-                self._code(), attempt
+                self._code(), attempt, client_network(self.request)
             )
         except OidcError as error:
             log.warning("A login failed: %s", error)

@@ -1,3 +1,5 @@
+import errno
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing
@@ -9,7 +11,12 @@ from typing import Any
 import pytest
 
 from app_harness import NOON, event
-from watchdog_app.storage import EventQuery, InvalidCursorError, Storage
+from watchdog_app.storage import (
+    SURPLUS_BATCH,
+    EventQuery,
+    InvalidCursorError,
+    Storage,
+)
 
 
 @pytest.fixture
@@ -151,21 +158,74 @@ def test_purge_removes_old_events_with_their_snapshots(
 
 
 def test_a_busy_camera_loses_only_its_own_oldest_events(
-    storage: Storage,
+    tmp_path: Path,
 ) -> None:
-    storage.add_event(event("quiet", NOON, camera_id="cam2"), b"")
-    for number in range(4):
-        moment = NOON + timedelta(seconds=number // 2)
-        storage.add_event(event(f"busy{number}", moment), b"")
+    with closing(Storage(tmp_path, max_events_per_camera=3)) as storage:
+        storage.add_event(event("quiet", NOON, camera_id="cam2"), b"")
+        for number in range(4):
+            moment = NOON + timedelta(seconds=number // 2)
+            storage.add_event(event(f"busy{number}", moment), b"")
+        storage.purge_surplus()
+        storage.purge_surplus()
 
-    assert storage.purge_surplus(max_per_camera=3) == 1
-    assert storage.purge_surplus(max_per_camera=3) == 0
+        kept = [e.id for e in storage.events(EventQuery()).events]
+        pictures = {p.stem for p in storage.snapshot_dir.iterdir()}
 
-    kept = [e.id for e in storage.events(EventQuery()).events]
     assert kept == ["busy3", "busy2", "busy1", "quiet"]
-    assert sorted(p.stem for p in storage.snapshot_dir.iterdir()) == sorted(
-        kept
-    )
+    assert pictures == set(kept)
+
+
+def test_a_flood_of_events_does_not_wait_for_the_next_purge(
+    tmp_path: Path,
+) -> None:
+    def add(storage: Storage, first: int, count: int) -> int:
+        """Store events; return the most pictures there were at a time."""
+        most = 0
+        for number in range(first, first + count):
+            moment = NOON + timedelta(seconds=number)
+            storage.add_event(event(f"e{number}", moment), b"")
+            most = max(most, len(list(storage.snapshot_dir.iterdir())))
+        return most
+
+    with closing(Storage(tmp_path, max_events_per_camera=5)) as storage:
+        most = add(storage, 0, SURPLUS_BATCH)
+    # Events from before a restart count too.
+    with closing(Storage(tmp_path, max_events_per_camera=5)) as storage:
+        most = max(most, add(storage, SURPLUS_BATCH, 2 * SURPLUS_BATCH))
+        newest = storage.events(EventQuery(limit=1)).events[0].id
+
+    assert most == 5 + SURPLUS_BATCH - 1
+    assert newest == f"e{3 * SURPLUS_BATCH - 1}"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="needs POSIX permissions")
+@pytest.mark.parametrize("exists", [False, True])
+def test_other_local_users_cannot_open_the_data(
+    tmp_path: Path, exists: bool
+) -> None:
+    data_dir = tmp_path / "parent" / "data"
+    if exists:
+        data_dir.mkdir(parents=True)
+        data_dir.chmod(0o755)
+
+    Storage(data_dir).close()
+
+    assert data_dir.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_directory_of_somebody_else_still_works(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def refuse(_path: Path, _mode: int) -> None:
+        raise PermissionError(errno.EPERM, "Operation not permitted")
+
+    monkeypatch.setattr(Path, "chmod", refuse)
+    with closing(Storage(tmp_path)) as storage:
+        storage.add_event(event("kept"), b"kept")
+
+    assert "Operation not permitted" in caplog.text
 
 
 def test_snapshots_without_events_are_removed_at_start(

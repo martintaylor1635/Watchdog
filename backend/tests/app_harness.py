@@ -43,6 +43,8 @@ from watchdog_app.web.app import make_app, make_server
 
 JPEG = b"\xff\xd8 not really a picture \xff\xd9"
 MODEL = "yolo26n.pt"
+USER_HEADER = "X-Test-User"
+"""Names the user who sends a request, if not the usual one."""
 NOON = datetime(2026, 12, 24, 12, 0, tzinfo=UTC)
 
 
@@ -193,7 +195,7 @@ class FakeFinder:
 
 
 class SignedInAdministrator:
-    """Takes every request for one of the same administrator."""
+    """Takes every request for one of an administrator."""
 
     login_url = "http://localhost:8080/auth/login"
     logout_url = "/auth/logout"
@@ -201,9 +203,9 @@ class SignedInAdministrator:
     def __init__(self, storage: Storage) -> None:
         self.accounts = Accounts(storage, admin_emails=(), admin_ids=["1"])
 
-    async def session(self, _request: HTTPServerRequest) -> Session:
+    async def session(self, request: HTTPServerRequest) -> Session:
         return Session(
-            User("1", "Ada"),
+            User(request.headers.get(USER_HEADER, "1"), "Ada"),
             find_role=lambda: Role.ADMIN,
             expires_at=datetime.max.replace(tzinfo=UTC),
         )

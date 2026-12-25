@@ -94,9 +94,9 @@ in the app or through the [API](api.md).
 
 Each event keeps a whole picture, often 0.2 to 0.5 MB for full HD. For each day of
 `WATCHDOG_EVENT_RETENTION_DAYS`, a camera can have `WATCHDOG_MAX_EVENTS_PER_DAY`
-events: 5,000, so 150,000 with the default of 30 days. Watchdog checks this at
-start and every hour, deletes the oldest events of a camera that has more, and
-logs a warning.
+events: 5,000, so 150,000 with the default of 30 days. Watchdog deletes the oldest
+events of a camera that has more, and logs a warning. It checks this at start and
+every hour, and at once when a camera is 100 events over.
 
 Few cameras come near that. To keep more, raise the number in `.env`. If you
 have to be sure that the disk cannot fill up, lower it, or raise the cooldown of
@@ -122,6 +122,7 @@ Compose reads that file by itself only when you use neither `-f` nor
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
 | `WATCHDOG_MQTT_CA_FILE` | public authorities | File with the certificate that [your broker's](#use-your-own-broker) is signed with |
+| `WATCHDOG_RTSPS_CA_FILE` | not checked | File with the certificates that [`rtsps://` cameras](cameras.md#rtsp) must have |
 | `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, separated by commas |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
@@ -160,7 +161,10 @@ watchdog.example.com {
 Other websites cannot show Watchdog in a frame.
 
 Watchdog keeps at most 500 connections open, so that a flood of them does not
-stop the cameras. It does not divide them among visitors: if Watchdog is on the
+stop the cameras. Live pictures and updates have another 500, of which one user
+can have 200. One address can finish 40 logins at a time, a third of all; for this
+Watchdog uses the last address in the header `X-Forwarded-For` of your proxy. The
+other connections are not divided among visitors: if Watchdog is on the
 internet, limit the connections and requests of each address in the proxy.
 
 A VPN to the machine's network does not help by itself while Watchdog listens

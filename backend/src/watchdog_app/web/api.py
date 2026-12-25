@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -28,6 +29,8 @@ log = logging.getLogger(__name__)
 
 MAX_EVENTS_PER_PAGE = 200
 MAX_WAITING_SEARCHES = 50
+MAX_WAITING_SEARCHES_PER_USER = 10
+"""Enough to type a number plate, as every letter starts a search."""
 
 
 class RequestError(Exception):
@@ -48,29 +51,41 @@ class EventReader:
     """Reads events one query at a time and lets only a few wait.
 
     Many requests for a slow search can then neither take the threads that
-    other work needs nor make everyone else wait for long.
+    other work needs nor make everyone else wait for long. Nobody can take all
+    the places.
     """
 
     def __init__(self) -> None:
         self._thread = ThreadPoolExecutor(1, thread_name_prefix="event-reader")
-        self._waiting = 0
+        self._waiting: Counter[str] = Counter()
 
     async def read(
-        self, search: Callable[[EventQuery], EventPage], query: EventQuery
+        self,
+        search: Callable[[EventQuery], EventPage],
+        query: EventQuery,
+        user_id: str,
     ) -> EventPage:
         """Return what the search finds, or refuse if too many wait."""
-        if self._waiting >= MAX_WAITING_SEARCHES:
+        if self._waiting[user_id] >= MAX_WAITING_SEARCHES_PER_USER:
+            raise RequestError(
+                HTTPStatus.TOO_MANY_REQUESTS,
+                "Your earlier searches are still running."
+                " Try again in a moment.",
+            )
+        if self._waiting.total() >= MAX_WAITING_SEARCHES:
             raise RequestError(
                 HTTPStatus.SERVICE_UNAVAILABLE,
                 "Too many people search events now. Try again in a moment.",
             )
-        self._waiting += 1
+        self._waiting[user_id] += 1
         try:
             return await IOLoop.current().run_in_executor(
                 self._thread, search, query
             )
         finally:
-            self._waiting -= 1
+            self._waiting[user_id] -= 1
+            if not self._waiting[user_id]:
+                del self._waiting[user_id]
 
 
 EVENT_READER = EventReader()
@@ -370,7 +385,9 @@ class EventsHandler(ApiHandler):
             limit=self._limit(),
             cursor=self._argument("cursor"),
         )
-        page = await EVENT_READER.read(self.service.events, query)
+        page = await EVENT_READER.read(
+            self.service.events, query, self.user.id
+        )
         self.send_json(
             {"events": page.events, "next_cursor": page.next_cursor}
         )
