@@ -23,12 +23,27 @@ export function connectionKind(url: string): ConnectionKind {
   return 'rtsp';
 }
 
-/** The address of an ONVIF device, or nothing until its host is known. */
+/** The schemes that people may type or paste, although none is needed. */
+const usableScheme = /^(http|onvif):\/\//i;
+
+/** What is wrong with the address of an ONVIF device, if anything. */
+export function onvifAddressProblem(address: string): string | undefined {
+  const typed = address.trim();
+  if (usableScheme.test(typed)) return undefined;
+  const scheme = /^\w+:\/\//.exec(typed)?.[0];
+  return (
+    scheme &&
+    `ONVIF does not work with ${scheme} here. Watchdog connects without encryption; leave out ${scheme} if you accept that.`
+  );
+}
+
+/** The address of an ONVIF device, or nothing until it can be used. */
 export function onvifUrl(login: OnvifLogin, profile?: string): string {
+  if (onvifAddressProblem(login.address)) return '';
   // People may paste the address of the device's web page.
   const address = login.address
     .trim()
-    .replace(/^\w+:\/\//, '')
+    .replace(usableScheme, '')
     .replace(/\/$/, '');
   if (!address) return '';
   const user = login.username

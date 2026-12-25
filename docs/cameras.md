@@ -48,7 +48,8 @@ TCP. It does not move cameras (PTZ), play sound, receive the events that cameras
 detect themselves, or change their settings. It has not been certified by ONVIF.
 
 Devices that offer ONVIF only over HTTPS, or only Profile T, do not work. Use
-their RTSP address.
+their RTSP address. The form refuses an `https://` address for ONVIF, because
+Watchdog would connect without encryption.
 
 ### Search from Docker
 

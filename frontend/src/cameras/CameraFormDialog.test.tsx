@@ -192,6 +192,19 @@ describe('CameraFormDialog when adding', () => {
     });
   });
 
+  it('does not connect to an https:// address without encryption', async () => {
+    serveNewCamera({});
+
+    const address = screen.getByLabelText(/^Address/);
+    await userEvent.type(address, 'https://10.0.0.5');
+
+    expect(address).toBeInvalid();
+    expect(address).toHaveAccessibleDescription(/without encryption/);
+    expect(
+      screen.getByRole('button', { name: 'Connect and list streams' }),
+    ).toBeDisabled();
+  });
+
   it('says why a device gives no streams', async () => {
     serveNewCamera({
       '/api/onvif/streams': () =>

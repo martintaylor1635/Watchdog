@@ -13,7 +13,12 @@ import { FormTextField } from '../common/FormTextField';
 import { useRequest } from '../common/useRequest';
 import { TOUCH_TARGET } from '../theme';
 import { addressInputProps, type AddressFieldProps } from './addressField';
-import { onvifUrl, shortAddress, type OnvifLogin } from './cameraAddress';
+import {
+  onvifAddressProblem,
+  onvifUrl,
+  shortAddress,
+  type OnvifLogin,
+} from './cameraAddress';
 
 /** Finds an ONVIF device and picks one of its streams. */
 export function OnvifFields({ onChange, error }: AddressFieldProps) {
@@ -49,7 +54,7 @@ export function OnvifFields({ onChange, error }: AddressFieldProps) {
         onChange={(address) => {
           change({ address });
         }}
-        error={error}
+        error={onvifAddressProblem(login.address) ?? error}
         helperText="For example 192.168.1.20, or 192.168.1.20:8000 if ONVIF has its own port."
         slotProps={{ htmlInput: addressInputProps }}
       />
