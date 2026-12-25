@@ -220,15 +220,15 @@ async def test_another_site_cannot_sign_people_out(tmp_path: Path) -> None:
 async def test_only_the_newest_sessions_of_a_user_stay(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(login, "MAX_SESSIONS_PER_USER", 2)
+    monkeypatch.setattr(login, "MAX_SESSIONS_PER_USER", 4)
     async with app_with_login(tmp_path) as (app, provider):
-        browsers = [cookies_of(await sign_in(app, provider)) for _ in range(3)]
+        browsers = [cookies_of(await sign_in(app, provider)) for _ in range(5)]
         codes = [
             (await visit(app, "/api/cameras", cookies)).code
             for cookies in browsers
         ]
 
-    assert codes == [401, 200, 200]
+    assert codes == [401, 200, 200, 200, 200]
 
 
 @async_test

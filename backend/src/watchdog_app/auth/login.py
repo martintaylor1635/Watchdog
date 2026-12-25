@@ -165,13 +165,14 @@ class OidcAuthenticator:
             raise OidcError("Too many logins are finishing at once.") from None
 
     def _make_room(self, user: User) -> None:
-        """End the oldest sessions of someone who has too many."""
+        """End someone's oldest sessions, so that one more is allowed."""
         keys = [
             key
             for key, session in self._sessions.items()
             if session.user.id == user.id
         ]
-        for key in keys[: len(keys) - MAX_SESSIONS_PER_USER + 1]:
+        surplus = max(0, len(keys) + 1 - MAX_SESSIONS_PER_USER)
+        for key in keys[:surplus]:
             self.end_session(key)
 
     def end_session(self, key: str) -> BrowserSession | None:
