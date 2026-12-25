@@ -91,13 +91,9 @@ async def test_invalid_camera_is_refused(
     code: int,
     fields: set[str],
 ) -> None:
-    raw = payload if isinstance(payload, bytes) else json.dumps(payload)
     async with running_app(tmp_path) as app:
         response = await app.fetch(
-            "/api/cameras",
-            "POST",
-            raw.encode() if isinstance(raw, str) else raw,
-            {"Content-Type": content_type},
+            "/api/cameras", "POST", payload, {"Content-Type": content_type}
         )
         listed = await app.fetch("/api/cameras")
 
