@@ -37,9 +37,22 @@ def stream_url(address: OnvifAddress) -> str:
     profile = address.profile
     if profile is None:
         profile = session.streams()[0].profile
-    uri = urlsplit(session.stream_uri(profile))
+    try:
+        return _reachable_url(session.stream_uri(profile), address)
+    except ValueError:
+        raise OnvifError(
+            "The device gave no usable address for the stream."
+        ) from None
+
+
+def _reachable_url(stream: str, address: OnvifAddress) -> str:
+    """Return a stream's address with our host and login.
+
+    Raise `ValueError` if it is not a valid RTSP address.
+    """
+    uri = urlsplit(stream)
     if uri.scheme not in {"rtsp", "rtsps"} or not uri.hostname:
-        raise OnvifError("The device gave no usable address for the stream.")
+        raise ValueError("not an RTSP address")
     # Behind address translation, devices name a host that only they know.
     # Keeping ours also means that the password goes nowhere else.
     netloc = bracketed(urlsplit(address.service_url).hostname or "")
@@ -124,7 +137,12 @@ class _Session:
             f'<GetCapabilities xmlns="{DEVICE}">'
             "<Category>Media</Category></GetCapabilities>",
         )
-        address = urlsplit(_text(answer, "Media/{*}XAddr"))
+        try:
+            address = urlsplit(_text(answer, "Media/{*}XAddr"))
+        except ValueError:
+            raise OnvifError(
+                "The device gave no usable address for its video service."
+            ) from None
         if not address.path:
             raise OnvifError(
                 "The device does not offer video the way ONVIF Profile S "

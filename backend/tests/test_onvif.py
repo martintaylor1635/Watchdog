@@ -5,13 +5,13 @@ from datetime import timedelta
 
 import pytest
 
-from fake_onvif import FakeOnvifDevice, onvif_device
+from fake_onvif import LOGIN, FakeOnvifDevice, onvif_device
 from watchdog_app.addresses import OnvifAddress
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
-
-LOGIN = "viewer:p%40ss%2F%3C%26%3Eword"
+from watchdog_app.vision.capture import SourceError
+from watchdog_app.vision.sources import open_source
 
 
 @pytest.fixture
@@ -64,8 +64,23 @@ def test_wrong_password_is_named_as_the_problem(
         describe_device(address)
 
 
+def test_camera_that_refuses_the_login_says_so(
+    device: FakeOnvifDevice,
+) -> None:
+    with pytest.raises(SourceError, match="refused the user name"):
+        open_source(f"onvif://viewer:no@127.0.0.1:{device.port}")
+
+
 @pytest.mark.parametrize(
-    "uri", ["file:///etc/passwd", "http://cam.local/video", "", "rtsp:///x"]
+    "uri",
+    [
+        "file:///etc/passwd",
+        "http://cam.local/video",
+        "",
+        "rtsp:///x",
+        "rtsp://[cam/x",
+        "rtsp://cam:99999/x",
+    ],
 )
 def test_only_rtsp_streams_are_opened(
     device: FakeOnvifDevice, uri: str
@@ -74,6 +89,16 @@ def test_only_rtsp_streams_are_opened(
 
     with pytest.raises(OnvifError):
         stream_url(OnvifAddress.parse(device.url))
+
+
+@pytest.mark.parametrize("url", ["", "http://[cam/media"])
+def test_unusable_video_service_is_an_onvif_error(
+    device: FakeOnvifDevice, url: str
+) -> None:
+    device.media_url = url
+
+    with pytest.raises(OnvifError):
+        describe_device(OnvifAddress.parse(device.url))
 
 
 @pytest.mark.parametrize(

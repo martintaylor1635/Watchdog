@@ -4,10 +4,18 @@ from collections.abc import Mapping
 
 import numpy as np
 
+from watchdog_app.domain import Camera
 from watchdog_app.vision.capture import Image
 from watchdog_app.vision.detector import ModelError, Predictor, Rows, Tracker
 
 LABELS = {0: "person", 2: "car"}
+
+
+def camera(**changes: object) -> Camera:
+    """Build a camera, valid unless the changes break it."""
+    return Camera.model_validate(
+        {"id": "cam", "name": "Gate", "url": "rtsp://host/stream"} | changes
+    )
 
 
 def rows(*detections: tuple[float, ...]) -> Rows:
