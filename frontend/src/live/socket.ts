@@ -58,10 +58,15 @@ export function keepSocketOpen(options: SocketOptions): () => void {
       if (close.code === CAMERA_GONE) {
         stopped = true;
         options.onGone?.();
-      } else if (close.code === SIGN_IN_REQUIRED || close.code === NO_ACCESS) {
+      } else if (close.code === NO_ACCESS) {
         stopped = true;
         reportAccessRefused();
-      } else if (!stopped) {
+      } else if (close.code === SIGN_IN_REQUIRED) {
+        reportAccessRefused();
+      }
+      // Also after an ended login: if the user signed in again in another tab,
+      // the page stays and needs its socket. Otherwise the page stops it.
+      if (!stopped) {
         retryTimer = window.setTimeout(connect, reconnectDelay(attempt++));
       }
     };
