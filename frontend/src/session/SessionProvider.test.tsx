@@ -1,22 +1,20 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api } from '../api/client';
+import type { Session } from '../api/types';
 import { FakeWebSocket } from '../test/FakeWebSocket';
+import { testSession } from '../test/testSession';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { SessionProvider } from './SessionProvider';
 import { SignedInUser } from './SignedInUser';
 
-const loginUrl = 'https://watchdog.example/auth/login';
-const signedIn = {
-  user: { id: '1', name: 'Ada' },
-  role: 'viewer',
-  login_url: loginUrl,
-  logout_url: '/auth/logout',
-};
-const signedOut = { ...signedIn, user: null, role: null };
-const withoutAccess = { ...signedIn, role: null };
+const signedIn = testSession('viewer');
+const withoutAccess = testSession(null);
+const signedOut: Session = { ...signedIn, user: null, role: null };
+const loginUrl = signedOut.login_url;
+
 /** Answers `/api/session` with `state.session` and refuses the rest. */
-function stubServer(session: object) {
+function stubServer(session: Session) {
   const state = { session };
   const fetchMock = vi.fn((path: string) =>
     Promise.resolve(

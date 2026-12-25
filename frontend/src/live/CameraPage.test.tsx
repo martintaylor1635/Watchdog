@@ -5,6 +5,7 @@ import { SessionProvider } from '../session/SessionProvider';
 import { FakeWebSocket } from '../test/FakeWebSocket';
 import { frameMessage, testHeader } from '../test/frameMessage';
 import { stubLivePictures } from '../test/stubLivePictures';
+import { testSession } from '../test/testSession';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { CameraPage } from './CameraPage';
 
@@ -23,12 +24,7 @@ const camera: CameraView = {
 };
 
 const answers = {
-  '/api/session': {
-    user: { id: '1', name: 'Ada' },
-    role: 'viewer',
-    login_url: '/auth/login',
-    logout_url: '/auth/logout',
-  },
+  '/api/session': testSession('viewer'),
   '/api/cameras': [camera],
   '/api/events?camera_id=gate&limit=10': { events: [], next_cursor: null },
 };

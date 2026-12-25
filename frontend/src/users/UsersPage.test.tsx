@@ -5,6 +5,7 @@ import type { Role, User } from '../api/types';
 import { AppShell } from '../AppShell';
 import { AdminOnly } from '../session/AdminOnly';
 import { SessionProvider } from '../session/SessionProvider';
+import { testSession } from '../test/testSession';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { UsersPage } from './UsersPage';
 
@@ -23,12 +24,7 @@ function renderUsersPage(role: Role, users: User[] = [invited]) {
     Promise.resolve(
       Response.json(
         path === '/api/session'
-          ? {
-              user: { id: 'me', name: 'Me' },
-              role,
-              login_url: '/auth/login',
-              logout_url: '/auth/logout',
-            }
+          ? testSession(role)
           : { users, configured_admins: ['boss@example.com'] },
       ),
     ),

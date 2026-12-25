@@ -2,15 +2,9 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { SessionProvider } from '../session/SessionProvider';
+import { testSession } from '../test/testSession';
 import { UpdatesProvider } from '../updates/UpdatesProvider';
 import { ADD_CAMERA_PARAM, CamerasPage } from './CamerasPage';
-
-const session = {
-  user: { id: '1', name: 'Ada' },
-  role: 'admin',
-  login_url: '/auth/login',
-  logout_url: '/auth/logout',
-};
 
 function BackButton() {
   const navigate = useNavigate();
@@ -20,7 +14,9 @@ function BackButton() {
 describe('CamerasPage', () => {
   it('leads back to the page whose link opened the form', async () => {
     vi.stubGlobal('fetch', (path: string) =>
-      Promise.resolve(Response.json(path === '/api/session' ? session : [])),
+      Promise.resolve(
+        Response.json(path === '/api/session' ? testSession('admin') : []),
+      ),
     );
     render(
       <SessionProvider>
