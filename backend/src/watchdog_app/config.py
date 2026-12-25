@@ -136,20 +136,19 @@ def load_settings[T: BaseSettings](kind: type[T]) -> T:
     try:
         return kind()
     except ValidationError as error:
-        prefix = kind.model_config.get("env_prefix", "")
-        problems = [
-            f"- {prefix}{str(problem['loc'][0]).upper()}: {problem['msg']}"
-            if problem["loc"]
-            else f"- {problem['msg']}"
-            for problem in error.errors(include_input=False)
+        lines = [
+            "Watchdog cannot start until these settings are right:",
+            *_problems(error, kind.model_config.get("env_prefix", "")),
+            "docs/authentication.md and docs/deployment.md explain them.",
         ]
-        raise SystemExit(
-            "\n".join(
-                [
-                    "Watchdog cannot start until these settings are right:",
-                    *problems,
-                    "docs/authentication.md and docs/deployment.md explain"
-                    " them.",
-                ]
-            )
-        ) from None
+        raise SystemExit("\n".join(lines)) from None
+
+
+def _problems(error: ValidationError, env_prefix: str) -> list[str]:
+    """Describe what is wrong with each variable, without its value."""
+    return [
+        f"- {env_prefix}{str(problem['loc'][0]).upper()}: {problem['msg']}"
+        if problem["loc"]
+        else f"- {problem['msg']}"
+        for problem in error.errors(include_input=False)
+    ]
