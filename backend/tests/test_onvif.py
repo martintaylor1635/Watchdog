@@ -10,6 +10,7 @@ from watchdog_app.addresses import OnvifAddress
 from watchdog_app.onvif.device import describe_device, stream_url
 from watchdog_app.onvif.discovery import discover
 from watchdog_app.onvif.soap import OnvifError, RefusedError
+from watchdog_app.onvif.xml import InvalidXmlError, parse_xml
 from watchdog_app.vision.capture import SourceError
 from watchdog_app.vision.sources import open_source
 
@@ -118,6 +119,14 @@ def test_other_devices_are_refused(
 
     with pytest.raises(OnvifError):
         describe_device(OnvifAddress.parse(device.url))
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+def test_entities_are_refused_in_every_encoding(encoding: str) -> None:
+    text = '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>'
+
+    with pytest.raises(InvalidXmlError, match="not allowed"):
+        parse_xml(text.encode(encoding))
 
 
 def test_unreachable_device_is_an_onvif_error() -> None:
