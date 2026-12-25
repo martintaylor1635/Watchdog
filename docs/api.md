@@ -3,7 +3,7 @@
 The web app uses this API for everything, so your own software can do the same.
 The base address is `http://localhost:8080`.
 
-Every request and WebSocket needs an
+Every request and WebSocket, except `/api/health` and `/api/session`, needs an
 [access token](authentication.md#programs-that-use-the-api) in the header
 `Authorization: Bearer <token>`. The examples below leave it out.
 
@@ -12,10 +12,15 @@ your software was not running.
 
 ## Conventions
 
-- Bodies are JSON and need the header `Content-Type: application/json`.
+- Bodies are JSON and need the header `Content-Type: application/json`. One above
+  1 MiB is refused with status 400 and an empty answer.
 - Times are ISO 8601 in UTC. Boxes are fractions of the picture, from 0 to 1.
 - `PATCH` changes only the fields you send. Lists are replaced as a whole.
-- Unknown fields are refused, so typing errors do not go unnoticed.
+- Adding something returns 201 and the new object with its `id`. `DELETE` returns
+  204 and no body.
+- Unknown fields are refused, so typing errors do not go unnoticed. Unknown
+  parameters in the address are ignored, as are unknown fields sent to
+  `/api/onvif/streams`.
 
 The examples are for a Unix shell. In PowerShell, use for example:
 
@@ -45,8 +50,8 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 | 405 | The path does not support this method |
 | 415 | The `Content-Type` is not `application/json` |
 | 422 | A value is not valid; see `fields` |
-| 429 | Ten of your searches for events are waiting; try again later |
-| 503 | Too many searches for events are waiting; try again later |
+| 429 | Ten of your searches for events are unfinished; try again later |
+| 503 | 50 searches for events, of all users, are unfinished; try again later |
 
 ## Overview
 
@@ -77,8 +82,8 @@ Invoke-RestMethod http://localhost:8080/api/rules -Method Post -ContentType appl
 
 There is no `GET` for a single camera, rule or event.
 
-Viewers can use only the `GET` paths for the session, cameras, models, events and
-snapshots, and both WebSockets. Everything else is for administrators.
+Viewers can use only the `GET` paths for health, the session, cameras, models,
+events and snapshots, and both WebSockets. Everything else is for administrators.
 
 ## Health
 
@@ -264,7 +269,8 @@ See [Who has access](authentication.md#who-has-access).
 
 `POST` takes `role`, which is `viewer` unless you say `admin`, and either `email`
 or `user_id`. It returns 201 and the user. `PATCH` changes only `role`. `user_id`
-and `name` are filled in when someone added by email first signs in.
+and `name` are filled in when someone added by email first signs in. For someone
+added by `user_id`, `name` is filled in when they first sign in with a browser.
 
 ## Events
 
@@ -276,7 +282,7 @@ newest first.
 | `camera_id` | Only this camera |
 | `label` | Only this label, exactly |
 | `plate` | Plates containing this text; ignores case, spaces and hyphens |
-| `until` | Only events at or before this time, such as `2026-12-24T17:00:00Z` |
+| `until` | Only events at or before this time, such as `2026-12-24T17:00:00Z`; needs a time zone |
 | `limit` | Events per page, 1 to 200; the default is 50 |
 | `cursor` | Continue after an earlier page |
 
@@ -332,6 +338,8 @@ The server sends one binary message for each analysed picture:
   token has expired. Reconnect with a new token.
 - Close code 1013 means that too many WebSockets are open: 200 of the same user,
   or 500 in total. Try again later.
+- The server ignores what clients send. A message above 1 KiB closes the
+  connection with code 1009.
 
 This Python client needs `pip install tornado`, and an access token in
 `WATCHDOG_TOKEN`:
@@ -386,7 +394,7 @@ read `/api/events` to fill the gap. No message announces that a camera was
 deleted or that its settings changed.
 
 A client that falls more than 256 messages behind is disconnected with code 1008.
-Codes 1013, 4401 and 4403 have the same meaning as for live pictures.
+Codes 1009, 1013, 4401 and 4403 have the same meaning as for live pictures.
 
 ## Calls from web pages
 

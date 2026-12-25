@@ -36,7 +36,7 @@ All of these are in `backend/src/watchdog_app`.
 
 | Module | Responsibility |
 | --- | --- |
-| `domain.py` | Shared types: cameras, detections, rules, events |
+| `domain.py` | Shared types: cameras, detections, rules, events, accounts |
 | `ports.py` | Interfaces between the web layer and the vision layer |
 | `config.py` | Settings from environment variables |
 | `main.py` | Creates the parts, starts them, shuts them down |
@@ -46,7 +46,7 @@ All of these are in `backend/src/watchdog_app`.
 | `finder.py` | Finds cameras to add: ONVIF devices and capture cards |
 | `inputs.py` | Checks the settings of cameras, rules and users that clients send |
 | `alerts.py` | Decides which detections become events; does no input or output |
-| `storage.py` | SQLite database and event pictures |
+| `storage.py` | SQLite database and event pictures, and the limit on events |
 | `mqtt.py` | Publishes events and resends unconfirmed ones |
 | `messages.py` | Encodes WebSocket messages |
 | `auth/` | Decides whose request it is, with one class per mechanism, and their role |
@@ -54,7 +54,7 @@ All of these are in `backend/src/watchdog_app`.
 | `onvif/` | ONVIF Profile S: search, login, streams |
 | `vision/sources.py` | Opens a camera by the kind of its address |
 | `vision/tls_relay.py` | Checks the certificates of `rtsps://` cameras |
-| `vision/capture.py` | Reads frames, reconnects, keeps the newest one |
+| `vision/capture.py` | Reads frames, limits their size, reconnects, keeps the newest one |
 | `vision/capture_card.py` | Lists and opens capture cards |
 | `vision/analogue.py` | Corrects interlacing and shape of analogue video |
 | `vision/models.py` | Finds model files and loads each once |
@@ -70,8 +70,8 @@ camera.
 In `frontend/src`, each folder is one area: `live`, `events`, `rules` and
 `cameras` are the pages, `users` manages access, `session` is the login, `api`
 holds the types and requests, `updates` the shared connection to `/ws/updates`,
-and `common` what several pages use. `AppShell.tsx` is the navigation and
-`theme.ts` the look.
+`common` what several pages use, and `test` the helpers of the tests.
+`AppShell.tsx` is the navigation and `theme.ts` the look.
 
 ### Live pictures in the browser
 
@@ -103,13 +103,19 @@ Each camera has two threads:
 
 The slot is why a slow model lowers the frame rate instead of adding delay.
 
+If `WATCHDOG_RTSPS_CA_FILE` is set, each connection to an `rtsps://` camera has
+one more thread, for the relay that checks the certificate. It runs an event loop
+of its own, touches no shared state, and ends with the connection.
+
 The vision threads hand results to the loop with `add_callback`. Paho, the MQTT
 library, has one more thread, and its callbacks are handed over the same way.
-Loading models for `/api/models` runs in an executor.
+Loading models for `/api/models` and looking for cameras to add run in an
+executor.
 
 Lists of events are the one exception to the loop's ownership of the database. A
 search for a part of a plate can read every event, so one separate thread runs
-these queries, each on a read-only connection of its own.
+these queries, each on a read-only connection of its own. Only a few may wait for
+it, in total and per person.
 
 Three rules keep this correct:
 
@@ -141,18 +147,27 @@ The volume holds `watchdog.db` and `snapshots/<event id>.jpg`.
 
 | Table | Contents |
 | --- | --- |
-| `cameras`, `rules` | ID and the object as JSON |
+| `cameras`, `rules`, `accounts` | ID and the object as JSON |
+| `removals` | When someone's account was last deleted, by the provider's user ID |
 | `events` | The event as JSON, the columns used for searching, and `published` |
 
 Events do not reference cameras or rules with foreign keys, because they must
 outlive them. They carry the names from the time of the event.
 
+Removals are stored because an access token outlives a restart. An email address
+in a login or token from before the removal gives no access, as the address may
+belong to somebody else by now.
+
 The picture is written before the row. A crash in between leaves a picture
 without an event, which is deleted at the next start. Expired events are removed
 at start and then every hour. So are the oldest events of a camera that has more
-than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. The
+than `WATCHDOG_MAX_EVENTS_PER_DAY` for each day of the retention period. A camera
+that is 100 events over loses them at once, when the next event is stored. The
 limit is per camera, so that one that raises events without end cannot push out
 those of the others.
+
+`Storage` counts the events of each camera at start and keeps the counts in
+memory. Code that adds or deletes events must keep them right.
 
 ## MQTT delivery
 
@@ -163,6 +178,9 @@ The `published` column is the queue:
 3. The broker's confirmation sets `published = 1`.
 4. After each connect, events still at 0 are sent, except those that Paho already
    holds and resends itself.
+
+At most 10,000 events wait for a confirmation at a time. Further ones stay at 0
+until those are confirmed.
 
 A crash between steps 2 and 3 sends the event again. That is why delivery is "at
 least once".
@@ -181,6 +199,26 @@ least once".
 | Shutdown | Cameras stop, `offline` is published, last confirmations are stored |
 
 One camera's failure does not affect the others.
+
+## Limits
+
+No client or camera may use up the memory, threads or disk that the others need.
+Apart from the limit on events, which is a setting, the limits are constants in
+these modules:
+
+| Module | What it limits |
+| --- | --- |
+| `web/app.py` | Open connections, the size of requests, and the time they take |
+| `web/sockets.py` | Open WebSockets, in total and per user, and unsent updates |
+| `web/api.py` | Waiting searches for events, in total and per user |
+| `auth/login.py` | Unfinished logins, in total and per network address, and sessions per user |
+| `vision/capture.py` | The size of pictures, and the memory FFmpeg may take at a time |
+| `storage.py` | Events per camera |
+
+WebSockets need their own limit, because Tornado no longer counts a connection
+once it becomes one. FFmpeg needs one because it decodes a picture before OpenCV
+tells its size. OpenCV cannot pass that limit on, so `limit_decoder_memory` sets it
+directly in the FFmpeg library that comes with OpenCV for Linux.
 
 ## Decisions
 
@@ -205,14 +243,16 @@ to the tracked result.
 **Full precision on the GPU.** Half precision produces invalid numbers on GTX 16
 cards.
 
-**The login is required and done elsewhere.** Watchdog stores no passwords; an
-OpenID Connect provider checks them. There is no way to switch the login off, so
-nobody can do so by mistake. The Compose files publish the ports only on the local
-machine, as HTTPS belongs in the reverse proxy.
+**The login is required and done elsewhere.** Watchdog stores no passwords of its
+users; an OpenID Connect provider checks them. There is no way to switch the login
+off, so nobody can do so by mistake. The Compose files publish the ports only on
+the local machine, as HTTPS belongs in the reverse proxy.
 
 **A relay checks the certificates of `rtsps://` cameras.** FFmpeg offers no way to
 do it for RTSP. `vision/tls_relay.py` makes the encrypted connection instead, and
-FFmpeg reads from it on this machine.
+FFmpeg reads from it on this machine. This happens only if
+`WATCHDOG_RTSPS_CA_FILE` names the certificates to trust, because most cameras
+make their own. Otherwise FFmpeg connects by itself and nobody checks them.
 
 **Sessions are in memory.** That needs no storage or clean-up and lets sign-out
 take effect at once, also for open WebSockets. The price is that a restart ends

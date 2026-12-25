@@ -42,7 +42,7 @@ loaded models stay in memory.
 Watchdog uses ByteTrack. It links boxes by position and movement, not by
 appearance. As a result:
 
-- An object must be detected in a few pictures before it counts.
+- An object must be detected in two pictures in a row before it counts.
 - An object that is hidden briefly keeps its number. After about 30 analysed
   pictures, which is 2 seconds at 15 frames per second, it gets a new one.
 - Somebody who leaves and returns is a new object.

@@ -12,8 +12,9 @@ connect other software to it.
 
 All messages use QoS 1. The first part of the topic can be
 [changed](deployment.md#less-common-settings). In the label, every character
-other than letters, digits, `_` and `-` becomes `_`, so `traffic light` is
-published under `traffic_light`. The JSON keeps the original label.
+other than `A` to `Z`, `a` to `z`, digits, `_` and `-` becomes `_`, so
+`traffic light` is published under `traffic_light`. The JSON keeps the original
+label.
 
 Useful subscriptions:
 
@@ -59,11 +60,13 @@ docker compose exec mqtt mosquitto_sub -v -t "watchdog/#"
 | `id` | Unique ID of the event; use it to ignore duplicates |
 | `occurred_at` | When the picture was received, in UTC |
 | `rule_name`, `camera_name` | Names at the time of the event |
+| `detection.label` | What was recognised; `license_plate` for a [plate without a vehicle](detection-and-alerts.md#number-plates) |
 | `detection.confidence` | 0 to 1 |
 | `detection.box` | Corners as fractions of the picture; `x1`, `y1` is top left |
+| `detection.model` | Model that found the object or the plate |
 | `detection.track_id` | Number of the tracked object, or `null` |
 | `detection.plate` | Upper-case letters and digits, or `null` |
-| `detection.plate_box` | Where the plate was, if it was located in this picture |
+| `detection.plate_box` | Where the plate was, if it was located in this picture, or `null` |
 
 If two rules match the same detection, each publishes its own event.
 
@@ -83,9 +86,12 @@ This has two consequences for subscribers:
 - **An event can arrive late.** Compare `occurred_at` with the current time
   before you sound an alarm.
 
-This covers the way from Watchdog to the broker. For the broker to keep messages
-while your subscriber is away, connect with a fixed client ID, without a clean
-session, and subscribe with QoS 1.
+An event that Watchdog deletes before it could send it, because it is too old or
+the camera has [too many](deployment.md#disk-space-for-events), may never arrive.
+
+All this covers the way from Watchdog to the broker. For the broker to keep
+messages while your subscriber is away, connect with a fixed client ID, without a
+clean session, and subscribe with QoS 1.
 
 `watchdog/status` becomes `offline` when Watchdog stops. If it crashes or loses
 its connection, the broker sets it within about 45 seconds.

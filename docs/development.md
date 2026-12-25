@@ -37,10 +37,12 @@ The check matters because loading a model can run code hidden in it. In Windows
 PowerShell, compare the output of `Get-FileHash builtin-models/yolo26n.pt`
 instead, and in version 5 write `curl.exe` instead of `curl`.
 
-The app listens on `127.0.0.1` at port 8080, stores its data in
-`backend/data`, which only your user can open, reads your own models from `backend/models`, and looks for a
-broker on `localhost:1883`. Stop the Docker app first, or set `WATCHDOG_PORT`;
-`npm run dev` works only with port 8080. For the GPU, use `--extra gpu` and set
+The app listens on `127.0.0.1` at port 8080, stores its data in `backend/data`,
+reads your own models from `backend/models`, and looks for a broker on
+`localhost:1883`. On Linux and macOS, only your user can open the data. On
+Windows and macOS, a warning in the log says that the memory for decoding video
+is not limited. Stop the Docker app first, or set `WATCHDOG_PORT`; `npm run dev`
+works only with port 8080. For the GPU, use `--extra gpu` and set
 `WATCHDOG_DEVICE=cuda:0`.
 
 Without `WATCHDOG_STATIC_DIR` the app serves only the API. Point the variable at
@@ -72,10 +74,11 @@ held sideways, on a tablet and on a computer.
 ### Pictures in the documentation
 
 `docs/images` has a picture of every page, named after what it shows. Those taken
-on a phone end in `-phone`. **Retake the ones that a change affects.** Use a
-browser window of 1440 × 900 or a phone of 390 × 844 at twice the pixel density,
-and save them as WebP. Show no people, real addresses or real plates of others;
-the demo gate camera is fine.
+on a phone end in `-phone`. **Retake the ones that a change affects**, in their
+present size. Most use a browser window of 1440 × 900 or a phone of 390 × 844.
+Short pages use a window 700 high, long forms one 640 wide, and the tablet is
+820 × 1180. Take all at twice the pixel density, and save them as WebP. Show no
+people, real addresses or real plates of others; the demo gate camera is fine.
 
 ## Tests
 
@@ -83,17 +86,17 @@ the demo gate camera is fine.
 | --- | --- |
 | `test_alerts.py` | A table of cases for when rules fire |
 | `test_config.py` | Settings that are lists |
-| `test_auth.py` | Login, sign-out, forged tokens, what needs a session |
+| `test_auth.py` | Login, sign-out, forged tokens, limits on logins, what needs a session |
 | `test_access.py` | Roles, and giving and taking away access |
-| `test_api.py` | HTTP requests against a real server |
-| `test_sockets.py` | WebSockets, stale results, lost connections |
-| `test_addresses.py` | Which camera addresses are accepted |
+| `test_api.py` | HTTP requests against a real server, limits on connections and searches |
+| `test_sockets.py` | WebSockets and their limits, stale results, lost connections |
+| `test_addresses.py` | Which camera addresses are accepted, and masking their passwords |
 | `test_onvif.py` | Search, login and streams, against a fake device |
 | `test_finder.py` | Requests that share one search for cameras |
-| `test_storage.py` | Paging, retention, the event queue |
+| `test_storage.py` | Paging, retention, the limit on events, the event queue, private data |
 | `test_mqtt.py` | Delivery, resending and encryption, against a fake broker |
-| `test_main.py` | Deleting old events at the start |
-| `vision/` | Reconnects, filters, plate voting, model files, analogue video |
+| `test_main.py` | Deleting expired and surplus events at the start |
+| `vision/` | Reconnects, filters, plate voting, model files, analogue video, capture cards, decoder memory, the relay for `rtsps://` |
 
 `app_harness.py` starts the real server with a fake camera runner, model list and
 publisher. `fake_provider.py` is an OpenID Connect provider that can misbehave,
@@ -138,7 +141,8 @@ See [Add another mechanism](authentication.md#add-another-mechanism).
 
 ### Change the built-in model
 
-Change the download in the `Dockerfile`, the default of `CameraInput.models` in
+Change the download and its checksum in the `Dockerfile` and
+[above](#run-the-back-end-without-docker), the default of `CameraInput.models` in
 `domain.py`, and the default of the camera form in `CameraFormDialog.tsx`.
 
 ## Dependencies
@@ -147,13 +151,17 @@ Change the download in the `Dockerfile`, the default of `CameraInput.models` in
 Docker build uses them. Update with `uv lock --upgrade` and `npm update`, then
 run the checks and the demo cameras.
 
-Two choices in `pyproject.toml` need care:
+Three choices in `pyproject.toml` need care:
 
 - Ultralytics asks for `opencv-python`, and fast-alpr for
   `opencv-python-headless`. Both install the same files, so an override removes
   the first one.
 - `cpu` and `gpu` list the same packages but take PyTorch from different indexes.
   Change both together.
+- OpenCV stays below 4.13, because 4.13 and 4.14 garble interlaced video. Watchdog
+  also limits the memory of the FFmpeg library inside the OpenCV package, which it
+  finds by its file name. `test_vision_capture.py` checks both, the limit only on
+  Linux.
 
 TypeScript stays at version 6 until typescript-eslint supports version 7.
 

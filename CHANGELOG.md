@@ -29,6 +29,9 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   `WATCHDOG_MQTT_BIND`. `WATCHDOG_BIND` no longer opens it.
 - If you run Watchdog without Docker and open it from other devices, set
   `WATCHDOG_LISTEN=0.0.0.0`.
+- **If you run Watchdog without Docker on Linux or macOS, only the user that runs
+  it can open its data directory from now on**, also one that exists already. Let a backup or
+  another program that reads the directory run as that user or as root.
 
 ### Added
 
@@ -65,7 +68,8 @@ Make a [backup](docs/deployment.md#data-and-backup), then check these points:
   5,000 for each day of the retention period by default. ([#14], [#16])
 - `WATCHDOG_MQTT_TLS` and `WATCHDOG_MQTT_CA_FILE`, which encrypt the connection
   to your own broker and check its certificate. ([#18])
-- `WATCHDOG_RTSPS_CA_FILE`, the certificates that `rtsps://` cameras must have.
+- `WATCHDOG_RTSPS_CA_FILE`, the certificates that `rtsps://` cameras must have or
+  be signed with. ([#19])
 - `WATCHDOG_MQTT_BIND`, the address the bundled broker listens on. ([#18])
 - The parameter `until` of `GET /api/events`. ([#14])
 - API paths for the session, users, ONVIF devices and capture cards. ([#1],
@@ -151,28 +155,28 @@ These changes follow a security audit of the whole app.
 - The web server no longer reveals which files exist outside its folder. ([#13])
 - Requests are limited to 1 MiB, slow clients are cut off, and at most 500
   connections stay open. ([#13], [#17])
-- One camera can no longer fill the disk with events. ([#14]) The limit also holds
-  between the hourly checks.
-- At most 500 WebSockets stay open, 200 of the same user. Before, they had no
-  limit.
+- One camera can no longer fill the disk with events. It never has 100 events or
+  more above its limit, also between the hourly checks. ([#14], [#19])
+- At most 500 WebSockets stay open besides these connections, 200 of the same
+  user. Further ones close with code 1013. ([#19])
 - At most 50 searches for events wait at once. Further ones get status 503.
   ([#17])
 - At most 10 of them can be of the same person, whose further ones get status
-  429, so that nobody can keep the others from searching.
+  429, so that nobody can keep the others from searching. ([#19])
 - One network address can finish at most 40 of the 120 logins that wait at a time,
-  so that it cannot keep everyone else from signing in.
+  so that it cannot keep everyone else from signing in. ([#19])
 - Decoding video takes a limited amount of memory, also when a camera changes to
-  a far larger picture while it streams.
+  a far larger picture while it streams. ([#19])
 - Streams above 8192 × 8192 pixels are refused, and pictures for viewers are at
   most 2,560 pixels high. ([#15], [#17])
 - Camera passwords are masked in more places, such as options in the path or
   query. ([#15])
-- A deleted user whose login is still open no longer gets the access of the next
-  person who is added with the same email address.
+- A deleted user whose login or access token is still valid no longer gets the
+  access of the next person who is added with the same email address. ([#19])
 - A camera password is also masked if the user name contains an `@`, as email
-  addresses do.
+  addresses do. ([#19])
 - Without Docker, other users of the machine can no longer open the data
-  directory, which holds camera passwords and pictures.
+  directory, which holds camera passwords and pictures. ([#19])
 - The image builds only with the known file of the built-in detection model, as
   loading a model can run code hidden in it. ([#18])
 - The example MQTT subscriber checks event IDs before it uses them as file names.
@@ -221,3 +225,4 @@ The first version. It was not tagged; the link leads to its commit.
 [#16]: https://github.com/martintaylor1635/Watchdog/pull/16
 [#17]: https://github.com/martintaylor1635/Watchdog/pull/17
 [#18]: https://github.com/martintaylor1635/Watchdog/pull/18
+[#19]: https://github.com/martintaylor1635/Watchdog/pull/19

@@ -72,8 +72,9 @@ with the role of the user ID. After that a new address does not matter, and
 whoever gets the old address later has no access. The Users page shows the ID.
 To give the address's new owner access, delete the user and add them again. The
 deleted user has to sign in again before their address counts, so a login that is
-still open does not get the new owner's access. If
-user IDs change, for example because you move to another provider, delete those
+still open, or an access token from before, does not get the new owner's access.
+
+If user IDs change, for example because you move to another provider, delete those
 users and add them again. Addresses in `WATCHDOG_OIDC_ADMIN_EMAILS` are not tied
 to an ID: remove them when they pass to somebody else.
 
@@ -88,7 +89,7 @@ access until you add them.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `WATCHDOG_AUTH` | `oidc` | How people sign in; `oidc` is the only way so far |
-| `WATCHDOG_PUBLIC_URL` | `http://localhost:8080` | Where browsers open Watchdog; no path |
+| `WATCHDOG_PUBLIC_URL` | `http://localhost:` and `WATCHDOG_HTTP_PORT` | Where browsers open Watchdog; no path |
 | `WATCHDOG_SESSION_HOURS` | `12` | How long people stay signed in |
 | `WATCHDOG_OIDC_ISSUER` | required | The provider |
 | `WATCHDOG_OIDC_CLIENT_ID` | required | Watchdog's ID at the provider |
@@ -224,8 +225,9 @@ Browser                     Watchdog                      Provider
   accepts only public-key signatures.
 - It downloads the provider's keys again after an hour, so that withdrawn ones
   stop working.
-- The tokens stay on the server. The browser gets a random session ID in a cookie
-  that scripts cannot read. Other sites cannot use it, and over HTTPS it is
+- The tokens stay on the server, except that signing out sends the ID token to
+  the provider through the browser. The browser gets a random session ID in a
+  cookie that scripts cannot read. Other sites cannot use it, and over HTTPS it is
   marked `Secure`.
 - The name shown in the app is the first of `name`, `preferred_username`,
   `username` and `email` that the provider sends.
@@ -252,4 +254,6 @@ Every mechanism implements `Authenticator` in
 The API, the WebSockets and the web app need no changes. New API handlers require
 an administrator, except for the methods they list in `viewer_methods`, or unless
 they set `needs_session = False`. A `Session` needs `find_role`, which returns the
-user's current role.
+user's current role. If its `User` has an email address, set `vouched_at` to the
+time when that was checked. Without it, the address of somebody who was deleted
+never gives them access again.

@@ -55,6 +55,34 @@ describe('keepSocketOpen', () => {
     stop();
   });
 
+  it('waits longer too while the server accepts it only to refuse it', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const { stop } = openSocket();
+    for (const delay of [1000, 2000, 4000]) {
+      const sockets = FakeWebSocket.instances.length;
+      FakeWebSocket.instances.at(-1)?.onopen?.();
+      closeFromServer(1013);
+      vi.advanceTimersByTime(delay - 1);
+      expect(FakeWebSocket.instances).toHaveLength(sockets);
+      vi.advanceTimersByTime(1);
+      expect(FakeWebSocket.instances).toHaveLength(sockets + 1);
+    }
+    stop();
+  });
+
+  it('retries soon again once a connection has worked', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const { stop } = openSocket();
+    closeFromServer(1006);
+    vi.advanceTimersByTime(1000);
+    FakeWebSocket.instances.at(-1)?.receiveJson('hello');
+    closeFromServer(1006);
+    vi.advanceTimersByTime(1000);
+
+    expect(FakeWebSocket.instances).toHaveLength(3);
+    stop();
+  });
+
   it('does not reconnect once it is stopped', () => {
     const { stop } = openSocket();
     closeFromServer(1006);

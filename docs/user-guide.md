@@ -43,11 +43,12 @@ whatever your device is set to.
 
 Choose **Sign in** and use the account of your organisation. You then return to
 the page you wanted. The **Sign out** button is at the bottom left, or at the top
-right on a phone. When your session ends, video stops and the login appears
-again.
+right on a phone or an upright tablet. When your session ends, video stops and
+the login appears again.
 
 If the app says that you have no access yet, send the user ID it shows to an
-administrator. Choose **Check again** once they have added you.
+administrator. Choose **Check again** once they have added you. If you had access
+before and were deleted, choose **Sign out** instead, and sign in again.
 
 ## Start with one camera and one rule
 
@@ -104,15 +105,17 @@ and your browser remembers that choice too.
 | --- | --- |
 | Connecting | Watchdog is loading the models or waiting for the first picture |
 | Online | Pictures are arriving |
-| Error | The tile says what is wrong; Watchdog keeps retrying lost connections |
+| Error | The tile, or the large view if it is small, says what is wrong; Watchdog keeps retrying lost connections |
 | Disabled | The camera is switched off, so the live view leaves it out |
 
 If pictures stop arriving, the last one turns grey and shows how old it is, so
-a frozen picture never looks live. To save data and battery, video pauses while
-the browser tab is hidden or a tile is scrolled out of view, and resumes when you
-return. Detection and alerts continue meanwhile.
+a frozen picture never looks live.
 
 ### Saving data, and keeping the screen on
+
+To save data and battery, video pauses while the browser tab is hidden or a tile
+is scrolled out of view, and resumes when you return. Detection and alerts
+continue meanwhile.
 
 The screen of your phone or tablet stays on while you watch. Browsers allow this
 only over HTTPS, or on the machine that runs Watchdog.
@@ -222,7 +225,7 @@ not ask, and the changes are lost.
 | Labels to detect | all | Objects to keep; everything else is ignored |
 | Minimum confidence | 40% | Detections below this are ignored |
 | Max frames per second | 15 | Limits analysis, and with it the live view |
-| Read number plates | off | Reads the plates of detected vehicles |
+| Read number plates (ANPR) | off | Reads the plates of detected vehicles |
 | Enabled | on | Switch off to stop the camera and keep its settings |
 
 The app never shows a saved password; it displays `***`. Leave the address
@@ -253,7 +256,7 @@ A detection must meet every condition in a rule.
 | Labels | any | Labels that raise the alert |
 | Number plates | not required | Patterns, one of which the plate must match |
 | Minimum confidence | 50% | Detections below this do not alert |
-| Cooldown | 30 s | Quiet time for the same camera, label and plate |
+| Cooldown in seconds | 30 | Quiet time for the same camera, label and plate |
 
 Rule changes apply from the next picture.
 
@@ -300,16 +303,18 @@ email address or user ID before the name when you change or delete a user; check
 that one.
 
 You can change the role or delete the user at any time. Both apply at once, also
-where they are signed in now. The administrators under the list come from the
+where they are signed in now. Somebody whom you delete and add again by email has
+to sign out and sign in again. The administrators under the list come from the
 server's settings and cannot be changed here.
 
 ## The MQTT indicator
 
-The cloud at the bottom left, or at the top right on a phone, shows whether
-alerts reach the broker. **MQTT down** means that alerts are being stored and
-will be sent when the broker returns. **Offline** means that your browser has lost
-contact with Watchdog itself. A phone shows only the icon: a crossed-out cloud, as
-in [Two per row](#live-view), or a broken link.
+The cloud at the bottom left, or at the top right on a phone or an upright
+tablet, shows whether alerts reach the broker. **MQTT down** means that alerts are
+being stored and will be sent when the broker returns. **Offline** means that your
+browser has lost contact with Watchdog itself. Phones and upright tablets show
+only the icon: a crossed-out cloud, as in [Two per row](#live-view), or a broken
+link.
 
 ## Keyboard and touch
 

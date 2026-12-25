@@ -22,6 +22,8 @@ CONNECT_TIMEOUT_S = 5.0
 CLOSING_S = 0.05
 """Connections close in the background, which needs the event loop."""
 CHUNK_BYTES = 64 * 1024
+OTHER_NAME_CODES = (62, 64)
+"""What OpenSSL reports if the host name or the IP address does not match."""
 
 
 def verified_address(url: str, ca_file: Path) -> str:
@@ -50,8 +52,8 @@ def _run(host: str, port: int, ca_file: Path, ready: "Future[int]") -> None:
     try:
         asyncio.run(_relay(host, port, ca_file, ready))
     except ssl.SSLCertVerificationError as error:
-        problem = f"Its certificate is not accepted: {error.verify_message}."
-        _fail(ready, problem)
+        log.warning("Refused a camera's certificate: %s", error.verify_message)
+        _fail(ready, _refusal(error))
     except (OSError, ssl.SSLError) as error:
         log.info("An rtsps connection ended: %r", error)
         _fail(ready, "Cannot make an encrypted connection to the camera.")
@@ -59,6 +61,13 @@ def _run(host: str, port: int, ca_file: Path, ready: "Future[int]") -> None:
         log.exception("The relay for an rtsps camera failed")
         if not ready.done():
             ready.set_exception(error)
+
+
+def _refusal(error: ssl.SSLCertVerificationError) -> str:
+    if error.verify_code in OTHER_NAME_CODES:
+        # OpenSSL's own message contains the camera's address.
+        return "Its certificate is for another address."
+    return f"Its certificate is not accepted: {error.verify_message}."
 
 
 def _fail(ready: "Future[int]", problem: str) -> None:
@@ -70,6 +79,9 @@ async def _relay(
     host: str, port: int, ca_file: Path, ready: "Future[int]"
 ) -> None:
     trusted = ssl.create_default_context(cafile=str(ca_file))
+    # Certificates that people or cameras make often lack formalities that
+    # Python insists on by default. The signature and name are still checked.
+    trusted.verify_flags &= ~ssl.VERIFY_X509_STRICT
     connections: list[_Connection] = []
     try:
         async with asyncio.timeout(CONNECT_TIMEOUT_S):
