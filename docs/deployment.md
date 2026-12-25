@@ -87,10 +87,9 @@ events: 5,000, so 150,000 with the default of 30 days. Watchdog checks this at
 start and every hour, deletes the oldest events of a camera that has more, and
 logs a warning.
 
-Few cameras come near that. To keep more, raise the number before you update; it
-is one of the [less common settings](#less-common-settings). If you have to be
-sure that the disk cannot fill up, lower it, or raise the cooldown of rules that
-fire often.
+Few cameras come near that. To keep more, raise the number in `.env`. If you
+have to be sure that the disk cannot fill up, lower it, or raise the cooldown of
+rules that fire often.
 
 ### Less common settings
 
@@ -112,7 +111,6 @@ Compose reads that file by itself only when you use neither `-f` nor
 | --- | --- | --- |
 | `WATCHDOG_MQTT_TOPIC_PREFIX` | `watchdog` | First part of every topic |
 | `WATCHDOG_VEHICLE_LABELS` | car, truck, bus, motorcycle, van, vehicle | Labels searched for plates, as a JSON list |
-| `WATCHDOG_MAX_EVENTS_PER_DAY` | `5000` | [Events to keep](#disk-space-for-events) per camera and day of the retention period |
 | `WATCHDOG_DEVICE` | `cpu`; `cuda:0` with the GPU file | Where YOLO runs |
 | `WATCHDOG_PLATE_DETECTOR` | `yolo-v9-t-384-license-plate-end2end` | Model that finds plates |
 | `WATCHDOG_PLATE_OCR` | `cct-xs-v2-global-model` | Model that reads plates |
@@ -222,6 +220,13 @@ docker compose up --build -d
 
 Include the GPU file as usual. Data stays in the volumes. Make a backup first:
 there are no automatic database migrations or downgrades.
+
+Check two settings in `.env` before you update from a version without them:
+
+- **`WATCHDOG_MAX_EVENTS_PER_DAY`**: the first start deletes the oldest events of
+  a camera that has more than [this allows](#disk-space-for-events).
+- **`WATCHDOG_PUBLIC_URL`**: without a login of its own, Watchdog refuses requests
+  for a [name that it does not know](#access-from-other-devices).
 
 `docker system prune --all` deletes the images of a stopped Watchdog, and the
 next start has to build them again. Without `--volumes` it keeps volumes.
